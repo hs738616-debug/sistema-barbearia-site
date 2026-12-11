@@ -18,13 +18,13 @@
         <h1>Cadastre sua Barbearia</h1>
       </div>
       <p class="muted" style="margin-bottom:0;">
-        Preencha os dados abaixo para criar sua unidade automaticamente, gerar o link de agendamento dos seus clientes e acessar o painel do barbeiro.
+        Preencha os dados abaixo para criar sua unidade automaticamente, validar seu e-mail de acesso e gerar os links individuais da sua barbearia.
       </p>
     </div>
 
     <div class="card">
-      <h2>Dados da Barbearia</h2>
-      <form id="form-filiacao">
+      <h2>Dados da Barbearia e Acesso</h2>
+      <form id="form-filiacao" novalidate>
         <label for="nome-barbearia">Nome da Barbearia</label>
         <input id="nome-barbearia" type="text" required placeholder="Ex.: Barbearia Estilo Clássico" />
 
@@ -37,6 +37,15 @@
         <label for="telefone-barbearia">Telefone / WhatsApp da Barbearia</label>
         <input id="telefone-barbearia" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ex.: (86) 9 9999-9999" />
 
+        <label for="email-barbearia">E-mail do Responsável (Login &amp; Link Individual)</label>
+        <input id="email-barbearia" type="email" inputmode="email" autocomplete="email" required placeholder="Ex.: contato@suabarbearia.com.br" />
+
+        <label for="senha-barbearia">Senha de Acesso ao Painel</label>
+        <input id="senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Mínimo de 6 caracteres" />
+
+        <label for="confirmar-senha-barbearia">Confirmar Senha</label>
+        <input id="confirmar-senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Repita a senha" />
+
         <button class="btn" type="submit" id="btn-cadastrar-barbearia">Criar Barbearia Agora</button>
       </form>
 
@@ -45,6 +54,7 @@
       <div id="box-resultado-filiacao" class="box-resultado hidden" role="status">
         <strong style="color:var(--ok); font-size:1rem;">Barbearia cadastrada com sucesso!</strong>
         <p class="muted" id="resumo-barbearia-criada" style="margin-top:4px;"></p>
+        <p class="muted" id="aviso-confirmacao-email" style="margin-top:6px;"></p>
         <p class="box-aviso hidden" id="aviso-servicos-iniciais"></p>
 
         <div class="link-item">
