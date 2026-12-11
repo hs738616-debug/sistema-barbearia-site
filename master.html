@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Painel Master — Gestão de Barbearias</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="page-panel page-master">
+  <div class="container">
+    <header class="topbar">
+      <div>
+        <h1>Painel Master — Assinaturas e Cobranças</h1>
+        <p class="muted">Plano fixo: <strong id="plano-valor">R$ 99,90</strong> • Recebedor PIX: <strong id="plano-pix">-</strong></p>
+      </div>
+      <nav class="actions" aria-label="Navegação do painel master">
+        <a class="link-pill" href="./cadastro.html">Novo Cadastro</a>
+        <a class="link-pill" href="./admin.html">Painel do Barbeiro</a>
+        <a class="link-pill" href="./index.html">Página Pública</a>
+      </nav>
+    </header>
+
+    <section class="card">
+      <h2>Filtros e Busca</h2>
+      <div class="grid-3">
+        <div>
+          <label for="filtro-busca">Buscar Barbearia / Responsável / Slug</label>
+          <input id="filtro-busca" type="text" placeholder="Digite nome, slug ou e-mail..." />
+        </div>
+        <div>
+          <label for="filtro-vencimento">Situação de Vencimento</label>
+          <select id="filtro-vencimento">
+            <option value="todos">Todas as barbearias</option>
+            <option value="em_5_dias">Vencendo em até 5 dias</option>
+            <option value="vencidos">Atrasadas / Vencidas</option>
+            <option value="pendentes">Pendentes de ativação</option>
+            <option value="ativos">Ativas e em dia</option>
+          </select>
+        </div>
+        <div>
+          <button class="btn" type="button" id="btn-atualizar-lista">Atualizar Lista</button>
+        </div>
+      </div>
+      <div id="feedback-master" class="msg-ok" role="status"></div>
+      <div id="erro-master" class="msg-err" role="alert"></div>
+    </section>
+
+    <section class="card">
+      <h2>Barbearias Cadastradas (<span id="contador-lojas">0</span>)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Barbearia</th>
+              <th>Contato</th>
+              <th>Assinatura</th>
+              <th>Vencimento</th>
+              <th>Ações de Conta</th>
+              <th>Cobrança (5d / Atraso)</th>
+            </tr>
+          </thead>
+          <tbody id="corpo-tabela-lojas">
+            <tr><td colspan="6" class="muted">Carregando barbearias...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/utils.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/master.js"></script>
+</body>
+</html>

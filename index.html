@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Agende seu horário na barbearia de forma rápida e prática, direto pelo celular." />
+  <title>Agendamento — Barbearia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="page-public">
+  <div class="container">
+    <div class="card">
+      <div class="hero-banner">
+        <div class="motto-strip">Agendamento Online • Rápido e Prático</div>
+        <h1 id="loja-nome">Carregando barbearia...</h1>
+      </div>
+      <div class="info-row">
+        <div>
+          <p class="muted" id="loja-info">Conectando ao banco de dados...</p>
+          <p class="relogio-bsb" id="relogio-brasilia">Horário de Brasília: --:--:--</p>
+        </div>
+        <span class="pill" id="loja-slug">unidade: -</span>
+      </div>
+
+      <div id="box-link-individual" class="link-box hidden">
+        <div>
+          <span class="muted link-label">Link individual da barbearia</span>
+          <span class="link-url" id="texto-link-individual">-</span>
+        </div>
+        <button type="button" class="btn-copiar-link" id="btn-copiar-link">Copiar link</button>
+      </div>
+
+      <div class="nav-links" id="nav-barbearia">
+        <a id="nav-inicio" href="./index.html">Início</a>
+        <a class="btn-filiacao" href="./cadastro.html">Cadastre sua Barbearia</a>
+        <a id="nav-admin" href="./admin.html">Painel do Barbeiro</a>
+      </div>
+    </div>
+
+    <div id="box-bloqueio" class="card card-bloqueio hidden">
+      <h2>Agendamento indisponível</h2>
+      <p id="motivo-bloqueio" class="status err" style="display:block; margin-top:0;">
+        O agendamento online para esta barbearia encontra-se indisponível no momento.
+      </p>
+      <p class="muted" style="margin-top:10px; color:#7F1D1D;">
+        Tente novamente mais tarde ou entre em contato diretamente com a barbearia.
+      </p>
+    </div>
+
+    <div id="box-form" class="card">
+      <h2>Marcar Horário</h2>
+      <form id="form-agendamento">
+        <label for="servico">Tipo de Corte / Serviço</label>
+        <select id="servico" required>
+          <option value="">Selecione um serviço</option>
+          <option value="Corte Masculino">Corte Masculino</option>
+          <option value="Barba">Barba</option>
+          <option value="Corte + Barba">Corte + Barba</option>
+        </select>
+
+        <div id="box-tabela-precos-servico" class="hidden">
+          <label id="titulo-tabela-precos">Tabela de preços da barbearia</label>
+          <div class="table-wrap" style="margin-bottom:12px;">
+            <table>
+              <thead>
+                <tr><th>Serviço</th><th>Valor</th><th>Ação</th></tr>
+              </thead>
+              <tbody id="tabela-precos-body"></tbody>
+            </table>
+          </div>
+          <div class="resumo-servico-ativo" id="resumo-servico-selecionado">
+            <span class="muted">Selecione um serviço acima ou na tabela para ver o valor.</span>
+            <strong id="valor-servico-selecionado-texto">-</strong>
+          </div>
+        </div>
+
+        <label for="cliente-telefone">Telefone / WhatsApp (Cadastro &amp; Histórico)</label>
+        <input id="cliente-telefone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ex.: (86) 9 9999-9999" />
+
+        <div id="box-status-cliente" class="cliente-badge-box hidden">
+          <span id="texto-status-cliente"></span>
+          <button type="button" class="btn-copiar-link" id="btn-ver-historico-cliente">Ver histórico</button>
+        </div>
+
+        <label for="cliente-nome">Seu nome</label>
+        <input id="cliente-nome" type="text" autocomplete="name" required placeholder="Ex.: Lucas Silva" />
+
+        <div class="grid-2">
+          <div>
+            <label for="data">Data</label>
+            <input id="data" type="date" required />
+          </div>
+          <div>
+            <label for="hora">Hora selecionada</label>
+            <input id="hora" type="text" readonly required placeholder="Escolha na tabela abaixo" />
+          </div>
+        </div>
+
+        <label>Tabela de horários disponíveis</label>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Horário</th><th>Estado</th><th>Selecionar</th></tr>
+            </thead>
+            <tbody id="tabela-horarios-body">
+              <tr><td colspan="3" class="muted">Selecione uma data para ver os horários livres.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <button class="btn" type="submit" id="btn-submit">Confirmar Agendamento</button>
+        <div id="status-msg" class="status" role="status" aria-live="polite"></div>
+      </form>
+    </div>
+
+    <div id="box-historico-cliente" class="card hidden">
+      <h2>Histórico do Cliente</h2>
+      <p class="muted" id="resumo-historico-cliente" style="margin-bottom:12px;">
+        Serviços realizados, finalizados ou cancelados nesta barbearia.
+      </p>
+      <div class="table-wrap" style="margin-bottom:0;">
+        <table>
+          <thead>
+            <tr><th>Data / Hora</th><th>Serviço</th><th>Valor</th><th>Status</th></tr>
+          </thead>
+          <tbody id="tabela-historico-body">
+            <tr><td colspan="4" class="muted">Digite seu telefone para consultar seu histórico.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/utils.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/index.js"></script>
+</body>
+</html>
