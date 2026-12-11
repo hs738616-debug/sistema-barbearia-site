@@ -4,7 +4,10 @@
 (function () {
   "use strict";
 
-  const EMAIL_MASTER_AUTORIZADO = "hs738616@gmail.com";
+  const EMAILS_MASTER_AUTORIZADOS = [
+    "hs738616@gmail.com",
+    "henrriquethiiago@gmail.com"
+  ];
 
   let barbeariasCache = [];
   let masterAutorizado = false;
@@ -83,6 +86,31 @@
   }
 
   /* ---------- Controle de Sessão do Master ---------- */
+  async function usuarioEhSuperAdmin(user) {
+    if (!user) return false;
+
+    const email = String(user.email || "").trim().toLowerCase();
+    const naLista = EMAILS_MASTER_AUTORIZADOS.includes(email);
+
+    if (user.id && window.db && typeof db.from === "function") {
+      try {
+        const { data, error } = await db
+          .from("super_admins")
+          .select("user_id")
+          .eq("user_id", user.id)
+          .limit(1);
+
+        if (!error && Array.isArray(data) && data.length > 0) {
+          return true;
+        }
+      } catch (_err) {
+        // Caso ocorra falha de rede pontual, avalia fallback da lista
+      }
+    }
+
+    return naLista;
+  }
+
   function garantirBoxLoginFallback() {
     if (document.getElementById("login-master-box")) return;
     const ancora = document.getElementById("painel-master-conteudo") || document.querySelector("main") || document.body;
@@ -137,8 +165,7 @@
       return false;
     }
 
-    const emailSessao = String(session?.user?.email || "").trim().toLowerCase();
-    const valido = Boolean(session && emailSessao === EMAIL_MASTER_AUTORIZADO);
+    const valido = Boolean(session?.user && (await usuarioEhSuperAdmin(session.user)));
 
     alternarVisibilidadeMaster(valido);
     if (!valido) {
@@ -161,19 +188,16 @@
       return aviso.erro("Informe o e-mail e a senha do administrador Master.");
     }
 
-    if (email !== EMAIL_MASTER_AUTORIZADO) {
-      return aviso.erro("Este e-mail não possui permissão de administrador Master.");
-    }
-
     const { data, error } = await db.auth.signInWithPassword({ email, senha });
     if (error) {
       return aviso.erro("Falha no login Master: " + error.message);
     }
 
-    const emailConfirmado = String(data?.user?.email || "").trim().toLowerCase();
-    if (emailConfirmado !== EMAIL_MASTER_AUTORIZADO) {
+    const autorizado = await usuarioEhSuperAdmin(data?.user);
+    if (!autorizado) {
       await db.auth.signOut();
-      return aviso.erro("Acesso negado para esta conta.");
+      alternarVisibilidadeMaster(false);
+      return aviso.erro("Este e-mail não possui permissão de administrador Master.");
     }
 
     alternarVisibilidadeMaster(true);
@@ -400,9 +424,9 @@
   if (btnSairMaster) btnSairMaster.addEventListener("click", sairMaster);
 
   if (window.db?.auth?.onAuthStateChange) {
-    db.auth.onAuthStateChange((_event, session) => {
-      const emailSessao = String(session?.user?.email || "").trim().toLowerCase();
-      alternarVisibilidadeMaster(Boolean(session && emailSessao === EMAIL_MASTER_AUTORIZADO));
+    db.auth.onAuthStateChange(async (_event, session) => {
+      const autorizado = Boolean(session?.user && (await usuarioEhSuperAdmin(session.user)));
+      alternarVisibilidadeMaster(autorizado);
     });
   }
 
