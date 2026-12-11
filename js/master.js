@@ -83,9 +83,36 @@
   }
 
   /* ---------- Controle de Sessão do Master ---------- */
+  function garantirBoxLoginFallback() {
+    if (document.getElementById("login-master-box")) return;
+    const ancora = document.getElementById("painel-master-conteudo") || document.querySelector("main") || document.body;
+    const box = document.createElement("div");
+    box.id = "login-master-box";
+    box.className = "card";
+    box.style.cssText = "max-width:420px;margin:32px auto;padding:20px;";
+    box.innerHTML = `
+      <h2 style="margin-top:0;">Acesso Restrito — Painel Master</h2>
+      <p class="muted">Entre com a conta autorizada para gerenciar assinaturas e aprovações.</p>
+      <form id="form-login-master">
+        <div style="margin-bottom:12px;">
+          <label for="email-login-master">E-mail Master</label>
+          <input id="email-login-master" type="email" autocomplete="username" required style="width:100%;padding:8px;" />
+        </div>
+        <div style="margin-bottom:12px;">
+          <label for="senha-login-master">Senha</label>
+          <input id="senha-login-master" type="password" autocomplete="current-password" required style="width:100%;padding:8px;" />
+        </div>
+        <button class="btn" type="submit" style="width:100%;">Entrar no Painel Master</button>
+      </form>
+    `;
+    ancora.parentNode.insertBefore(box, ancora);
+    box.querySelector("#form-login-master").addEventListener("submit", processarLoginMaster);
+  }
+
   function alternarVisibilidadeMaster(autenticado) {
     masterAutorizado = Boolean(autenticado);
     const painelConteudo = document.getElementById("painel-master-conteudo") || document.querySelector("main");
+    if (!masterAutorizado) garantirBoxLoginFallback();
     const loginBox = document.getElementById("login-master-box");
 
     if (painelConteudo) {
@@ -116,7 +143,7 @@
     alternarVisibilidadeMaster(valido);
     if (!valido) {
       barbeariasCache = [];
-      aviso.erro(`Acesso restrito ao administrador Master (${EMAIL_MASTER_AUTORIZADO}). Faça login para gerenciar as barbearias.`);
+      aviso.erro("Acesso restrito ao administrador Master. Faça login para gerenciar as barbearias.");
     }
     return valido;
   }
@@ -202,7 +229,6 @@
       ? new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
       : lojaAtual?.vencimento_mensalidade || null;
 
-    // Tenta executar via RPC segura quando disponível no api.js
     if (typeof window.masterAprovarBarbeariaRpc === "function") {
       const rpcRes = await window.masterAprovarBarbeariaRpc(id, {
         aprovado: ativar,
@@ -373,8 +399,16 @@
   const btnSairMaster = document.getElementById("btn-sair-master");
   if (btnSairMaster) btnSairMaster.addEventListener("click", sairMaster);
 
+  if (window.db?.auth?.onAuthStateChange) {
+    db.auth.onAuthStateChange((_event, session) => {
+      const emailSessao = String(session?.user?.email || "").trim().toLowerCase();
+      alternarVisibilidadeMaster(Boolean(session && emailSessao === EMAIL_MASTER_AUTORIZADO));
+    });
+  }
+
   $("plano-valor").textContent = `R$ ${formatarMoeda(PLANO.valor)}`;
   $("plano-pix").textContent = `${PLANO.pixRecebedor} (${PLANO.pixChave})`;
 
+  alternarVisibilidadeMaster(false);
   carregarBarbearias();
 })();
