@@ -18,12 +18,12 @@
         <h1>Cadastre sua Barbearia</h1>
       </div>
       <p class="muted" style="margin-bottom:0;">
-        Preencha os dados abaixo para solicitar a criação da sua barbearia, validar o e-mail do responsável e gerar os links individuais da unidade. Após a autorização no Painel Master, você receberá uma senha provisória para o primeiro login e poderá alterá-la no painel.
+        Preencha os dados da barbearia e do responsável, valide CPF, e-mail e telefone e envie sua solicitação. Após a aprovação do cadastro, seus links individuais e sua senha provisória serão liberados.
       </p>
     </div>
 
     <div class="card">
-      <h2>Dados da Barbearia</h2>
+      <h2>Dados da Barbearia e Autenticação</h2>
       <form id="form-filiacao" novalidate>
         <label for="nome-barbearia">Nome da Barbearia</label>
         <input id="nome-barbearia" type="text" required placeholder="Ex.: Barbearia Estilo Clássico" />
@@ -34,11 +34,36 @@
           Prévia do endereço: <strong id="previa-slug" style="word-break:break-all;">barbearia</strong>
         </p>
 
+        <label for="cpf-responsavel">CPF do Responsável</label>
+        <input id="cpf-responsavel" type="text" inputmode="numeric" autocomplete="off" maxlength="14" required placeholder="Ex.: 000.000.000-00" />
+
         <label for="telefone-barbearia">Telefone / WhatsApp da Barbearia</label>
         <input id="telefone-barbearia" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ex.: (86) 9 9999-9999" />
 
-        <label for="email-barbearia">E-mail do Responsável (Validação &amp; Acesso)</label>
+        <div class="row-acoes" style="margin-bottom:10px;">
+          <button class="btn btn-sec btn-sm" type="button" id="btn-enviar-otp-telefone">Enviar Código OTP do Telefone</button>
+          <span class="muted" id="status-otp-telefone">Telefone ainda não verificado por código</span>
+        </div>
+
+        <label for="codigo-otp-telefone">Código OTP do Telefone (se enviado)</label>
+        <div class="row-acoes" style="margin-bottom:14px;">
+          <input id="codigo-otp-telefone" type="text" inputmode="numeric" maxlength="8" placeholder="Ex.: 123456" style="margin-bottom:0;" />
+          <button class="btn btn-sm" type="button" id="btn-confirmar-otp-telefone">Confirmar Telefone</button>
+        </div>
+
+        <label for="email-barbearia">E-mail do Responsável (Autenticação &amp; Acesso)</label>
         <input id="email-barbearia" type="email" inputmode="email" autocomplete="email" required placeholder="Ex.: contato@suabarbearia.com.br" />
+
+        <div class="row-acoes" style="margin-bottom:10px;">
+          <button class="btn btn-sec btn-sm" type="button" id="btn-enviar-otp-email">Enviar Código OTP do E-mail</button>
+          <span class="muted" id="status-otp-email">E-mail ainda não autenticado por código</span>
+        </div>
+
+        <label for="codigo-otp-email">Código OTP do E-mail (se enviado)</label>
+        <div class="row-acoes" style="margin-bottom:16px;">
+          <input id="codigo-otp-email" type="text" inputmode="numeric" maxlength="8" placeholder="Ex.: 123456" style="margin-bottom:0;" />
+          <button class="btn btn-sm" type="button" id="btn-confirmar-otp-email">Confirmar E-mail</button>
+        </div>
 
         <button class="btn" type="submit" id="btn-cadastrar-barbearia">Solicitar Cadastro da Barbearia</button>
       </form>
@@ -51,19 +76,22 @@
         <p class="muted" id="aviso-autorizacao-master" style="margin-top:6px;"></p>
         <p class="box-aviso hidden" id="aviso-servicos-iniciais"></p>
 
-        <div class="link-item">
-          <span>Link individual para seus clientes agendarem:</span>
-          <a id="url-cliente-gerada" href="#">-</a>
-        </div>
+        <!-- Só exibido quando o cadastro estiver aprovado -->
+        <div id="bloco-links-aprovados" class="hidden">
+          <div class="link-item">
+            <span>Link individual para seus clientes agendarem:</span>
+            <a id="url-cliente-gerada" href="#">-</a>
+          </div>
 
-        <div class="link-item">
-          <span>Link individual do seu Painel do Barbeiro:</span>
-          <a id="url-admin-gerada" href="#">-</a>
-        </div>
+          <div class="link-item">
+            <span>Link individual do seu Painel do Barbeiro:</span>
+            <a id="url-admin-gerada" href="#">-</a>
+          </div>
 
-        <div class="acoes-pos">
-          <a id="btn-ir-agendamento" class="btn-link" href="#">Abrir Página de Agendamento</a>
-          <a id="btn-ir-admin" class="btn-link sec" href="#">Abrir Painel do Barbeiro</a>
+          <div class="acoes-pos">
+            <a id="btn-ir-agendamento" class="btn-link" href="#">Abrir Página de Agendamento</a>
+            <a id="btn-ir-admin" class="btn-link sec" href="#">Abrir Painel do Barbeiro</a>
+          </div>
         </div>
       </div>
     </div>
