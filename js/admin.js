@@ -106,26 +106,7 @@
     abrirModal("modal-historico");
   }
 
-  /* ---------- Clientes ---------- */
-  async function cadastrarClienteNoPainel(event) {
-    event.preventDefault();
-    aviso.limpar();
-    if (!barbeariaAtual?.id) return aviso.erro("Selecione uma barbearia antes de cadastrar um cliente.");
-
-    const nome = $("nome-cliente-admin").value.trim();
-    const telefone = $("telefone-cliente-admin").value.trim();
-    const telLimpo = limparTelefone(telefone);
-    if (!nome || telLimpo.length < 8) return aviso.erro("Informe o nome e um telefone/WhatsApp válido.");
-
-    const { error } = await salvarCliente(barbeariaAtual.id, nome, telefone, telLimpo);
-    if (error) return aviso.erro("Erro ao salvar cliente: " + error.message);
-
-    $("nome-cliente-admin").value = "";
-    $("telefone-cliente-admin").value = "";
-    aviso.ok(`Cliente "${nome}" salvo na barbearia.`);
-    await carregarAgendamentosEClientes();
-  }
-
+  /* ---------- Histórico de clientes ---------- */
   function renderizarTabelaClientes() {
     const tbody = $("corpo-tabela-clientes");
     const busca = String($("filtro-cliente-admin").value || "").trim().toLowerCase();
@@ -364,7 +345,6 @@
   });
 
   $("form-novo-servico").addEventListener("submit", adicionarServico);
-  $("form-novo-cliente").addEventListener("submit", cadastrarClienteNoPainel);
   $("filtro-cliente-admin").addEventListener("input", renderizarTabelaClientes);
   $("filtro-status-historico").addEventListener("change", renderizarTabelaClientes);
   $("btn-recarregar-admin").addEventListener("click", carregarBarbeariasAdmin);
