@@ -17,54 +17,77 @@
         <h1>Painel Master — Assinaturas e Cobranças</h1>
         <p class="muted">Plano fixo: <strong id="plano-valor">R$ 99,90</strong> • Recebedor PIX: <strong id="plano-pix">-</strong></p>
       </div>
-      <nav class="actions" aria-label="Navegação do painel master"></nav>
+      <nav class="actions" aria-label="Navegação do painel master">
+        <button class="btn btn-sm btn-sec" type="button" id="btn-sair-master" style="display:none;">Sair</button>
+      </nav>
     </header>
 
-    <section class="card">
-      <h2>Filtros e Busca</h2>
-      <div class="grid-3">
-        <div>
-          <label for="filtro-busca">Buscar Barbearia / Responsável / Slug</label>
-          <input id="filtro-busca" type="text" placeholder="Digite nome, slug ou e-mail..." />
+    <div id="feedback-master" class="msg-ok" role="status"></div>
+    <div id="erro-master" class="msg-err" role="alert"></div>
+
+    <!-- Tela de login exclusiva do Administrador Master -->
+    <section class="card" id="login-master-box" style="max-width:440px; margin:24px auto;">
+      <h2>Acesso Restrito — Painel Master</h2>
+      <p class="muted">Entre com a conta autorizada para gerenciar assinaturas, autorizações e senhas provisórias.</p>
+      <form id="form-login-master">
+        <div style="margin-bottom:12px;">
+          <label for="email-login-master">E-mail Master</label>
+          <input id="email-login-master" type="email" autocomplete="username" placeholder="seu-email@exemplo.com" required />
         </div>
-        <div>
-          <label for="filtro-vencimento">Situação de Vencimento</label>
-          <select id="filtro-vencimento">
-            <option value="todos">Todas as barbearias</option>
-            <option value="em_5_dias">Vencendo em até 5 dias</option>
-            <option value="vencidos">Atrasadas / Vencidas</option>
-            <option value="pendentes">Pendentes de ativação</option>
-            <option value="ativos">Ativas e em dia</option>
-          </select>
+        <div style="margin-bottom:16px;">
+          <label for="senha-login-master">Senha</label>
+          <input id="senha-login-master" type="password" autocomplete="current-password" placeholder="Digite sua senha" required />
         </div>
-        <div>
-          <button class="btn" type="button" id="btn-atualizar-lista">Atualizar Lista</button>
-        </div>
-      </div>
-      <div id="feedback-master" class="msg-ok" role="status"></div>
-      <div id="erro-master" class="msg-err" role="alert"></div>
+        <button class="btn" type="submit" style="width:100%;">Entrar no Painel Master</button>
+      </form>
     </section>
 
-    <section class="card">
-      <h2>Barbearias Cadastradas (<span id="contador-lojas">0</span>)</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Barbearia</th>
-              <th>Contato</th>
-              <th>Assinatura</th>
-              <th>Vencimento</th>
-              <th>Ações de Conta</th>
-              <th>Cobrança (5d / Atraso)</th>
-            </tr>
-          </thead>
-          <tbody id="corpo-tabela-lojas">
-            <tr><td colspan="6" class="muted">Carregando barbearias...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <!-- Conteúdo protegido (fica oculto até autenticar a sessão Master) -->
+    <main id="painel-master-conteudo" style="display:none;">
+      <section class="card">
+        <h2>Filtros e Busca</h2>
+        <div class="grid-3">
+          <div>
+            <label for="filtro-busca">Buscar Barbearia / Responsável / Slug</label>
+            <input id="filtro-busca" type="text" placeholder="Digite nome, slug ou e-mail..." />
+          </div>
+          <div>
+            <label for="filtro-vencimento">Situação de Vencimento</label>
+            <select id="filtro-vencimento">
+              <option value="todos">Todas as barbearias</option>
+              <option value="em_5_dias">Vencendo em até 5 dias</option>
+              <option value="vencidos">Atrasadas / Vencidas</option>
+              <option value="pendentes">Pendentes de ativação</option>
+              <option value="ativos">Ativas e em dia</option>
+            </select>
+          </div>
+          <div>
+            <button class="btn" type="button" id="btn-atualizar-lista">Atualizar Lista</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Barbearias Cadastradas (<span id="contador-lojas">0</span>)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Barbearia</th>
+                <th>Contato</th>
+                <th>Assinatura</th>
+                <th>Vencimento</th>
+                <th>Ações de Conta</th>
+                <th>Cobrança (5d / Atraso)</th>
+              </tr>
+            </thead>
+            <tbody id="corpo-tabela-lojas">
+              <tr><td colspan="6" class="muted">Carregando barbearias...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -72,5 +95,17 @@
   <script src="./js/utils.js"></script>
   <script src="./js/api.js"></script>
   <script src="./js/master.js"></script>
+  <script>
+    // Exibe o botão Sair apenas quando o painel master estiver visível
+    (function () {
+      const btnSair = document.getElementById("btn-sair-master");
+      const painel = document.getElementById("painel-master-conteudo");
+      if (!btnSair || !painel) return;
+      const obs = new MutationObserver(() => {
+        btnSair.style.display = painel.style.display === "none" ? "none" : "";
+      });
+      obs.observe(painel, { attributes: true, attributeFilter: ["style"] });
+    })();
+  </script>
 </body>
 </html>
