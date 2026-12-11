@@ -19,7 +19,10 @@ function normalizarLoja(row) {
   };
 }
 
-const COLUNAS_LOJA = "id, nome, slug, status, status_mensalidade, status_assinatura";
+const COLUNAS_LOJA_PUBLICA =
+  "id, nome, slug, telefone, whatsapp, aprovado_master, agendamento_ativo, status_assinatura, status_mensalidade, created_at";
+
+const COLUNAS_LOJA = "id, nome, slug, status, status_mensalidade, status_assinatura, agendamento_ativo";
 
 /** Busca a barbearia exibida na página pública (por slug, id ou a primeira, se não houver slug). */
 async function buscarLojaPublica(slug) {
@@ -27,21 +30,42 @@ async function buscarLojaPublica(slug) {
     const { data: rpcData, error: rpcErr } = await db.rpc("info_publica_barbearia", { p_slug: slug });
     if (!rpcErr && Array.isArray(rpcData) && rpcData.length > 0) return normalizarLoja(rpcData[0]);
 
+    const viewSlug = await db
+      .from("barbearias_publicas")
+      .select(COLUNAS_LOJA_PUBLICA)
+      .eq("slug", slug)
+      .maybeSingle();
+    if (!viewSlug.error && viewSlug.data) return normalizarLoja(viewSlug.data);
+
     const porSlug = await db.from("barbearias").select(COLUNAS_LOJA).eq("slug", slug).maybeSingle();
-    if (porSlug.data) return normalizarLoja(porSlug.data);
+    if (!porSlug.error && porSlug.data) return normalizarLoja(porSlug.data);
 
     const lojasSlug = await db.from("lojas").select(`${COLUNAS_LOJA}, name`).eq("slug", slug).maybeSingle();
-    if (lojasSlug.data) return normalizarLoja(lojasSlug.data);
+    if (!lojasSlug.error && lojasSlug.data) return normalizarLoja(lojasSlug.data);
 
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug)) {
+      const viewId = await db
+        .from("barbearias_publicas")
+        .select(COLUNAS_LOJA_PUBLICA)
+        .eq("id", slug)
+        .maybeSingle();
+      if (!viewId.error && viewId.data) return normalizarLoja(viewId.data);
+
       const porId = await db.from("barbearias").select(COLUNAS_LOJA).eq("id", slug).maybeSingle();
-      if (porId.data) return normalizarLoja(porId.data);
+      if (!porId.error && porId.data) return normalizarLoja(porId.data);
     }
     return null;
   }
 
   const { data: rpcPadrao, error: rpcPadraoErr } = await db.rpc("info_publica_barbearia", { p_slug: null });
   if (!rpcPadraoErr && Array.isArray(rpcPadrao) && rpcPadrao.length > 0) return normalizarLoja(rpcPadrao[0]);
+
+  const resView = await db
+    .from("barbearias_publicas")
+    .select(COLUNAS_LOJA_PUBLICA)
+    .order("nome", { ascending: true })
+    .limit(1);
+  if (!resView.error && resView.data?.length) return normalizarLoja(resView.data[0]);
 
   const resBarb = await db.from("barbearias").select(COLUNAS_LOJA).order("nome", { ascending: true }).limit(1);
   if (!resBarb.error && resBarb.data?.length) return normalizarLoja(resBarb.data[0]);
@@ -56,8 +80,13 @@ const listarBarbearias = (colunaOrdem, crescente) =>
 const atualizarBarbearia = (id, patch) => db.from("barbearias").update(patch).eq("id", id);
 
 async function slugJaExiste(slug) {
-  const { data } = await db.from("barbearias").select("id").eq("slug", slug).maybeSingle();
-  return Boolean(data);
+  const viewRes = await db.from("barbearias_publicas").select("id").eq("slug", slug).maybeSingle();
+  if (!viewRes.error && viewRes.data) return true;
+
+  const baseRes = await db.from("barbearias").select("id").eq("slug", slug).maybeSingle();
+  if (!baseRes.error && baseRes.data) return true;
+
+  return false;
 }
 
 /** Gera um slug que ainda não existe (acrescenta sufixo numérico se necessário). */
@@ -72,36 +101,153 @@ async function gerarSlugUnico(baseSlug) {
 
 const criarBarbearia = (dados) => db.from("barbearias").insert([dados]).select().single();
 
+/* ---------- Autenticação e Senha via RPC ---------- */
+async function autenticarBarbeariaRpc(slug, email, senha) {
+  const { data, error } = await db.rpc("autenticar_barbearia", {
+    p_slug: String(slug || "").trim(),
+    p_email: String(email || "").trim().toLowerCase(),
+    p_senha: String(senha || "")
+  });
+  if (error) return { ok: false, erro: error.message };
+  return data || { ok: false, erro: "Resposta inválida do servidor." };
+}
+
+async function definirNovaSenhaBarbeariaRpc(slug, email, senhaAtual, novaSenha) {
+  const { data, error } = await db.rpc("definir_nova_senha_barbearia", {
+    p_slug: String(slug || "").trim(),
+    p_email: String(email || "").trim().toLowerCase(),
+    p_senha_atual: String(senhaAtual || ""),
+    p_nova_senha: String(novaSenha || "")
+  });
+  if (error) return { ok: false, erro: error.message };
+  return data || { ok: false, erro: "Erro ao atualizar senha." };
+}
+
 /* ---------- Serviços ---------- */
+async function resolverBarbeariaIdPorSlug(slug) {
+  if (!slug) return null;
+  const loja = await buscarLojaPublica(slug);
+  if (loja?.id) return loja.id;
+
+  const { data } = await db.from("barbearias").select("id").eq("slug", slug).maybeSingle();
+  return data?.id || null;
+}
+
+function normalizarServicoRow(row) {
+  const preco = row.preco !== undefined && row.preco !== null ? Number(row.preco) : Number(row.valor ?? 0);
+  return {
+    ...row,
+    valor: preco,
+    preco
+  };
+}
+
 /** Serviços ativos (usado na página pública). */
 async function buscarServicosCadastrados(slug) {
   if (!slug) return [];
   try {
-    const { data, error } = await db
+    const barbeariaId = await resolverBarbeariaIdPorSlug(slug);
+    if (barbeariaId) {
+      const { data, error } = await db
+        .from("servicos")
+        .select("id, barbearia_id, nome, descricao, preco, duracao_minutos, ativo")
+        .eq("barbearia_id", barbeariaId)
+        .order("nome", { ascending: true });
+
+      if (!error && Array.isArray(data) && data.length > 0) {
+        return data
+          .filter((i) => i.ativo !== false)
+          .map((i) => ({ nome: i.nome, preco: Number(i.preco ?? 0) }));
+      }
+    }
+
+    const { data: legData, error: legErr } = await db
       .from("servicos_barbearia")
       .select("nome, valor, ativo")
       .eq("barbearia_slug", slug)
       .order("criado_em", { ascending: true });
-    if (!error && Array.isArray(data) && data.length > 0) {
-      return data.filter((i) => i.ativo !== false).map((i) => ({ nome: i.nome, preco: Number(i.valor ?? 0) }));
+
+    if (!legErr && Array.isArray(legData) && legData.length > 0) {
+      return legData
+        .filter((i) => i.ativo !== false)
+        .map((i) => ({ nome: i.nome, preco: Number(i.valor ?? 0) }));
     }
   } catch (e) {
-    console.warn("Falha ao consultar servicos_barbearia:", e);
+    console.warn("Falha ao consultar serviços:", e);
   }
   return [];
 }
 
-const listarServicos = (slug) =>
-  db.from("servicos_barbearia").select("*").eq("barbearia_slug", slug).order("criado_em", { ascending: true });
+async function listarServicos(slug) {
+  const barbeariaId = await resolverBarbeariaIdPorSlug(slug);
+  if (barbeariaId) {
+    const res = await db
+      .from("servicos")
+      .select("*")
+      .eq("barbearia_id", barbeariaId)
+      .order("nome", { ascending: true });
+    if (!res.error) {
+      return { ...res, data: (res.data || []).map(normalizarServicoRow) };
+    }
+  }
+  return db.from("servicos_barbearia").select("*").eq("barbearia_slug", slug).order("criado_em", { ascending: true });
+}
 
-const inserirServico = (slug, nome, valor) =>
-  db.from("servicos_barbearia").insert([{ barbearia_slug: slug, nome, valor, ativo: true }]);
+async function inserirServico(slug, nome, valor) {
+  const precoNum = Number(valor || 0);
+  const barbeariaId = await resolverBarbeariaIdPorSlug(slug);
+  if (barbeariaId) {
+    return db.from("servicos").insert([{
+      barbearia_id: barbeariaId,
+      nome,
+      preco: precoNum,
+      ativo: true
+    }]);
+  }
+  return db.from("servicos_barbearia").insert([{ barbearia_slug: slug, nome, valor: precoNum, ativo: true }]);
+}
 
-const inserirServicos = (slug, lista) =>
-  db.from("servicos_barbearia").insert(lista.map((s) => ({ barbearia_slug: slug, nome: s.nome, valor: s.valor, ativo: true })));
+async function inserirServicos(slug, lista) {
+  if (!Array.isArray(lista) || lista.length === 0) return { data: [], error: null };
+  const barbeariaId = await resolverBarbeariaIdPorSlug(slug);
+  if (barbeariaId) {
+    return db.from("servicos").insert(
+      lista.map((s) => ({
+        barbearia_id: barbeariaId,
+        nome: s.nome,
+        descricao: s.descricao || "",
+        preco: Number(s.preco ?? s.valor ?? 0),
+        duracao_minutos: Number(s.duracao_minutos || 30),
+        ativo: s.ativo !== false
+      }))
+    );
+  }
+  return db.from("servicos_barbearia").insert(
+    lista.map((s) => ({
+      barbearia_slug: slug,
+      nome: s.nome,
+      valor: Number(s.valor ?? s.preco ?? 0),
+      ativo: true
+    }))
+  );
+}
 
-const atualizarServico = (id, patch) => db.from("servicos_barbearia").update(patch).eq("id", id);
-const excluirServico = (id) => db.from("servicos_barbearia").delete().eq("id", id);
+async function atualizarServico(id, patch) {
+  const payload = { ...patch };
+  if (payload.valor !== undefined && payload.preco === undefined) {
+    payload.preco = Number(payload.valor);
+    delete payload.valor;
+  }
+  const res = await db.from("servicos").update(payload).eq("id", id);
+  if (!res.error) return res;
+  return db.from("servicos_barbearia").update(patch).eq("id", id);
+}
+
+async function excluirServico(id) {
+  const res = await db.from("servicos").delete().eq("id", id);
+  if (!res.error) return res;
+  return db.from("servicos_barbearia").delete().eq("id", id);
+}
 
 /* ---------- Agendamentos ---------- */
 /** Agendamentos da loja. Com `dataIso`, o banco já devolve só aquele dia. */
