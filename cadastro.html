@@ -14,16 +14,16 @@
   <div class="container">
     <div class="card">
       <div class="hero-banner">
-        <div class="motto-strip">Filiação Automática • Multi-Barbearia</div>
+        <div class="motto-strip">Filiação • Multi-Barbearia</div>
         <h1>Cadastre sua Barbearia</h1>
       </div>
       <p class="muted" style="margin-bottom:0;">
-        Preencha os dados abaixo para criar sua unidade automaticamente, validar seu e-mail de acesso e gerar os links individuais da sua barbearia.
+        Preencha os dados abaixo para solicitar a criação da sua barbearia, validar o e-mail do responsável e gerar os links individuais da unidade. Após a autorização no Painel Master, você receberá uma senha provisória para o primeiro login e poderá alterá-la no painel.
       </p>
     </div>
 
     <div class="card">
-      <h2>Dados da Barbearia e Acesso</h2>
+      <h2>Dados da Barbearia</h2>
       <form id="form-filiacao" novalidate>
         <label for="nome-barbearia">Nome da Barbearia</label>
         <input id="nome-barbearia" type="text" required placeholder="Ex.: Barbearia Estilo Clássico" />
@@ -37,33 +37,27 @@
         <label for="telefone-barbearia">Telefone / WhatsApp da Barbearia</label>
         <input id="telefone-barbearia" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ex.: (86) 9 9999-9999" />
 
-        <label for="email-barbearia">E-mail do Responsável (Login &amp; Link Individual)</label>
+        <label for="email-barbearia">E-mail do Responsável (Validação &amp; Acesso)</label>
         <input id="email-barbearia" type="email" inputmode="email" autocomplete="email" required placeholder="Ex.: contato@suabarbearia.com.br" />
 
-        <label for="senha-barbearia">Senha de Acesso ao Painel</label>
-        <input id="senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Mínimo de 6 caracteres" />
-
-        <label for="confirmar-senha-barbearia">Confirmar Senha</label>
-        <input id="confirmar-senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Repita a senha" />
-
-        <button class="btn" type="submit" id="btn-cadastrar-barbearia">Criar Barbearia Agora</button>
+        <button class="btn" type="submit" id="btn-cadastrar-barbearia">Solicitar Cadastro da Barbearia</button>
       </form>
 
       <div id="box-erro-filiacao" class="box-erro hidden" role="alert"></div>
 
       <div id="box-resultado-filiacao" class="box-resultado hidden" role="status">
-        <strong style="color:var(--ok); font-size:1rem;">Barbearia cadastrada com sucesso!</strong>
+        <strong style="color:var(--ok); font-size:1rem;">Solicitação registrada com sucesso!</strong>
         <p class="muted" id="resumo-barbearia-criada" style="margin-top:4px;"></p>
-        <p class="muted" id="aviso-confirmacao-email" style="margin-top:6px;"></p>
+        <p class="muted" id="aviso-autorizacao-master" style="margin-top:6px;"></p>
         <p class="box-aviso hidden" id="aviso-servicos-iniciais"></p>
 
         <div class="link-item">
-          <span>Link para seus clientes agendarem:</span>
+          <span>Link individual para seus clientes agendarem:</span>
           <a id="url-cliente-gerada" href="#">-</a>
         </div>
 
         <div class="link-item">
-          <span>Link do seu Painel do Barbeiro:</span>
+          <span>Link individual do seu Painel do Barbeiro:</span>
           <a id="url-admin-gerada" href="#">-</a>
         </div>
 
