@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Painel do Barbeiro — Agendamentos, Cortes e Clientes</title>
+  <title>Painel do Barbeiro — Agendamentos, Cortes e Histórico</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -15,7 +15,7 @@
     <header class="topbar">
       <div>
         <h1>Painel do Barbeiro</h1>
-        <p class="muted" id="subtitulo-barbearia">Selecione a barbearia para gerenciar cortes, agendamentos e clientes</p>
+        <p class="muted" id="subtitulo-barbearia">Selecione a barbearia para gerenciar cortes, agendamentos e histórico de clientes</p>
       </div>
       <nav class="nav-group" aria-label="Navegação principal">
         <a class="link-pill" id="link-agendamento" href="./index.html">Ver Agendamento</a>
@@ -85,23 +85,9 @@
 
       <section class="card">
         <div class="card-header-soft">
-          <h2>Cadastro de Clientes e Histórico</h2>
-          <p class="muted">Cadastre clientes aqui ou acompanhe quem já pediu serviço, com contagem de finalizados e cancelados.</p>
+          <h2>Histórico de Clientes</h2>
+          <p class="muted">Acompanhe quem já pediu serviço, com contagem de atendimentos finalizados e cancelados.</p>
         </div>
-
-        <form id="form-novo-cliente" class="grid-cliente">
-          <div>
-            <label for="nome-cliente-admin">Nome do Cliente</label>
-            <input id="nome-cliente-admin" type="text" placeholder="Ex.: João Pedro" required />
-          </div>
-          <div>
-            <label for="telefone-cliente-admin">Telefone / WhatsApp</label>
-            <input id="telefone-cliente-admin" type="tel" inputmode="tel" placeholder="Ex.: (86) 9 9999-9999" required />
-          </div>
-          <div style="margin-bottom:12px;">
-            <button class="btn" type="submit" id="btn-salvar-cliente">+ Cadastrar Cliente</button>
-          </div>
-        </form>
 
         <div class="grid-2" style="margin-bottom:12px;">
           <div>
@@ -122,7 +108,7 @@
         <div class="table-wrap">
           <table>
             <thead><tr><th>Cliente / Telefone</th><th>Finalizados</th><th>Cancelados</th><th>Histórico</th></tr></thead>
-            <tbody id="corpo-tabela-clientes"><tr><td colspan="4" class="muted">Carregando clientes...</td></tr></tbody>
+            <tbody id="corpo-tabela-clientes"><tr><td colspan="4" class="muted">Carregando histórico de clientes...</td></tr></tbody>
           </table>
         </div>
       </section>
