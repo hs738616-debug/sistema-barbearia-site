@@ -1,7 +1,5 @@
 /* ==========================================================================
-   master.js — Painel Master (assinaturas e cobranças)
-   ATENÇÃO: este painel ainda NÃO tem login. Proteja com Supabase Auth + RLS
-   antes de divulgar o endereço (veja README.md).
+   master.js — Painel Master (assinaturas, autorização e senha provisória)
    ========================================================================== */
 (function () {
   "use strict";
@@ -14,6 +12,41 @@
     const digitos = limparTelefone(tel);
     if (!digitos) return "";
     return (digitos.startsWith("55") && digitos.length >= 12) ? digitos : "55" + digitos;
+  }
+
+  function emailDaLoja(loja) {
+    return (loja.dono_email || loja.email_responsavel || loja.email || "").trim();
+  }
+
+  function gerarSenhaProvisoria(tamanho = 10) {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#";
+    let senha = "";
+    if (window.crypto && window.crypto.getRandomValues) {
+      const bytes = new Uint32Array(tamanho);
+      window.crypto.getRandomValues(bytes);
+      for (let i = 0; i < tamanho; i++) {
+        senha += chars[bytes[i] % chars.length];
+      }
+    } else {
+      for (let i = 0; i < tamanho; i++) {
+        senha += chars[Math.floor(Math.random() * chars.length)];
+      }
+    }
+    return senha;
+  }
+
+  function montarMensagemAcesso(loja, senhaProvisoria) {
+    const emailResp = emailDaLoja(loja) || "seu e-mail cadastrado";
+    const linkAdmin = linkPagina("admin.html", loja.slug, true);
+    const linkCliente = linkPagina("index.html", loja.slug, true);
+    const nomeResp = loja.responsavel_nome || loja.nome;
+
+    return `Olá ${nomeResp}, o cadastro da barbearia *${loja.nome}* foi autorizado!\n\n` +
+      `• E-mail de acesso: *${emailResp}*\n` +
+      `• Senha provisória: *${senhaProvisoria}*\n` +
+      `• Link do Painel do Barbeiro: ${linkAdmin}\n` +
+      `• Link de Agendamento dos Clientes: ${linkCliente}\n\n` +
+      `Ao fazer login, você poderá alterar essa senha provisória para a senha definitiva da sua escolha.`;
   }
 
   /** Dias até o vencimento (negativo = atrasado), usando a data de Brasília. */
@@ -58,13 +91,23 @@
   function enviarEmailCobranca(id, tipo) {
     const loja = lojaPorId(id);
     if (!loja) return;
-    if (!loja.dono_email) return aviso.erro(`A barbearia "${loja.nome}" não possui e-mail cadastrado.`);
+    const email = emailDaLoja(loja);
+    if (!email) return aviso.erro(`A barbearia "${loja.nome}" não possui e-mail cadastrado.`);
     const { assunto, texto } = montarMensagemCobranca(loja, tipo);
-    window.location.href = `mailto:${encodeURIComponent(loja.dono_email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto.replace(/\*/g, ""))}`;
+    window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto.replace(/\*/g, ""))}`;
+  }
+
+  function enviarWhatsAppAcesso(id, senhaProvisoria) {
+    const loja = lojaPorId(id);
+    if (!loja) return;
+    const fone = normalizarTelefone(loja.whatsapp || loja.telefone);
+    if (!fone) return;
+    window.open(`https://wa.me/${fone}?text=${encodeURIComponent(montarMensagemAcesso(loja, senhaProvisoria))}`, "_blank", "noopener,noreferrer");
   }
 
   async function alterarStatusAssinatura(id, novoStatusAssinatura, statusLoja) {
     aviso.limpar();
+    const lojaAtual = lojaPorId(id);
 
     // agendamento_ativo acompanha a assinatura: assim a página pública bloqueia/libera de verdade.
     const payload = {
@@ -72,18 +115,39 @@
       status: statusLoja,
       agendamento_ativo: novoStatusAssinatura === "ativo"
     };
+
+    let senhaProvisoriaGerada = "";
+
     if (novoStatusAssinatura === "ativo") {
+      senhaProvisoriaGerada = gerarSenhaProvisoria(10);
       payload.status_mensalidade = "em_dia";
       payload.ativado_em = new Date().toISOString();
       payload.vencimento_mensalidade = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+      payload.aprovado_master = true;
+      payload.precisa_trocar_senha = true;
+      payload.senha_provisoria = senhaProvisoriaGerada;
     } else if (novoStatusAssinatura === "suspenso") {
       payload.status_mensalidade = "atrasado";
+      payload.aprovado_master = false;
     }
 
     const { error } = await atualizarBarbearia(id, payload);
     if (error) return aviso.erro("Erro ao atualizar assinatura: " + error.message);
-    aviso.ok("Status da barbearia atualizado com sucesso.");
+
     await carregarBarbearias();
+
+    if (novoStatusAssinatura === "ativo" && senhaProvisoriaGerada) {
+      const alvo = lojaAtual || lojaPorId(id);
+      const emailResp = alvo ? emailDaLoja(alvo) : "";
+      aviso.ok(
+        `Barbearia autorizada e ativada! E-mail: ${emailResp || "-"} • Senha provisória: ${senhaProvisoriaGerada} (disponível para alteração no login).`
+      );
+      if (alvo && normalizarTelefone(alvo.whatsapp || alvo.telefone)) {
+        enviarWhatsAppAcesso(id, senhaProvisoriaGerada);
+      }
+    } else {
+      aviso.ok("Status da barbearia atualizado com sucesso.");
+    }
   }
 
   /* ---------- Tabela ---------- */
@@ -100,7 +164,8 @@
     const filtroVenc = $("filtro-vencimento").value;
 
     return barbeariasCache.filter((loja) => {
-      const textoAlvo = `${loja.nome || ""} ${loja.slug || ""} ${loja.responsavel_nome || ""} ${loja.dono_email || ""}`.toLowerCase();
+      const email = emailDaLoja(loja);
+      const textoAlvo = `${loja.nome || ""} ${loja.slug || ""} ${loja.responsavel_nome || ""} ${email}`.toLowerCase();
       if (busca && !textoAlvo.includes(busca)) return false;
 
       const dias = diasAteVencimento(loja.vencimento_mensalidade);
@@ -126,6 +191,7 @@
     tbody.innerHTML = filtradas.map((loja) => {
       const dias = diasAteVencimento(loja.vencimento_mensalidade);
       const id = escaparAttr(loja.id);
+      const email = emailDaLoja(loja);
 
       const infoDias = dias === null
         ? ""
@@ -133,23 +199,28 @@
           ? `<div class="muted" style="color:var(--err); font-weight:600;">${Math.abs(dias)} dia(s) em atraso</div>`
           : `<div class="muted">${dias} dia(s) restante(s)</div>`;
 
+      const infoSenha = loja.precisa_trocar_senha && loja.senha_provisoria
+        ? `<div class="muted">Senha prov.: <strong>${escaparHtml(loja.senha_provisoria)}</strong> (troca pendente)</div>`
+        : "";
+
       return `
         <tr>
           <td>
             <strong>${escaparHtml(loja.nome || "-")}</strong>
             <div class="muted">Slug: ${escaparHtml(loja.slug || "-")}</div>
             <div class="muted">Valor: R$ ${formatarMoeda(loja.valor_mensalidade || PLANO.valor)}</div>
+            ${infoSenha}
           </td>
           <td>
             <div>${escaparHtml(loja.responsavel_nome || "-")}</div>
             <div class="muted">${escaparHtml(loja.whatsapp || loja.telefone || "-")}</div>
-            <div class="muted">${escaparHtml(loja.dono_email || "-")}</div>
+            <div class="muted">${escaparHtml(email || "-")}</div>
           </td>
           <td>${badgeAssinatura(loja, dias)}</td>
           <td><div>${escaparHtml(formatarDataBr(loja.vencimento_mensalidade))}</div>${infoDias}</td>
           <td>
             <div class="actions">
-              <button class="btn btn-sm btn-ok" type="button" data-acao="ativar" data-id="${id}">Ativar / Renovar</button>
+              <button class="btn btn-sm btn-ok" type="button" data-acao="ativar" data-id="${id}">Autorizar / Ativar</button>
               <button class="btn btn-sm btn-err" type="button" data-acao="suspender" data-id="${id}">Suspender</button>
             </div>
           </td>
