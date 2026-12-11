@@ -77,6 +77,7 @@
 
   function obterClienteSupabase() {
     if (window.sb && window.sb.auth) return window.sb;
+    if (window.db && window.db.auth) return window.db;
     if (typeof supabase !== "undefined" && typeof SUPABASE_URL !== "undefined" && typeof SUPABASE_ANON_KEY !== "undefined") {
       window.sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       return window.sb;
@@ -115,6 +116,59 @@
       telefoneVerificadoValor = "";
       $("status-otp-telefone").textContent = "Telefone alterado; confirme novamente";
     }
+  }
+
+  async function verificarDuplicidadeCpfEmail(cpf, email) {
+    if (typeof window.verificarCadastroExistente === "function") {
+      return await window.verificarCadastroExistente(cpf, email);
+    }
+
+    const sbClient = obterClienteSupabase();
+    if (!sbClient || typeof sbClient.from !== "function") {
+      return { duplicado: false };
+    }
+
+    const { data, error } = await sbClient
+      .from("barbearias")
+      .select("id, nome, slug, cpf, cpf_responsavel, email, email_responsavel");
+
+    if (error || !Array.isArray(data)) {
+      return { duplicado: false };
+    }
+
+    for (const loja of data) {
+      const cpfLoja = limparCpf(loja.cpf || loja.cpf_responsavel || "");
+      const emailLoja = normalizarEmail(loja.email || loja.email_responsavel || "");
+      if (cpf && cpfLoja && cpfLoja === cpf) {
+        return {
+          duplicado: true,
+          mensagem: "Este CPF já possui uma barbearia cadastrada. Para cadastrar novamente com este CPF, exclua primeiro a barbearia existente."
+        };
+      }
+      if (email && emailLoja && emailLoja === email) {
+        return {
+          duplicado: true,
+          mensagem: "Este e-mail já possui uma barbearia cadastrada. Para cadastrar novamente com este e-mail, exclua primeiro a barbearia existente."
+        };
+      }
+    }
+
+    return { duplicado: false };
+  }
+
+  function traduzirErroCadastro(mensagem) {
+    const texto = String(mensagem || "");
+    const lower = texto.toLowerCase();
+    if (lower.includes("23505") || lower.includes("duplicate key") || lower.includes("unique constraint")) {
+      if (lower.includes("cpf")) {
+        return "Este CPF já está vinculado a uma barbearia cadastrada. Exclua a barbearia anterior para reutilizar o CPF.";
+      }
+      if (lower.includes("email")) {
+        return "Este e-mail já está vinculado a uma barbearia cadastrada. Exclua a barbearia anterior para reutilizar o e-mail.";
+      }
+      return "Já existe um cadastro com estes dados. Exclua a barbearia anterior para liberar um novo registro.";
+    }
+    return texto;
   }
 
   async function enviarOtpEmail() {
@@ -276,7 +330,7 @@
     boxErro.classList.add("hidden");
     boxOk.classList.add("hidden");
 
-    sincizarEstadoVerificacao();
+    sincronizarEstadoVerificacao();
 
     const nome = $("nome-barbearia").value.trim();
     const slugEntrada = $("slug-barbearia").value.trim();
@@ -299,6 +353,11 @@
     btn.disabled = true;
 
     try {
+      const checagem = await verificarDuplicidadeCpfEmail(cpf, email);
+      if (checagem?.duplicado) {
+        return mostrarErro(checagem.mensagem);
+      }
+
       const slugBase = gerarSlugBase(slugEntrada || nome);
       const slugFinal = await gerarSlugUnico(slugBase);
       const linkAdmin = linkPagina("admin.html", slugFinal, true);
@@ -345,7 +404,7 @@
       };
 
       const { data: criada, error } = await criarBarbearia(payloadBarbearia);
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(traduzirErroCadastro(error.message));
 
       const { error: erroServicos } = await inserirServicos(slugFinal, SERVICOS_INICIAIS);
 
@@ -371,7 +430,7 @@
       e.target.reset();
       atualizarPrevia();
     } catch (err) {
-      mostrarErro("Erro ao cadastrar barbearia: " + err.message);
+      mostrarErro("Erro ao cadastrar barbearia: " + traduzirErroCadastro(err.message));
     } finally {
       btn.disabled = false;
     }
