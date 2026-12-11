@@ -99,6 +99,45 @@ async function gerarSlugUnico(baseSlug) {
   return `${baseSlug}-${Date.now().toString().slice(-4)}`;
 }
 
+/** Verifica se já existe barbearia cadastrada com o mesmo CPF ou e-mail. */
+async function verificarCadastroExistente(cpf, email) {
+  const cpfLimpo = String(cpf || "").replace(/\D/g, "").slice(0, 11);
+  const emailNorm = String(email || "").trim().toLowerCase();
+
+  if (!cpfLimpo && !emailNorm) {
+    return { duplicado: false };
+  }
+
+  const { data, error } = await db
+    .from("barbearias")
+    .select("id, nome, slug, cpf, cpf_responsavel, email, email_responsavel");
+
+  if (error || !Array.isArray(data)) {
+    return { duplicado: false };
+  }
+
+  for (const loja of data) {
+    const cpfLoja = String(loja.cpf || loja.cpf_responsavel || "").replace(/\D/g, "").slice(0, 11);
+    const emailLoja = String(loja.email || loja.email_responsavel || "").trim().toLowerCase();
+
+    if (cpfLimpo && cpfLoja && cpfLoja === cpfLimpo) {
+      return {
+        duplicado: true,
+        mensagem: "Este CPF já está vinculado a uma barbearia cadastrada. Exclua a barbearia para cadastrar novamente com este CPF."
+      };
+    }
+
+    if (emailNorm && emailLoja && emailLoja === emailNorm) {
+      return {
+        duplicado: true,
+        mensagem: "Este e-mail já está vinculado a uma barbearia cadastrada. Exclua a barbearia para cadastrar novamente com este e-mail."
+      };
+    }
+  }
+
+  return { duplicado: false };
+}
+
 const criarBarbearia = (dados) => db.from("barbearias").insert([dados]).select().single();
 
 /* ---------- Autenticação e Senha via RPC ---------- */
