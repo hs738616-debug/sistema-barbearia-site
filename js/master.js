@@ -4,7 +4,10 @@
 (function () {
   "use strict";
 
+  const EMAIL_MASTER_AUTORIZADO = "hs738616@gmail.com";
+
   let barbeariasCache = [];
+  let masterAutorizado = false;
   const aviso = criarFeedback("feedback-master", "erro-master");
 
   /* ---------- Helpers ---------- */
@@ -79,8 +82,89 @@
     return barbeariasCache.find((item) => String(item.id) === String(id));
   }
 
+  /* ---------- Controle de Sessão do Master ---------- */
+  function alternarVisibilidadeMaster(autenticado) {
+    masterAutorizado = Boolean(autenticado);
+    const painelConteudo = document.getElementById("painel-master-conteudo") || document.querySelector("main");
+    const loginBox = document.getElementById("login-master-box");
+
+    if (painelConteudo) {
+      painelConteudo.style.display = masterAutorizado ? "" : "none";
+    }
+    if (loginBox) {
+      loginBox.style.display = masterAutorizado ? "none" : "";
+    }
+  }
+
+  async function verificarSessaoMaster() {
+    if (!window.db || !db.auth) {
+      alternarVisibilidadeMaster(false);
+      aviso.erro("Cliente de autenticação do Supabase não encontrado.");
+      return false;
+    }
+
+    const { data: { session }, error } = await db.auth.getSession();
+    if (error) {
+      alternarVisibilidadeMaster(false);
+      aviso.erro("Erro ao verificar sessão Master: " + error.message);
+      return false;
+    }
+
+    const emailSessao = String(session?.user?.email || "").trim().toLowerCase();
+    const valido = Boolean(session && emailSessao === EMAIL_MASTER_AUTORIZADO);
+
+    alternarVisibilidadeMaster(valido);
+    if (!valido) {
+      barbeariasCache = [];
+      aviso.erro(`Acesso restrito ao administrador Master (${EMAIL_MASTER_AUTORIZADO}). Faça login para gerenciar as barbearias.`);
+    }
+    return valido;
+  }
+
+  async function processarLoginMaster(e) {
+    e.preventDefault();
+    aviso.limpar();
+
+    const emailInput = document.getElementById("email-login-master");
+    const senhaInput = document.getElementById("senha-login-master");
+    const email = String(emailInput?.value || "").trim().toLowerCase();
+    const senha = String(senhaInput?.value || "");
+
+    if (!email || !senha) {
+      return aviso.erro("Informe o e-mail e a senha do administrador Master.");
+    }
+
+    if (email !== EMAIL_MASTER_AUTORIZADO) {
+      return aviso.erro("Este e-mail não possui permissão de administrador Master.");
+    }
+
+    const { data, error } = await db.auth.signInWithPassword({ email, senha });
+    if (error) {
+      return aviso.erro("Falha no login Master: " + error.message);
+    }
+
+    const emailConfirmado = String(data?.user?.email || "").trim().toLowerCase();
+    if (emailConfirmado !== EMAIL_MASTER_AUTORIZADO) {
+      await db.auth.signOut();
+      return aviso.erro("Acesso negado para esta conta.");
+    }
+
+    alternarVisibilidadeMaster(true);
+    aviso.ok("Login Master autenticado com sucesso.");
+    await carregarBarbearias();
+  }
+
+  async function sairMaster() {
+    if (window.db?.auth) {
+      await db.auth.signOut();
+    }
+    alternarVisibilidadeMaster(false);
+    window.location.reload();
+  }
+
   /* ---------- Ações ---------- */
   function enviarWhatsAppCobranca(id, tipo) {
+    if (!masterAutorizado) return;
     const loja = lojaPorId(id);
     if (!loja) return;
     const fone = normalizarTelefone(loja.whatsapp || loja.telefone);
@@ -89,6 +173,7 @@
   }
 
   function enviarEmailCobranca(id, tipo) {
+    if (!masterAutorizado) return;
     const loja = lojaPorId(id);
     if (!loja) return;
     const email = emailDaLoja(loja);
@@ -98,6 +183,7 @@
   }
 
   function enviarWhatsAppAcesso(id, senhaProvisoria) {
+    if (!masterAutorizado) return;
     const loja = lojaPorId(id);
     if (!loja) return;
     const fone = normalizarTelefone(loja.whatsapp || loja.telefone);
@@ -106,23 +192,40 @@
   }
 
   async function alterarStatusAssinatura(id, novoStatusAssinatura, statusLoja) {
+    if (!(await verificarSessaoMaster())) return;
     aviso.limpar();
-    const lojaAtual = lojaPorId(id);
 
-    // agendamento_ativo acompanha a assinatura: assim a página pública bloqueia/libera de verdade.
+    const lojaAtual = lojaPorId(id);
+    const ativar = novoStatusAssinatura === "ativo";
+    const senhaProvisoriaGerada = ativar ? gerarSenhaProvisoria(10) : "";
+    const novoVencimento = ativar
+      ? new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
+      : lojaAtual?.vencimento_mensalidade || null;
+
+    // Tenta executar via RPC segura quando disponível no api.js
+    if (typeof window.masterAprovarBarbeariaRpc === "function") {
+      const rpcRes = await window.masterAprovarBarbeariaRpc(id, {
+        aprovado: ativar,
+        senhaProvisoria: ativar ? senhaProvisoriaGerada : null,
+        statusAssinatura: novoStatusAssinatura,
+        agendamentoAtivo: ativar
+      });
+
+      if (!rpcRes || rpcRes.ok === false) {
+        return aviso.erro("Erro ao atualizar assinatura via RPC: " + (rpcRes?.erro || "Falha desconhecida."));
+      }
+    }
+
     const payload = {
       status_assinatura: novoStatusAssinatura,
       status: statusLoja,
-      agendamento_ativo: novoStatusAssinatura === "ativo"
+      agendamento_ativo: ativar
     };
 
-    let senhaProvisoriaGerada = "";
-
-    if (novoStatusAssinatura === "ativo") {
-      senhaProvisoriaGerada = gerarSenhaProvisoria(10);
+    if (ativar) {
       payload.status_mensalidade = "em_dia";
       payload.ativado_em = new Date().toISOString();
-      payload.vencimento_mensalidade = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+      payload.vencimento_mensalidade = novoVencimento;
       payload.aprovado_master = true;
       payload.precisa_trocar_senha = true;
       payload.senha_provisoria = senhaProvisoriaGerada;
@@ -132,11 +235,13 @@
     }
 
     const { error } = await atualizarBarbearia(id, payload);
-    if (error) return aviso.erro("Erro ao atualizar assinatura: " + error.message);
+    if (error && typeof window.masterAprovarBarbeariaRpc !== "function") {
+      return aviso.erro("Erro ao atualizar assinatura: " + error.message);
+    }
 
     await carregarBarbearias();
 
-    if (novoStatusAssinatura === "ativo" && senhaProvisoriaGerada) {
+    if (ativar && senhaProvisoriaGerada) {
       const alvo = lojaAtual || lojaPorId(id);
       const emailResp = alvo ? emailDaLoja(alvo) : "";
       aviso.ok(
@@ -239,6 +344,7 @@
   }
 
   async function carregarBarbearias() {
+    if (!(await verificarSessaoMaster())) return;
     $("erro-master").textContent = "";
     const { data, error } = await listarBarbearias("criado_em", false);
     if (error) return aviso.erro("Erro ao carregar barbearias: " + error.message);
@@ -260,6 +366,12 @@
   $("filtro-busca").addEventListener("input", renderizarTabela);
   $("filtro-vencimento").addEventListener("change", renderizarTabela);
   $("btn-atualizar-lista").addEventListener("click", carregarBarbearias);
+
+  const formLoginMaster = document.getElementById("form-login-master");
+  if (formLoginMaster) formLoginMaster.addEventListener("submit", processarLoginMaster);
+
+  const btnSairMaster = document.getElementById("btn-sair-master");
+  if (btnSairMaster) btnSairMaster.addEventListener("click", sairMaster);
 
   $("plano-valor").textContent = `R$ ${formatarMoeda(PLANO.valor)}`;
   $("plano-pix").textContent = `${PLANO.pixRecebedor} (${PLANO.pixChave})`;
