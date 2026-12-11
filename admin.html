@@ -15,102 +15,145 @@
     <header class="topbar">
       <div>
         <h1>Painel do Barbeiro</h1>
-        <p class="muted" id="subtitulo-barbearia">Selecione a barbearia para gerenciar cortes, agendamentos e histórico de clientes</p>
+        <p class="muted" id="subtitulo-barbearia">Faça login com seu e-mail cadastrado e senha para acessar sua barbearia</p>
       </div>
       <nav class="nav-group" aria-label="Navegação do barbeiro">
         <a class="link-pill" id="link-agendamento" href="./index.html">Ver Agendamento</a>
+        <button class="btn btn-sec btn-sm hidden" type="button" id="btn-abrir-troca-senha">Alterar Senha</button>
+        <button class="btn btn-sec btn-sm hidden" type="button" id="btn-sair-admin">Sair</button>
       </nav>
     </header>
 
-    <section class="card">
-      <h2>Barbearia Selecionada</h2>
-      <div class="grid-2">
-        <div>
-          <label for="seletor-barbearia">Escolha a Barbearia</label>
-          <select id="seletor-barbearia"></select>
-        </div>
-        <div class="acoes-filtro">
-          <button class="btn btn-sec" type="button" id="btn-recarregar-admin">Recarregar Dados</button>
-        </div>
-      </div>
-      <div id="aviso-assinatura" class="bloqueio-box hidden">
-        <strong>Acesso restrito / Assinatura pendente:</strong>
-        <p class="muted" id="texto-aviso-assinatura" style="margin-top:6px;">
-          A assinatura desta barbearia não está ativa ou encontra-se com mensalidade pendente/atrasada. Regularize o pagamento para operar normalmente.
-        </p>
-      </div>
-      <div id="feedback-admin" class="msg-ok" role="status"></div>
-      <div id="erro-admin" class="msg-err" role="alert"></div>
+    <div id="feedback-admin" class="msg-ok" role="status"></div>
+    <div id="erro-admin" class="msg-err" role="alert"></div>
+
+    <!-- Tela de Login do Barbeiro -->
+    <section class="card" id="secao-login-admin">
+      <h2>Acesso Restrito da Barbearia</h2>
+      <p class="muted" style="margin-bottom:14px;" id="descricao-login-barbearia">
+        Entre com o e-mail cadastrado e a senha (ou senha provisória autorizada pelo Master) da barbearia vinculada a este link.
+      </p>
+      <form id="form-login-barbeiro" novalidate>
+        <label for="login-email-barbeiro">E-mail Cadastrado</label>
+        <input id="login-email-barbeiro" type="email" inputmode="email" autocomplete="email" required placeholder="Ex.: contato@suabarbearia.com.br" />
+
+        <label for="login-senha-barbeiro">Senha ou Senha Provisória</label>
+        <input id="login-senha-barbeiro" type="password" autocomplete="current-password" required placeholder="Digite sua senha" />
+
+        <button class="btn" type="submit" id="btn-entrar-admin">Entrar no Painel</button>
+      </form>
     </section>
 
-    <div id="area-operacional-admin">
-      <section class="card">
-        <div class="card-header-soft">
-          <h2>Cortes e Valores do Agendamento</h2>
-          <p class="muted">Cadastre e edite os tipos de corte e valores que aparecem logo no início da página de agendamento desta barbearia.</p>
+    <!-- Bloco de Alteração de Senha Provisória / Nova Senha -->
+    <section class="card hidden" id="secao-troca-senha-admin">
+      <h2>Alterar Senha de Acesso</h2>
+      <p class="muted" style="margin-bottom:14px;" id="descricao-troca-senha">
+        Defina uma nova senha para substituir sua senha provisória e proteger o acesso da sua barbearia.
+      </p>
+      <form id="form-troca-senha-barbeiro" novalidate>
+        <label for="nova-senha-barbeiro">Nova Senha</label>
+        <input id="nova-senha-barbeiro" type="password" autocomplete="new-password" minlength="6" required placeholder="Mínimo de 6 caracteres" />
+
+        <label for="confirmar-nova-senha-barbeiro">Confirmar Nova Senha</label>
+        <input id="confirmar-nova-senha-barbeiro" type="password" autocomplete="new-password" minlength="6" required placeholder="Repita a nova senha" />
+
+        <div class="row-acoes">
+          <button class="btn btn-ok" type="submit" id="btn-salvar-nova-senha">Salvar Nova Senha</button>
+          <button class="btn btn-sec hidden" type="button" id="btn-cancelar-troca-senha">Cancelar</button>
         </div>
+      </form>
+    </section>
 
-        <form id="form-novo-servico" class="grid-servico">
+    <!-- Conteúdo Autenticado do Barbeiro -->
+    <div id="conteudo-autenticado-admin" class="hidden">
+      <section class="card">
+        <h2>Barbearia Vinculada</h2>
+        <div class="grid-2">
           <div>
-            <label for="nome-servico-input">Tipo de Corte / Serviço</label>
-            <input id="nome-servico-input" type="text" placeholder="Ex.: Corte Degradê, Barba Completa, Corte + Barba" required />
+            <label for="seletor-barbearia">Sua Barbearia</label>
+            <select id="seletor-barbearia"></select>
           </div>
-          <div>
-            <label for="valor-servico-input">Valor (R$)</label>
-            <input id="valor-servico-input" type="number" step="0.01" min="0" placeholder="Ex.: 35.00" required />
+          <div class="acoes-filtro">
+            <button class="btn btn-sec" type="button" id="btn-recarregar-admin">Recarregar Dados</button>
           </div>
-          <div style="margin-bottom:12px;">
-            <button class="btn" type="submit" id="btn-adicionar-servico">+ Adicionar Corte</button>
-          </div>
-        </form>
-
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Tipo de Corte</th><th>Valor</th><th>Ações</th></tr></thead>
-            <tbody id="corpo-tabela-servicos"><tr><td colspan="3" class="muted">Carregando cortes...</td></tr></tbody>
-          </table>
+        </div>
+        <div id="aviso-assinatura" class="bloqueio-box hidden">
+          <strong>Acesso restrito / Assinatura pendente:</strong>
+          <p class="muted" id="texto-aviso-assinatura" style="margin-top:6px;">
+            A assinatura desta barbearia não está ativa ou encontra-se com mensalidade pendente/atrasada. Regularize o pagamento para operar normalmente.
+          </p>
         </div>
       </section>
 
-      <section class="card">
-        <h2>Agendamentos</h2>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Cliente</th><th>Serviço / Horário</th><th>Valor Final</th><th>Status</th><th>Ações</th></tr></thead>
-            <tbody id="corpo-tabela-agendamentos"><tr><td colspan="5" class="muted">Carregando agendamentos...</td></tr></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="card-header-soft">
-          <h2>Histórico de Clientes</h2>
-          <p class="muted">Acompanhe quem já pediu serviço, com contagem de atendimentos finalizados e cancelados.</p>
-        </div>
-
-        <div class="grid-2" style="margin-bottom:12px;">
-          <div>
-            <label for="filtro-cliente-admin">Buscar cliente no histórico</label>
-            <input id="filtro-cliente-admin" type="text" placeholder="Filtrar por nome ou telefone..." />
+      <div id="area-operacional-admin">
+        <section class="card">
+          <div class="card-header-soft">
+            <h2>Cortes e Valores do Agendamento</h2>
+            <p class="muted">Cadastre e edite os tipos de corte e valores que aparecem logo no início da página de agendamento desta barbearia.</p>
           </div>
-          <div>
-            <label for="filtro-status-historico">Filtrar histórico por status</label>
-            <select id="filtro-status-historico">
-              <option value="todos">Todos os atendimentos</option>
-              <option value="finalizado">Apenas Finalizados</option>
-              <option value="cancelado">Apenas Cancelados</option>
-              <option value="pendente">Apenas Pendentes</option>
-            </select>
-          </div>
-        </div>
 
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Cliente / Telefone</th><th>Finalizados</th><th>Cancelados</th><th>Histórico</th></tr></thead>
-            <tbody id="corpo-tabela-clientes"><tr><td colspan="4" class="muted">Carregando histórico de clientes...</td></tr></tbody>
-          </table>
-        </div>
-      </section>
+          <form id="form-novo-servico" class="grid-servico">
+            <div>
+              <label for="nome-servico-input">Tipo de Corte / Serviço</label>
+              <input id="nome-servico-input" type="text" placeholder="Ex.: Corte Degradê, Barba Completa, Corte + Barba" required />
+            </div>
+            <div>
+              <label for="valor-servico-input">Valor (R$)</label>
+              <input id="valor-servico-input" type="number" step="0.01" min="0" placeholder="Ex.: 35.00" required />
+            </div>
+            <div style="margin-bottom:12px;">
+              <button class="btn" type="submit" id="btn-adicionar-servico">+ Adicionar Corte</button>
+            </div>
+          </form>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tipo de Corte</th><th>Valor</th><th>Ações</th></tr></thead>
+              <tbody id="corpo-tabela-servicos"><tr><td colspan="3" class="muted">Carregando cortes...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Agendamentos</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Cliente</th><th>Serviço / Horário</th><th>Valor Final</th><th>Status</th><th>Ações</th></tr></thead>
+              <tbody id="corpo-tabela-agendamentos"><tr><td colspan="5" class="muted">Carregando agendamentos...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header-soft">
+            <h2>Histórico de Clientes</h2>
+            <p class="muted">Acompanhe quem já pediu serviço, com contagem de atendimentos finalizados e cancelados.</p>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div>
+              <label for="filtro-cliente-admin">Buscar cliente no histórico</label>
+              <input id="filtro-cliente-admin" type="text" placeholder="Filtrar por nome ou telefone..." />
+            </div>
+            <div>
+              <label for="filtro-status-historico">Filtrar histórico por status</label>
+              <select id="filtro-status-historico">
+                <option value="todos">Todos os atendimentos</option>
+                <option value="finalizado">Apenas Finalizados</option>
+                <option value="cancelado">Apenas Cancelados</option>
+                <option value="pendente">Apenas Pendentes</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Cliente / Telefone</th><th>Finalizados</th><th>Cancelados</th><th>Histórico</th></tr></thead>
+              <tbody id="corpo-tabela-clientes"><tr><td colspan="4" class="muted">Carregando histórico de clientes...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 
@@ -159,7 +202,7 @@
     </div>
   </div>
 
-  <!-- Modal: editar corte / serviço (substitui os prompt() antigos) -->
+  <!-- Modal: editar corte / serviço -->
   <div id="modal-servico" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-servico">
     <div class="modal-card">
       <h2 id="titulo-modal-servico">Editar Corte / Serviço</h2>
