@@ -1,10 +1,11 @@
 /* ==========================================================================
-   admin.js — Painel do Barbeiro
-   ATENÇÃO: este painel ainda NÃO tem login. Antes de divulgar, proteja com
-   Supabase Auth + RLS (veja README.md). Hoje o seletor lista TODAS as barbearias.
+   admin.js — Painel do Barbeiro com login, vínculo ao link (?loja=slug)
+   e alteração de senha provisória
    ========================================================================== */
 (function () {
   "use strict";
+
+  const CHAVE_SESSAO_BARBEIRO = "barbearia_admin_sessao_v1";
 
   let barbeariasLista = [];
   let barbeariaAtual = null;
@@ -13,8 +14,82 @@
   let clientesLista = [];
   let agendamentoEmEdicao = null;
   let servicoEmEdicao = null;
+  let trocaSenhaObrigatoria = false;
 
   const aviso = criarFeedback("feedback-admin", "erro-admin");
+
+  /* ---------- Helpers de autenticação e vínculo ---------- */
+  function normalizarEmail(email) {
+    return String(email || "").trim().toLowerCase();
+  }
+
+  function emailValido(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizarEmail(email));
+  }
+
+  function emailDaBarbearia(loja) {
+    return normalizarEmail(loja?.dono_email || loja?.email_responsavel || loja?.email || "");
+  }
+
+  function obterClienteSupabase() {
+    if (window.sb && window.sb.auth) return window.sb;
+    if (typeof supabase !== "undefined" && typeof SUPABASE_URL !== "undefined" && typeof SUPABASE_ANON_KEY !== "undefined") {
+      window.sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      return window.sb;
+    }
+    return null;
+  }
+
+  function lerSessaoSalva() {
+    try {
+      const raw = sessionStorage.getItem(CHAVE_SESSAO_BARBEIRO);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function salvarSessao(dados) {
+    try {
+      sessionStorage.setItem(CHAVE_SESSAO_BARBEIRO, JSON.stringify(dados));
+    } catch (_) {
+      // ignora erro de storage
+    }
+  }
+
+  function limparSessaoSalva() {
+    try {
+      sessionStorage.removeItem(CHAVE_SESSAO_BARBEIRO);
+    } catch (_) {
+      // ignora erro de storage
+    }
+  }
+
+  function hashSimples(str) {
+    let h = 2166136261;
+    const texto = String(str || "");
+    for (let i = 0; i < texto.length; i++) {
+      h ^= texto.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return String(h >>> 0);
+  }
+
+  function alternarVisibilidadeSecoes({ autenticado, trocarSenha = false, obrigatoria = false }) {
+    trocaSenhaObrigatoria = Boolean(obrigatoria);
+    $("secao-login-admin").classList.toggle("hidden", autenticado);
+    $("secao-troca-senha-admin").classList.toggle("hidden", !(autenticado && trocarSenha));
+    $("conteudo-autenticado-admin").classList.toggle("hidden", !(autenticado && !trocarSenha));
+    $("btn-sair-admin").classList.toggle("hidden", !autenticado);
+    $("btn-abrir-troca-senha").classList.toggle("hidden", !autenticado || trocarSenha);
+    $("btn-cancelar-troca-senha").classList.toggle("hidden", obrigatoria);
+
+    if (autenticado && trocarSenha) {
+      $("descricao-troca-senha").textContent = obrigatoria
+        ? "Você entrou com a senha provisória autorizada pelo Master. Defina sua nova senha para liberar o painel."
+        : "Altere a senha de acesso desta barbearia quando desejar.";
+    }
+  }
 
   /* ---------- Modais (abrir / fechar) ---------- */
   const abrirModal = (id) => $(id).classList.add("aberto");
@@ -304,7 +379,7 @@
     renderizarTabelaClientes();
   }
 
-  /* ---------- Barbearias ---------- */
+  /* ---------- Barbearia vinculada e autenticação ---------- */
   async function carregarDadosBarbeariaAtual() {
     if (!barbeariaAtual) return;
     $("link-agendamento").href = linkPagina("index.html", barbeariaAtual.slug);
@@ -314,40 +389,265 @@
     }
   }
 
-  async function carregarBarbeariasAdmin() {
-    aviso.limpar();
+  function preencherSeletorApenasVinculada(loja) {
     const seletor = $("seletor-barbearia");
+    seletor.innerHTML = `<option value="${escaparAttr(loja.id)}">${escaparHtml(loja.nome)} (${escaparHtml(loja.slug)})</option>`;
+    seletor.value = loja.id;
+  }
+
+  function encontrarLojaVinculada({ email, slugParam }) {
+    const emailNorm = normalizarEmail(email);
+    const porEmail = barbeariasLista.filter((l) => emailDaBarbearia(l) === emailNorm);
+
+    if (slugParam) {
+      const lojaSlug = barbeariasLista.find((l) => String(l.slug || "").toLowerCase() === String(slugParam).toLowerCase());
+      if (!lojaSlug) {
+        return { error: "Barbearia do link não encontrada." };
+      }
+      if (emailDaBarbearia(lojaSlug) !== emailNorm) {
+        return { error: "Este e-mail não está vinculado à barbearia deste link." };
+      }
+      return { loja: lojaSlug };
+    }
+
+    if (!porEmail.length) {
+      return { error: "Nenhuma barbearia vinculada a este e-mail." };
+    }
+    return { loja: porEmail[0] };
+  }
+
+  function validarSenhaDaLoja(loja, senhaDigitada) {
+    const sessaoSalva = lerSessaoSalva();
+    const hashSenhaDefinitiva = loja.senha_hash || sessaoSalva?.senhaHashPorLoja?.[String(loja.id)] || "";
+
+    if (loja.precisa_trocar_senha && loja.senha_provisoria) {
+      return senhaDigitada === String(loja.senha_provisoria);
+    }
+
+    if (hashSenhaDefinitiva) {
+      return hashSimples(senhaDigitada) === String(hashSenhaDefinitiva);
+    }
+
+    if (loja.senha_provisoria) {
+      return senhaDigitada === String(loja.senha_provisoria);
+    }
+
+    return false;
+  }
+
+  async function realizarLoginBarbeiro(event) {
+    event.preventDefault();
+    aviso.limpar();
+
+    const email = normalizarEmail($("login-email-barbeiro").value);
+    const senha = $("login-senha-barbeiro").value;
     const slugParam = new URLSearchParams(window.location.search).get("loja");
+
+    if (!email || !emailValido(email)) {
+      return aviso.erro("Informe um e-mail válido.");
+    }
+    if (!senha) {
+      return aviso.erro("Informe sua senha ou senha provisória.");
+    }
+
     const { data, error } = await listarBarbearias("nome", true);
-    if (error) return aviso.erro("Erro ao carregar barbearias: " + error.message);
+    if (error) {
+      return aviso.erro("Erro ao verificar cadastro da barbearia: " + error.message);
+    }
 
     barbeariasLista = data || [];
-    if (!barbeariasLista.length) {
-      seletor.innerHTML = `<option value="">Nenhuma barbearia cadastrada</option>`;
-      verificarLiberacaoBarbearia(null);
+    const vinculo = encontrarLojaVinculada({ email, slugParam });
+    if (vinculo.error || !vinculo.loja) {
+      return aviso.erro(vinculo.error || "Acesso não autorizado para esta barbearia.");
+    }
+
+    const loja = vinculo.loja;
+    if (!loja.aprovado_master && loja.status_assinatura !== "ativo") {
+      return aviso.erro("Este cadastro ainda aguarda autorização do Painel Master.");
+    }
+
+    if (!validarSenhaDaLoja(loja, senha)) {
+      return aviso.erro("E-mail ou senha inválidos para esta barbearia.");
+    }
+
+    const sbClient = obterClienteSupabase();
+    if (sbClient && sbClient.auth && typeof sbClient.auth.signInWithPassword === "function") {
+      await sbClient.auth.signInWithPassword({ email, password: senha }).catch(() => {});
+    }
+
+    barbeariaAtual = loja;
+    const sessaoAnterior = lerSessaoSalva() || {};
+    const hashes = sessaoAnterior.senhaHashPorLoja || {};
+    hashes[String(loja.id)] = loja.senha_hash || hashSimples(senha);
+
+    salvarSessao({
+      email,
+      lojaId: loja.id,
+      slug: loja.slug,
+      senhaHashPorLoja: hashes
+    });
+
+    preencherSeletorApenasVinculada(loja);
+    const precisaTrocar = Boolean(loja.precisa_trocar_senha);
+    alternarVisibilidadeSecoes({
+      autenticado: true,
+      trocarSenha: precisaTrocar,
+      obrigatoria: precisaTrocar
+    });
+
+    if (!precisaTrocar) {
+      await carregarDadosBarbeariaAtual();
+      aviso.ok(`Bem-vindo ao painel da ${loja.nome}.`);
+    } else {
+      $("subtitulo-barbearia").textContent = `Barbearia: ${loja.nome} • Alteração de senha provisória`;
+      aviso.ok("Login realizado com senha provisória. Defina sua nova senha abaixo.");
+    }
+  }
+
+  async function salvarNovaSenha(event) {
+    event.preventDefault();
+    aviso.limpar();
+
+    if (!barbeariaAtual) return aviso.erro("Nenhuma barbearia autenticada.");
+
+    const novaSenha = $("nova-senha-barbeiro").value;
+    const confirmarSenha = $("confirmar-nova-senha-barbeiro").value;
+
+    if (!novaSenha || novaSenha.length < 6) {
+      return aviso.erro("A nova senha deve ter pelo menos 6 caracteres.");
+    }
+    if (novaSenha !== confirmarSenha) {
+      return aviso.erro("A confirmação da nova senha não confere.");
+    }
+
+    const sbClient = obterClienteSupabase();
+    if (sbClient && sbClient.auth && typeof sbClient.auth.updateUser === "function") {
+      await sbClient.auth.updateUser({ password: novaSenha }).catch(() => {});
+    }
+
+    const novoHash = hashSimples(novaSenha);
+    const { error } = await atualizarBarbearia(barbeariaAtual.id, {
+      precisa_trocar_senha: false,
+      senha_provisoria: null,
+      senha_hash: novoHash
+    });
+
+    if (error && !/column|senha_hash|senha_provisoria|precisa_trocar_senha/i.test(error.message)) {
+      return aviso.erro("Erro ao salvar nova senha: " + error.message);
+    }
+
+    barbeariaAtual.precisa_trocar_senha = false;
+    barbeariaAtual.senha_provisoria = null;
+    barbeariaAtual.senha_hash = novoHash;
+
+    const sessaoAtual = lerSessaoSalva() || {};
+    const hashes = sessaoAtual.senhaHashPorLoja || {};
+    hashes[String(barbeariaAtual.id)] = novoHash;
+    salvarSessao({ ...sessaoAtual, lojaId: barbeariaAtual.id, slug: barbeariaAtual.slug, senhaHashPorLoja: hashes });
+
+    $("form-troca-senha-barbeiro").reset();
+    alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: false, obrigatoria: false });
+    await carregarDadosBarbeariaAtual();
+    aviso.ok("Senha alterada com sucesso.");
+  }
+
+  async function sairDoPainel() {
+    aviso.limpar();
+    const sbClient = obterClienteSupabase();
+    if (sbClient && sbClient.auth && typeof sbClient.auth.signOut === "function") {
+      await sbClient.auth.signOut().catch(() => {});
+    }
+    limparSessaoSalva();
+    barbeariaAtual = null;
+    servicosLista = [];
+    agendamentosLista = [];
+    clientesLista = [];
+    $("form-login-barbeiro").reset();
+    $("subtitulo-barbearia").textContent = "Faça login com seu e-mail cadastrado e senha para acessar sua barbearia";
+    alternarVisibilidadeSecoes({ autenticado: false, trocarSenha: false, obrigatoria: false });
+  }
+
+  async function restaurarSessaoSeValida() {
+    const slugParam = new URLSearchParams(window.location.search).get("loja");
+    if (slugParam) {
+      $("descricao-login-barbearia").textContent =
+        `Entre com o e-mail cadastrado e a senha da barbearia vinculada ao identificador "${slugParam}".`;
+    }
+
+    const sessao = lerSessaoSalva();
+    if (!sessao?.email) {
+      alternarVisibilidadeSecoes({ autenticado: false });
       return;
     }
 
-    seletor.innerHTML = barbeariasLista
-      .map((loja) => `<option value="${escaparAttr(loja.id)}">${escaparHtml(loja.nome)} (${escaparHtml(loja.slug)})</option>`)
-      .join("");
-    barbeariaAtual = barbeariasLista.find((l) => l.slug === slugParam) || barbeariasLista[0];
-    seletor.value = barbeariaAtual.id;
-    await carregarDadosBarbeariaAtual();
+    const { data, error } = await listarBarbearias("nome", true);
+    if (error) {
+      alternarVisibilidadeSecoes({ autenticado: false });
+      return;
+    }
+
+    barbeariasLista = data || [];
+    const vinculo = encontrarLojaVinculada({ email: sessao.email, slugParam });
+    if (vinculo.error || !vinculo.loja) {
+      limparSessaoSalva();
+      alternarVisibilidadeSecoes({ autenticado: false });
+      if (slugParam && vinculo.error) {
+        aviso.erro(vinculo.error);
+      }
+      return;
+    }
+
+    const loja = vinculo.loja;
+    const hashEsperado = loja.senha_hash || sessao.senhaHashPorLoja?.[String(loja.id)] || "";
+    if (!hashEsperado && !loja.precisa_trocar_senha) {
+      limparSessaoSalva();
+      alternarVisibilidadeSecoes({ autenticado: false });
+      return;
+    }
+
+    barbeariaAtual = loja;
+    preencherSeletorApenasVinculada(loja);
+    const precisaTrocar = Boolean(loja.precisa_trocar_senha);
+    alternarVisibilidadeSecoes({
+      autenticado: true,
+      trocarSenha: precisaTrocar,
+      obrigatoria: precisaTrocar
+    });
+
+    if (!precisaTrocar) {
+      await carregarDadosBarbeariaAtual();
+    } else {
+      $("subtitulo-barbearia").textContent = `Barbearia: ${loja.nome} • Alteração de senha provisória`;
+    }
   }
 
   /* ---------- Eventos ---------- */
-  $("seletor-barbearia").addEventListener("change", async (e) => {
-    barbeariaAtual = barbeariasLista.find((l) => String(l.id) === String(e.target.value)) || null;
+  $("form-login-barbeiro").addEventListener("submit", realizarLoginBarbeiro);
+  $("form-troca-senha-barbeiro").addEventListener("submit", salvarNovaSenha);
+  $("btn-sair-admin").addEventListener("click", sairDoPainel);
+
+  $("btn-abrir-troca-senha").addEventListener("click", () => {
     aviso.limpar();
-    if (barbeariaAtual) await carregarDadosBarbeariaAtual();
-    else verificarLiberacaoBarbearia(null);
+    alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: true, obrigatoria: false });
+  });
+
+  $("btn-cancelar-troca-senha").addEventListener("click", async () => {
+    aviso.limpar();
+    alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: false, obrigatoria: false });
+    await carregarDadosBarbeariaAtual();
+  });
+
+  $("seletor-barbearia").addEventListener("change", async () => {
+    if (!barbeariaAtual) return;
+    preencherSeletorApenasVinculada(barbeariaAtual);
+    aviso.limpar();
+    await carregarDadosBarbeariaAtual();
   });
 
   $("form-novo-servico").addEventListener("submit", adicionarServico);
   $("filtro-cliente-admin").addEventListener("input", renderizarTabelaClientes);
   $("filtro-status-historico").addEventListener("change", renderizarTabelaClientes);
-  $("btn-recarregar-admin").addEventListener("click", carregarBarbeariasAdmin);
+  $("btn-recarregar-admin").addEventListener("click", carregarDadosBarbeariaAtual);
 
   $("tipo-desconto").addEventListener("change", atualizarResumoModal);
   $("valor-entrada-desconto").addEventListener("input", atualizarResumoModal);
@@ -357,7 +657,6 @@
   $("btn-fechar-servico").addEventListener("click", fecharModalServico);
   $("btn-salvar-servico").addEventListener("click", salvarServicoEditado);
 
-  // Delegação de eventos (sem onclick inline)
   $("corpo-tabela-agendamentos").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-acao]");
     if (!btn) return;
@@ -379,12 +678,11 @@
     if (btn) abrirHistoricoModal(btn.dataset.tel);
   });
 
-  // Fechar modal clicando fora ou com ESC
   [["modal-desconto", fecharModalDesconto], ["modal-historico", fecharHistoricoModal], ["modal-servico", fecharModalServico]]
     .forEach(([id, fechar]) => $(id).addEventListener("click", (e) => { if (e.target.id === id) fechar(); }));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { fecharModalDesconto(); fecharHistoricoModal(); fecharModalServico(); }
   });
 
-  carregarBarbeariasAdmin();
+  restaurarSessaoSeValida();
 })();
