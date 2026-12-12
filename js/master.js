@@ -14,7 +14,6 @@
   let verificacaoEmAndamento = null;
   const aviso = criarFeedback("feedback-master", "erro-master");
 
-  /* ---------- Helpers ---------- */
   function normalizarTelefone(tel) {
     const digitos = limparTelefone(tel);
     if (!digitos) return "";
@@ -56,7 +55,6 @@
       `Ao fazer login, você poderá alterar essa senha provisória para a senha definitiva da sua escolha.`;
   }
 
-  /** Dias até o vencimento (negativo = atrasado), usando a data de Brasília. */
   function diasAteVencimento(dataStr) {
     if (!dataStr) return null;
     const dias = diasEntre(obterTempoBrasilia().isoDate, dataStr);
@@ -90,13 +88,9 @@
     if (typeof window.atualizarBarbearia === "function") {
       return await window.atualizarBarbearia(id, payload);
     }
-    return await db
-      .from("barbearias")
-      .update(payload)
-      .eq("id", id);
+    return await db.from("barbearias").update(payload).eq("id", id);
   }
 
-  /* ---------- Controle de Sessão do Master ---------- */
   async function usuarioEhSuperAdmin(user) {
     if (!user) return false;
 
@@ -114,9 +108,7 @@
         if (!error && Array.isArray(data) && data.length > 0) {
           return true;
         }
-      } catch (_err) {
-        // Fallback para lista autorizada em caso de falha de rede
-      }
+      } catch (_) {}
     }
 
     return naLista;
@@ -154,12 +146,8 @@
     if (!masterAutorizado) garantirBoxLoginFallback();
     const loginBox = document.getElementById("login-master-box");
 
-    if (painelConteudo) {
-      painelConteudo.style.display = masterAutorizado ? "" : "none";
-    }
-    if (loginBox) {
-      loginBox.style.display = masterAutorizado ? "none" : "";
-    }
+    if (painelConteudo) painelConteudo.style.display = masterAutorizado ? "" : "none";
+    if (loginBox) loginBox.style.display = masterAutorizado ? "none" : "";
   }
 
   async function verificarSessaoMaster() {
@@ -181,7 +169,6 @@
         }
 
         const valido = Boolean(session?.user && (await usuarioEhSuperAdmin(session.user)));
-
         alternarVisibilidadeMaster(valido);
         if (!valido) {
           barbeariasCache = [];
@@ -200,10 +187,8 @@
     e.preventDefault();
     aviso.limpar();
 
-    const emailInput = document.getElementById("email-login-master");
-    const senhaInput = document.getElementById("senha-login-master");
-    const email = String(emailInput?.value || "").trim().toLowerCase();
-    const senha = String(senhaInput?.value || "");
+    const email = String($("email-login-master")?.value || "").trim().toLowerCase();
+    const senha = String($("senha-login-master")?.value || "");
 
     if (!email || !senha) {
       return aviso.erro("Informe o e-mail e a senha do administrador Master.");
@@ -234,7 +219,6 @@
     window.location.reload();
   }
 
-  /* ---------- Ações ---------- */
   function enviarWhatsAppCobranca(id, tipo) {
     if (!masterAutorizado) return;
     const loja = lojaPorId(id);
@@ -326,7 +310,6 @@
     }
   }
 
-  /* ---------- Tabela ---------- */
   function badgeAssinatura(loja, dias) {
     const ativa = loja.status_assinatura === "ativo";
     if (ativa && dias !== null && dias < 0) return `<span class="badge badge-err">Atrasada</span>`;
@@ -416,8 +399,7 @@
 
   async function carregarBarbearias() {
     if (!(await verificarSessaoMaster())) return;
-    const erroEl = $("erro-master");
-    if (erroEl) erroEl.textContent = "";
+    if ($("erro-master")) $("erro-master").textContent = "";
 
     const tbody = $("corpo-tabela-lojas");
     if (tbody) {
@@ -425,28 +407,20 @@
     }
 
     try {
-      const { data, error } = await db
-        .from("barbearias")
-        .select("*");
-
-      if (error) {
-        if (tbody) {
-          tbody.innerHTML = `<tr><td colspan="6" class="muted">Erro ao carregar barbearias.</td></tr>`;
-        }
-        return aviso.erro("Erro ao carregar barbearias: " + error.message);
+      const resultado = await listarBarbearias("criado_em", false);
+      if (resultado.error) {
+        if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="muted">Erro ao carregar barbearias.</td></tr>`;
+        return aviso.erro("Erro ao carregar barbearias: " + resultado.error.message);
       }
 
-      barbeariasCache = Array.isArray(data) ? data : [];
+      barbeariasCache = Array.isArray(resultado.data) ? resultado.data : [];
       renderizarTabela();
     } catch (err) {
-      if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="6" class="muted">Falha ao carregar barbearias.</td></tr>`;
-      }
+      if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="muted">Falha ao carregar barbearias.</td></tr>`;
       aviso.erro("Exceção ao carregar barbearias: " + (err?.message || String(err)));
     }
   }
 
-  /* ---------- Eventos ---------- */
   $("corpo-tabela-lojas").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-acao]");
     if (!btn) return;
@@ -461,11 +435,8 @@
   $("filtro-vencimento").addEventListener("change", renderizarTabela);
   $("btn-atualizar-lista").addEventListener("click", carregarBarbearias);
 
-  const formLoginMaster = document.getElementById("form-login-master");
-  if (formLoginMaster) formLoginMaster.addEventListener("submit", processarLoginMaster);
-
-  const btnSairMaster = document.getElementById("btn-sair-master");
-  if (btnSairMaster) btnSairMaster.addEventListener("click", sairMaster);
+  if ($("form-login-master")) $("form-login-master").addEventListener("submit", processarLoginMaster);
+  if ($("btn-sair-master")) $("btn-sair-master").addEventListener("click", sairMaster);
 
   if (window.db?.auth?.onAuthStateChange) {
     db.auth.onAuthStateChange((_event, session) => {
