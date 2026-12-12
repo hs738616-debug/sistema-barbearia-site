@@ -4,6 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Agende seu horário na barbearia de forma rápida e prática, direto pelo celular." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Agendamento Online — Barbearia" />
+  <meta property="og:description" content="Escolha o serviço, barbeiro e horário disponível em segundos, direto pelo celular." />
+  <meta name="theme-color" content="#123B70" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Barbearia" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <title>Agendamento — Barbearia</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -77,6 +88,13 @@
           </div>
         </div>
 
+        <div id="box-barbeiro-agendamento" class="hidden">
+          <label for="barbeiro-agendamento">Profissional / Barbeiro</label>
+          <select id="barbeiro-agendamento">
+            <option value="">Qualquer barbeiro disponível</option>
+          </select>
+        </div>
+
         <label for="cliente-telefone">Telefone / WhatsApp (Cadastro &amp; Histórico)</label>
         <input id="cliente-telefone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ex.: (86) 9 9999-9999" />
 
@@ -113,6 +131,12 @@
 
         <button class="btn" type="submit" id="btn-submit">Confirmar Agendamento</button>
         <div id="status-msg" class="status" role="status" aria-live="polite"></div>
+
+        <div id="box-confirmacao-whats" class="acoes-pos hidden">
+          <a id="btn-whats-confirmacao" class="btn-link btn-whats" href="#" target="_blank" rel="noopener noreferrer">
+            Enviar confirmação no WhatsApp da barbearia
+          </a>
+        </div>
       </form>
     </div>
 
@@ -124,13 +148,14 @@
       <div class="table-wrap" style="margin-bottom:0;">
         <table>
           <thead>
-            <tr><th>Data / Hora</th><th>Serviço</th><th>Valor</th><th>Status</th></tr>
+            <tr><th>Data / Hora</th><th>Serviço / Barbeiro</th><th>Valor</th><th>Status / Ação</th></tr>
           </thead>
           <tbody id="tabela-historico-body">
             <tr><td colspan="4" class="muted">Digite seu telefone para consultar seu histórico.</td></tr>
           </tbody>
         </table>
       </div>
+      <div id="status-cancelamento-cliente" class="status" role="status" aria-live="polite"></div>
     </div>
   </div>
 
