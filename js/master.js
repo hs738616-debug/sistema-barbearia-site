@@ -86,6 +86,16 @@
     return barbeariasCache.find((item) => String(item.id) === String(id));
   }
 
+  async function salvarBarbeariaDireto(id, payload) {
+    if (typeof window.atualizarBarbearia === "function") {
+      return await window.atualizarBarbearia(id, payload);
+    }
+    return await db
+      .from("barbearias")
+      .update(payload)
+      .eq("id", id);
+  }
+
   /* ---------- Controle de Sessão do Master ---------- */
   async function usuarioEhSuperAdmin(user) {
     if (!user) return false;
@@ -295,7 +305,7 @@
       payload.aprovado_master = false;
     }
 
-    const { error } = await atualizarBarbearia(id, payload);
+    const { error } = await salvarBarbeariaDireto(id, payload);
     if (error && typeof window.masterAprovarBarbeariaRpc !== "function") {
       return aviso.erro("Erro ao atualizar assinatura: " + error.message);
     }
@@ -407,9 +417,16 @@
   async function carregarBarbearias() {
     if (!(await verificarSessaoMaster())) return;
     $("erro-master").textContent = "";
-    const { data, error } = await listarBarbearias("criado_em", false);
-    if (error) return aviso.erro("Erro ao carregar barbearias: " + error.message);
-    barbeariasCache = data || [];
+
+    const { data, error } = await db
+      .from("barbearias")
+      .select("*");
+
+    if (error) {
+      return aviso.erro("Erro ao carregar barbearias: " + error.message);
+    }
+
+    barbeariasCache = Array.isArray(data) ? data : [];
     renderizarTabela();
   }
 
