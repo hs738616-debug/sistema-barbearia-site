@@ -5,11 +5,6 @@
 (function () {
   "use strict";
 
-  const EMAILS_MASTER_AUTORIZADOS = [
-    "hs738616@gmail.com",
-    "henrriquethiiago@gmail.com"
-  ];
-
   const ROTULOS_OPERACAO = {
     login_acesso: "Login e acesso",
     criacao_agendamento: "Criação de agendamento",
@@ -162,26 +157,19 @@
   }
 
   async function usuarioEhSuperAdmin(user) {
-    if (!user) return false;
+    if (!user?.id || !window.db || typeof db.from !== "function") return false;
 
-    const email = String(user.email || "").trim().toLowerCase();
-    const naLista = EMAILS_MASTER_AUTORIZADOS.includes(email);
+    try {
+      const { data, error } = await db
+        .from("super_admins")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .limit(1);
 
-    if (user.id && window.db && typeof db.from === "function") {
-      try {
-        const { data, error } = await db
-          .from("super_admins")
-          .select("user_id")
-          .eq("user_id", user.id)
-          .limit(1);
-
-        if (!error && Array.isArray(data) && data.length > 0) {
-          return true;
-        }
-      } catch (_) {}
+      return !error && Array.isArray(data) && data.length > 0;
+    } catch (_) {
+      return false;
     }
-
-    return naLista;
   }
 
   function alternarVisibilidadeMaster(autenticado) {
@@ -1015,6 +1003,74 @@
     }
   }
 
+  async function resetarSenhaBarbearia(id, btn) {
+    if (modoVisualizacaoIndividual) return;
+    if (!(await verificarSessaoMaster())) return;
+    aviso.limpar();
+
+    const loja = lojaPorId(id);
+    if (!loja) return;
+
+    if (btn && btn.dataset.confirmando !== "1") {
+      btn.dataset.confirmando = "1";
+      const textoAntigo = btn.textContent;
+      btn.textContent = "Confirmar Reset?";
+      setTimeout(() => {
+        if (btn.dataset.confirmando === "1") {
+          btn.dataset.confirmando = "";
+          btn.textContent = textoAntigo || "Resetar Senha";
+        }
+      }, 5000);
+      return;
+    }
+
+    if (btn) {
+      btn.dataset.confirmando = "";
+      btn.disabled = true;
+      btn.textContent = "Resetando...";
+    }
+
+    const novaSenha = gerarSenhaProvisoria(10);
+    try {
+      const res = typeof window.masterResetarSenhaBarbeariaRpc === "function"
+        ? await window.masterResetarSenhaBarbeariaRpc(id, novaSenha)
+        : { ok: false, erro: "Função de reset indisponível. Rode o SQL de melhorias no Supabase." };
+
+      if (!res?.ok) {
+        return aviso.erro(res?.erro || "Não foi possível redefinir a senha da barbearia.");
+      }
+
+      const emailResp = emailDaLoja(loja);
+      aviso.ok(
+        `Nova senha provisória gerada para "${loja.nome}" (${emailResp || "-"}): ${novaSenha}. A barbearia precisará definir uma nova senha ao entrar.`
+      );
+
+      const fone = normalizarTelefone(loja.whatsapp || loja.telefone);
+      if (fone) {
+        const msgReset =
+          `Olá ${loja.responsavel_nome || loja.nome}, geramos uma nova senha provisória para o painel da barbearia *${loja.nome}*:\n\n` +
+          `• E-mail: *${emailResp || "seu e-mail cadastrado"}*\n` +
+          `• Nova senha provisória: *${novaSenha}*\n` +
+          `• Painel: ${linkPagina("admin.html", loja.slug, true)}\n\n` +
+          `Por segurança, o sistema solicitará a criação de uma nova senha pessoal no primeiro acesso.`;
+        window.open(
+          `https://wa.me/${fone}?text=${encodeURIComponent(msgReset)}`,
+          "_blank",
+          "noopener,noreferrer"
+        );
+      }
+
+      await carregarDadosMaster();
+    } catch (err) {
+      aviso.erro("Falha de rede ao redefinir senha: " + (err?.message || "tente novamente."));
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Resetar Senha";
+      }
+    }
+  }
+
   function abrirModalEdicao(id) {
     if (modoVisualizacaoIndividual) return;
     const loja = lojaPorId(id);
@@ -1341,6 +1397,7 @@
               <button class="btn btn-sm btn-err" type="button" data-acao="cancelar" data-id="${id}">Cancelar</button>
               <button class="btn btn-sm btn-sec" type="button" data-acao="editar" data-id="${id}">Editar / Plano</button>
               <button class="btn btn-sm btn-sec" type="button" data-acao="pagar" data-id="${id}">+ Pagamento</button>
+              <button class="btn btn-sm btn-sec" type="button" data-acao="resetar-senha" data-id="${id}">Resetar Senha</button>
             </div>
           </td>
           <td>
@@ -1442,6 +1499,9 @@
     }
 
     try {
+      if (typeof window.masterSincronizarVencimentosRpc === "function") {
+        await window.masterSincronizarVencimentosRpc();
+      }
       const [resLojas, resPagamentos, resAuditoria, resHistorico, resNotificacoes] = await Promise.all([
         listarBarbearias("criado_em", false),
         typeof window.listarPagamentosAssinaturas === "function"
@@ -1493,6 +1553,7 @@
     else if (acao === "cancelar") alterarSituacaoRapida(id, "cancelada");
     else if (acao === "editar") abrirModalEdicao(id);
     else if (acao === "pagar") abrirModalPagamento(id);
+    else if (acao === "resetar-senha") resetarSenhaBarbearia(id, btn);
     else if (acao === "whats") enviarWhatsAppCobranca(id, tipo);
     else if (acao === "email") enviarEmailCobranca(id, tipo);
   });
