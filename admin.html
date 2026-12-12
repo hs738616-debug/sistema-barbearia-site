@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#123B70" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Barbearia" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <title>Painel da Barbearia — Gestão, Equipe, Comissões e Relatórios</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -39,7 +47,10 @@
         <label for="login-senha-barbeiro">Senha ou Senha Provisória</label>
         <input id="login-senha-barbeiro" type="password" autocomplete="current-password" required placeholder="Digite sua senha" />
 
-        <button class="btn" type="submit" id="btn-entrar-admin">Entrar no Painel</button>
+        <div class="row-acoes">
+          <button class="btn" type="submit" id="btn-entrar-admin">Entrar no Painel</button>
+          <button class="btn btn-sec" type="button" id="btn-esqueci-senha-admin">Esqueci minha senha</button>
+        </div>
       </form>
     </section>
 
@@ -214,6 +225,35 @@
               </div>
             </div>
 
+            <label>Dias de Funcionamento da Semana</label>
+            <div class="dias-semana-grid" id="grupo-dias-semana">
+              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="1" checked /> Segunda</label>
+              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="2" checked /> Terça</label>
+              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="3" checked /> Quarta</label>
+              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="4" checked /> Quinta</label>
+              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="5" checked /> Sexta</label>
+              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="6" checked /> Sábado</label>
+              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="0" /> Domingo</label>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <label for="datas-bloqueadas-input">Datas Fechadas / Feriados (AAAA-MM-DD por vírgula)</label>
+                <input id="datas-bloqueadas-input" type="text" placeholder="Ex.: 2026-12-25, 2027-01-01" />
+              </div>
+              <div>
+                <label for="antecedencia-cancelamento-select">Cancelamento pelo Cliente (Antecedência mínima)</label>
+                <select id="antecedencia-cancelamento-select">
+                  <option value="0">Sem antecedência mínima</option>
+                  <option value="1">1 hora antes</option>
+                  <option value="2" selected>2 horas antes</option>
+                  <option value="4">4 horas antes</option>
+                  <option value="12">12 horas antes</option>
+                  <option value="24">24 horas antes</option>
+                </select>
+              </div>
+            </div>
+
             <label for="horarios-bloqueados-input">Horários Bloqueados / Pausa (separados por vírgula)</label>
             <input id="horarios-bloqueados-input" type="text" placeholder="Ex.: 12:00, 12:30" />
 
@@ -224,11 +264,11 @@
         <!-- Serviços e Preços -->
         <section class="card">
           <div class="card-header-soft">
-            <h2>Serviços e Preços</h2>
-            <p class="muted">Cadastre e edite os serviços e valores exibidos na página de agendamento da sua barbearia.</p>
+            <h2>Serviços, Preços e Duração</h2>
+            <p class="muted">Cadastre e edite os serviços, valores e duração (em minutos) exibidos na página de agendamento da sua barbearia.</p>
           </div>
 
-          <form id="form-novo-servico" class="grid-servico">
+          <form id="form-novo-servico" class="grid-3" style="margin-bottom:16px;">
             <div>
               <label for="nome-servico-input">Tipo de Corte / Serviço</label>
               <input id="nome-servico-input" type="text" placeholder="Ex.: Corte Degradê, Barba Completa, Corte + Barba" required />
@@ -237,14 +277,25 @@
               <label for="valor-servico-input">Valor (R$)</label>
               <input id="valor-servico-input" type="number" step="0.01" min="0" placeholder="Ex.: 35.00" required />
             </div>
-            <div style="margin-bottom:12px;">
+            <div>
+              <label for="duracao-servico-input">Duração (min)</label>
+              <select id="duracao-servico-input">
+                <option value="15">15 minutos</option>
+                <option value="30" selected>30 minutos</option>
+                <option value="45">45 minutos</option>
+                <option value="60">60 minutos (1h)</option>
+                <option value="90">90 minutos (1h30)</option>
+                <option value="120">120 minutos (2h)</option>
+              </select>
+            </div>
+            <div style="grid-column: 1 / -1; margin-bottom:4px;">
               <button class="btn" type="submit" id="btn-adicionar-servico">+ Adicionar Serviço</button>
             </div>
           </form>
 
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Serviço</th><th>Valor</th><th>Ações</th></tr></thead>
+              <thead><tr><th>Serviço</th><th>Valor / Duração</th><th>Ações</th></tr></thead>
               <tbody id="corpo-tabela-servicos"><tr><td colspan="3" class="muted">Carregando serviços...</td></tr></tbody>
             </table>
           </div>
@@ -253,6 +304,27 @@
         <!-- Agendamentos -->
         <section class="card">
           <h2>Agendamentos e Atribuição de Barbeiro</h2>
+          <div class="grid-3" style="margin-bottom:12px;">
+            <div>
+              <label for="filtro-agenda-periodo">Filtrar Agenda</label>
+              <select id="filtro-agenda-periodo">
+                <option value="todos">Todos os agendamentos</option>
+                <option value="hoje">Hoje (Brasília)</option>
+                <option value="amanha">Amanhã</option>
+                <option value="pendentes">Apenas Pendentes</option>
+              </select>
+            </div>
+            <div>
+              <label for="filtro-agenda-barbeiro">Barbeiro</label>
+              <select id="filtro-agenda-barbeiro">
+                <option value="todos">Todos os barbeiros</option>
+              </select>
+            </div>
+            <div>
+              <label for="filtro-agenda-busca">Buscar Cliente / Serviço</label>
+              <input id="filtro-agenda-busca" type="text" placeholder="Nome, telefone ou serviço..." />
+            </div>
+          </div>
           <div class="table-wrap">
             <table>
               <thead>
@@ -365,6 +437,15 @@
       <input id="edit-servico-nome" type="text" />
       <label for="edit-servico-valor">Valor (R$)</label>
       <input id="edit-servico-valor" type="number" step="0.01" min="0" />
+      <label for="edit-servico-duracao">Duração (minutos)</label>
+      <select id="edit-servico-duracao">
+        <option value="15">15 minutos</option>
+        <option value="30">30 minutos</option>
+        <option value="45">45 minutos</option>
+        <option value="60">60 minutos (1h)</option>
+        <option value="90">90 minutos (1h30)</option>
+        <option value="120">120 minutos (2h)</option>
+      </select>
       <div id="erro-modal-servico" class="msg-err" role="alert"></div>
       <div class="modal-actions">
         <button class="btn btn-sec btn-sm" type="button" id="btn-fechar-servico">Cancelar</button>
