@@ -94,6 +94,32 @@
   const atualizarBarbearia = (id, patch) =>
     db.from("barbearias").update(patch).eq("id", id).select().maybeSingle();
 
+  /* ---------- Auditoria de Visualização Individual pelo Master ---------- */
+  async function registrarAuditoriaVisualizacaoMaster(payload) {
+    if (!window.db || !payload?.barbearia_id) return { data: null, error: null };
+    try {
+      const res = await db.from("auditoria_acessos_master").insert([payload]).select().maybeSingle();
+      return res;
+    } catch (err) {
+      return { data: null, error: err };
+    }
+  }
+
+  async function listarAuditoriaVisualizacaoMaster(limite = 30) {
+    if (!window.db) return { data: [], error: null };
+    try {
+      const res = await db
+        .from("auditoria_acessos_master")
+        .select("*")
+        .order("acessado_em", { ascending: false })
+        .limit(limite);
+      if (!res.error) return res;
+      return { data: [], error: res.error };
+    } catch (err) {
+      return { data: [], error: err };
+    }
+  }
+
   /* ---------- Barbeiros da barbearia ---------- */
   async function listarBarbeiros(barbeariaId) {
     if (!window.db || !barbeariaId) return { data: [], error: null };
@@ -414,6 +440,8 @@
     buscarLojaPublica,
     listarBarbearias,
     atualizarBarbearia,
+    registrarAuditoriaVisualizacaoMaster,
+    listarAuditoriaVisualizacaoMaster,
     listarBarbeiros,
     inserirBarbeiro,
     atualizarBarbeiro,
