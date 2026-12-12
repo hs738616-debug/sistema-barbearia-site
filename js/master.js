@@ -416,18 +416,34 @@
 
   async function carregarBarbearias() {
     if (!(await verificarSessaoMaster())) return;
-    $("erro-master").textContent = "";
+    const erroEl = $("erro-master");
+    if (erroEl) erroEl.textContent = "";
 
-    const { data, error } = await db
-      .from("barbearias")
-      .select("*");
-
-    if (error) {
-      return aviso.erro("Erro ao carregar barbearias: " + error.message);
+    const tbody = $("corpo-tabela-lojas");
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="6" class="muted">Carregando barbearias...</td></tr>`;
     }
 
-    barbeariasCache = Array.isArray(data) ? data : [];
-    renderizarTabela();
+    try {
+      const { data, error } = await db
+        .from("barbearias")
+        .select("*");
+
+      if (error) {
+        if (tbody) {
+          tbody.innerHTML = `<tr><td colspan="6" class="muted">Erro ao carregar barbearias.</td></tr>`;
+        }
+        return aviso.erro("Erro ao carregar barbearias: " + error.message);
+      }
+
+      barbeariasCache = Array.isArray(data) ? data : [];
+      renderizarTabela();
+    } catch (err) {
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="6" class="muted">Falha ao carregar barbearias.</td></tr>`;
+      }
+      aviso.erro("Exceção ao carregar barbearias: " + (err?.message || String(err)));
+    }
   }
 
   /* ---------- Eventos ---------- */
