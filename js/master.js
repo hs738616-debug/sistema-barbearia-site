@@ -11,6 +11,7 @@
 
   let barbeariasCache = [];
   let masterAutorizado = false;
+  let verificacaoEmAndamento = null;
   const aviso = criarFeedback("feedback-master", "erro-master");
 
   /* ---------- Helpers ---------- */
@@ -104,7 +105,7 @@
           return true;
         }
       } catch (_err) {
-        // Caso ocorra falha de rede pontual, avalia fallback da lista
+        // Fallback para lista autorizada em caso de falha de rede
       }
     }
 
@@ -152,27 +153,37 @@
   }
 
   async function verificarSessaoMaster() {
-    if (!window.db || !db.auth) {
-      alternarVisibilidadeMaster(false);
-      aviso.erro("Cliente de autenticação do Supabase não encontrado.");
-      return false;
-    }
+    if (verificacaoEmAndamento) return verificacaoEmAndamento;
 
-    const { data: { session }, error } = await db.auth.getSession();
-    if (error) {
-      alternarVisibilidadeMaster(false);
-      aviso.erro("Erro ao verificar sessão Master: " + error.message);
-      return false;
-    }
+    verificacaoEmAndamento = (async () => {
+      try {
+        if (!window.db || !db.auth) {
+          alternarVisibilidadeMaster(false);
+          aviso.erro("Cliente de autenticação do Supabase não encontrado.");
+          return false;
+        }
 
-    const valido = Boolean(session?.user && (await usuarioEhSuperAdmin(session.user)));
+        const { data: { session }, error } = await db.auth.getSession();
+        if (error) {
+          alternarVisibilidadeMaster(false);
+          aviso.erro("Erro ao verificar sessão Master: " + error.message);
+          return false;
+        }
 
-    alternarVisibilidadeMaster(valido);
-    if (!valido) {
-      barbeariasCache = [];
-      aviso.erro("Acesso restrito ao administrador Master. Faça login para gerenciar as barbearias.");
-    }
-    return valido;
+        const valido = Boolean(session?.user && (await usuarioEhSuperAdmin(session.user)));
+
+        alternarVisibilidadeMaster(valido);
+        if (!valido) {
+          barbeariasCache = [];
+          aviso.erro("Acesso restrito ao administrador Master. Faça login para gerenciar as barbearias.");
+        }
+        return valido;
+      } finally {
+        verificacaoEmAndamento = null;
+      }
+    })();
+
+    return verificacaoEmAndamento;
   }
 
   async function processarLoginMaster(e) {
@@ -424,9 +435,14 @@
   if (btnSairMaster) btnSairMaster.addEventListener("click", sairMaster);
 
   if (window.db?.auth?.onAuthStateChange) {
-    db.auth.onAuthStateChange(async (_event, session) => {
-      const autorizado = Boolean(session?.user && (await usuarioEhSuperAdmin(session.user)));
-      alternarVisibilidadeMaster(autorizado);
+    db.auth.onAuthStateChange((_event, session) => {
+      if (!session?.user) {
+        alternarVisibilidadeMaster(false);
+        return;
+      }
+      usuarioEhSuperAdmin(session.user).then((autorizado) => {
+        alternarVisibilidadeMaster(autorizado);
+      });
     });
   }
 
