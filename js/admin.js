@@ -1,488 +1,1312 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#123B70" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Barbearia" />
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
-  <title>Painel da Barbearia — Gestão, Equipe, Comissões e Relatórios</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css" />
-</head>
-<body class="page-panel page-admin">
-  <div class="container">
-    <header class="topbar">
-      <div>
-        <h1>Painel da Barbearia</h1>
-        <p class="muted" id="subtitulo-barbearia">Faça login com seu e-mail cadastrado e senha para administrar sua barbearia</p>
-      </div>
-      <nav class="nav-group" aria-label="Navegação da barbearia">
-        <a class="link-pill" id="link-agendamento" href="./index.html">Ver Agendamento</a>
-        <button class="btn btn-sec btn-sm hidden" type="button" id="btn-abrir-troca-senha">Alterar Senha</button>
-        <button class="btn btn-sec btn-sm hidden" type="button" id="btn-sair-admin">Sair</button>
-      </nav>
-    </header>
+/* ==========================================================================
+   admin.js — Painel exclusivo de cada barbearia (autenticação segura via RPC,
+   isolamento por loja, assinatura ativa, faturamento, comissões, barbeiros,
+   horários, serviços, agendamentos, clientes, histórico e tratamento de falhas)
+   ========================================================================== */
+(function () {
+  "use strict";
 
-    <div id="feedback-admin" class="msg-ok" role="status"></div>
-    <div id="erro-admin" class="msg-err" role="alert"></div>
+  const CHAVE_SESSAO_BARBEIRO = "barbearia_admin_sessao_v1";
 
-    <section class="card" id="secao-login-admin">
-      <h2>Acesso Restrito da Barbearia</h2>
-      <p class="muted" style="margin-bottom:14px;" id="descricao-login-barbearia">
-        Entre com o e-mail cadastrado e a senha (ou senha provisória autorizada pelo Master) da barbearia vinculada a este link.
-      </p>
-      <form id="form-login-barbeiro" novalidate>
-        <label for="login-email-barbeiro">E-mail Cadastrado</label>
-        <input id="login-email-barbeiro" type="email" inputmode="email" autocomplete="email" required placeholder="Ex.: contato@suabarbearia.com.br" />
+  let barbeariaAtual = null;
+  let sessaoToken = null;
+  let sessaoEmail = "";
+  let senhaAtualTemporaria = "";
+  let barbeirosLista = [];
+  let servicosLista = [];
+  let agendamentosLista = [];
+  let clientesLista = [];
+  let agendamentoEmEdicao = null;
+  let servicoEmEdicao = null;
+  let barbeiroEmEdicao = null;
+  let trocaSenhaObrigatoria = false;
+  let operacaoEmAndamento = false;
 
-        <label for="login-senha-barbeiro">Senha ou Senha Provisória</label>
-        <input id="login-senha-barbeiro" type="password" autocomplete="current-password" required placeholder="Digite sua senha" />
+  const aviso = criarFeedback("feedback-admin", "erro-admin");
 
-        <div class="row-acoes">
-          <button class="btn" type="submit" id="btn-entrar-admin">Entrar no Painel</button>
-          <button class="btn btn-sec" type="button" id="btn-esqueci-senha-admin">Esqueci minha senha</button>
-        </div>
-      </form>
-    </section>
+  function normalizarEmail(email) {
+    return String(email || "").trim().toLowerCase();
+  }
 
-    <section class="card hidden" id="secao-troca-senha-admin">
-      <h2>Alterar Senha de Acesso</h2>
-      <p class="muted" style="margin-bottom:14px;" id="descricao-troca-senha">
-        Defina uma nova senha para substituir sua senha provisória e proteger o acesso da sua barbearia.
-      </p>
-      <form id="form-troca-senha-barbeiro" novalidate>
-        <label for="nova-senha-barbeiro">Nova Senha</label>
-        <input id="nova-senha-barbeiro" type="password" autocomplete="new-password" minlength="6" required placeholder="Mínimo de 6 caracteres" />
+  function emailValido(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizarEmail(email));
+  }
 
-        <label for="confirmar-nova-senha-barbeiro">Confirmar Nova Senha</label>
-        <input id="confirmar-nova-senha-barbeiro" type="password" autocomplete="new-password" minlength="6" required placeholder="Repita a nova senha" />
+  function obterClienteSupabase() {
+    return window.db || window.sb || null;
+  }
 
-        <div class="row-acoes">
-          <button class="btn btn-ok" type="submit" id="btn-salvar-nova-senha">Salvar Nova Senha</button>
-          <button class="btn btn-sec hidden" type="button" id="btn-cancelar-troca-senha">Cancelar</button>
-        </div>
-      </form>
-    </section>
+  function lerSessaoSalva() {
+    try {
+      const raw = sessionStorage.getItem(CHAVE_SESSAO_BARBEIRO);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
-    <div id="conteudo-autenticado-admin" class="hidden">
-      <section class="card">
-        <h2>Barbearia Vinculada</h2>
-        <div class="grid-2">
-          <div>
-            <label for="seletor-barbearia">Sua Barbearia</label>
-            <select id="seletor-barbearia"></select>
-          </div>
-          <div class="acoes-filtro">
-            <button class="btn btn-sec" type="button" id="btn-recarregar-admin">Recarregar Dados</button>
-          </div>
-        </div>
-        <div id="aviso-assinatura" class="bloqueio-box hidden">
-          <strong>Acesso restrito / Assinatura pendente:</strong>
-          <p class="muted" id="texto-aviso-assinatura" style="margin-top:6px;">
-            A assinatura desta barbearia não está ativa ou encontra-se com mensalidade pendente/atrasada. Regularize o pagamento para operar normalmente.
-          </p>
-        </div>
-      </section>
+  function salvarSessao(dados) {
+    try {
+      sessionStorage.setItem(CHAVE_SESSAO_BARBEIRO, JSON.stringify({
+        email: dados.email,
+        lojaId: dados.lojaId,
+        slug: dados.slug,
+        token: dados.token
+      }));
+    } catch (_) {}
+  }
 
-      <div id="area-operacional-admin">
-        <!-- Resumo Financeiro, Atendimentos e Comissões -->
-        <section class="card">
-          <div class="card-header-soft">
-            <h2>Faturamento, Atendimentos e Comissões</h2>
-            <p class="muted">Acompanhe o desempenho financeiro da sua barbearia no período selecionado.</p>
-          </div>
+  function limparSessaoSalva() {
+    try {
+      sessionStorage.removeItem(CHAVE_SESSAO_BARBEIRO);
+    } catch (_) {}
+  }
 
-          <div class="grid-3" style="margin-bottom:14px;">
-            <div>
-              <label for="filtro-periodo-relatorio">Período de Análise</label>
-              <select id="filtro-periodo-relatorio">
-                <option value="todos">Todo o período</option>
-                <option value="hoje">Hoje (Brasília)</option>
-                <option value="mes_atual">Mês atual</option>
-                <option value="ano_atual">Ano atual</option>
-              </select>
+  function alternarVisibilidadeSecoes({ autenticado, trocarSenha = false, obrigatoria = false }) {
+    trocaSenhaObrigatoria = Boolean(obrigatoria);
+    $("secao-login-admin").classList.toggle("hidden", autenticado);
+    $("secao-troca-senha-admin").classList.toggle("hidden", !(autenticado && trocarSenha));
+    $("conteudo-autenticado-admin").classList.toggle("hidden", !(autenticado && !trocarSenha));
+    $("btn-sair-admin").classList.toggle("hidden", !autenticado);
+    $("btn-abrir-troca-senha").classList.toggle("hidden", !autenticado || trocarSenha);
+    $("btn-cancelar-troca-senha").classList.toggle("hidden", obrigatoria);
+
+    if (autenticado && trocarSenha) {
+      $("descricao-troca-senha").textContent = obrigatoria
+        ? "Você entrou com a senha provisória autorizada pelo Master. Defina sua nova senha para liberar o painel."
+        : "Altere a senha de acesso desta barbearia quando desejar.";
+    }
+  }
+
+  const abrirModal = (id) => $(id).classList.add("aberto");
+  const fecharModal = (id) => $(id).classList.remove("aberto");
+
+  function fecharModalDesconto() { agendamentoEmEdicao = null; fecharModal("modal-desconto"); }
+  function fecharHistoricoModal() { fecharModal("modal-historico"); }
+  function fecharModalServico() { servicoEmEdicao = null; fecharModal("modal-servico"); }
+  function fecharModalBarbeiro() { barbeiroEmEdicao = null; fecharModal("modal-barbeiro"); }
+
+  function barbeiroPorId(id) {
+    return barbeirosLista.find((b) => String(b.id) === String(id)) || null;
+  }
+
+  function percentualComissaoAgendamento(ag) {
+    if (ag?.comissao_percentual !== undefined && ag?.comissao_percentual !== null && !Number.isNaN(Number(ag.comissao_percentual))) {
+      return Number(ag.comissao_percentual);
+    }
+    const barb = barbeiroPorId(ag?.barbeiro_id);
+    if (barb && barb.comissao_percentual !== undefined && barb.comissao_percentual !== null) {
+      return Number(barb.comissao_percentual);
+    }
+    return Number(barbeariaAtual?.comissao_padrao_percentual ?? 50);
+  }
+
+  function valorComissaoAgendamento(ag, valorFinalCalc = null) {
+    const baseFinal = valorFinalCalc !== null ? Number(valorFinalCalc) : agValorFinal(ag);
+    if (normalizarStatus(ag?.status) !== "finalizado") return 0;
+    if (ag?.valor_comissao !== undefined && ag?.valor_comissao !== null && Number(ag.valor_comissao) > 0) {
+      return Number(ag.valor_comissao);
+    }
+    const pct = percentualComissaoAgendamento(ag);
+    return Number(((baseFinal * pct) / 100).toFixed(2));
+  }
+
+  function nomeBarbeiroAgendamento(ag) {
+    if (ag?.barbeiro_nome) return ag.barbeiro_nome;
+    const barb = barbeiroPorId(ag?.barbeiro_id);
+    return barb?.nome || "Não atribuído";
+  }
+
+  function dentroDoPeriodo(dataStr, periodo) {
+    const iso = String(dataStr || "").slice(0, 10);
+    if (!periodo || periodo === "todos") return true;
+    const bsb = obterTempoBrasilia();
+    const [anoAtual, mesAtual] = bsb.isoDate.split("-");
+    if (periodo === "hoje") return iso === bsb.isoDate;
+    if (periodo === "mes_atual") return iso.startsWith(`${anoAtual}-${mesAtual}-`);
+    if (periodo === "ano_atual") return iso.startsWith(`${anoAtual}-`);
+    return true;
+  }
+
+  function obterAgendamentosFiltradosRelatorio() {
+    const periodo = $("filtro-periodo-relatorio")?.value || "todos";
+    const barbeiroFiltro = $("filtro-barbeiro-relatorio")?.value || "todos";
+
+    return agendamentosLista.filter((ag) => {
+      if (!dentroDoPeriodo(agData(ag), periodo)) return false;
+      if (barbeiroFiltro !== "todos") {
+        if (barbeiroFiltro === "sem_barbeiro") {
+          if (ag.barbeiro_id) return false;
+        } else if (String(ag.barbeiro_id || "") !== String(barbeiroFiltro)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }
+
+  function atualizarRelatoriosEComissoes() {
+    const lista = obterAgendamentosFiltradosRelatorio();
+
+    let faturamento = 0;
+    let totalComissoes = 0;
+    let qtdFinalizados = 0;
+    let qtdPendentes = 0;
+    let qtdCancelados = 0;
+
+    const statsPorBarbeiro = new Map();
+    for (const b of barbeirosLista) {
+      statsPorBarbeiro.set(String(b.id), {
+        id: b.id,
+        nome: b.nome,
+        telefone: b.telefone || "-",
+        especialidade: b.especialidade || "-",
+        comissaoPct: Number(b.comissao_percentual ?? 50),
+        ativo: b.ativo !== false,
+        atendimentos: 0,
+        faturamento: 0,
+        comissao: 0
+      });
+    }
+
+    for (const ag of lista) {
+      const st = normalizarStatus(ag.status);
+      const valorFinal = agValorFinal(ag);
+
+      if (st === "finalizado") {
+        qtdFinalizados += 1;
+        faturamento += valorFinal;
+        const com = valorComissaoAgendamento(ag, valorFinal);
+        totalComissoes += com;
+
+        const bId = ag.barbeiro_id ? String(ag.barbeiro_id) : "";
+        if (bId && statsPorBarbeiro.has(bId)) {
+          const item = statsPorBarbeiro.get(bId);
+          item.atendimentos += 1;
+          item.faturamento += valorFinal;
+          item.comissao += com;
+        }
+      } else if (st === "cancelado") {
+        qtdCancelados += 1;
+      } else {
+        qtdPendentes += 1;
+      }
+    }
+
+    const receitaLiquida = Math.max(0, faturamento - totalComissoes);
+
+    if ($("metric-faturamento-barbearia")) $("metric-faturamento-barbearia").textContent = `R$ ${formatarMoeda(faturamento)}`;
+    if ($("metric-qtd-atendimentos")) $("metric-qtd-atendimentos").textContent = String(qtdFinalizados);
+    if ($("metric-total-comissoes")) $("metric-total-comissoes").textContent = `R$ ${formatarMoeda(totalComissoes)}`;
+    if ($("metric-receita-liquida")) $("metric-receita-liquida").textContent = `R$ ${formatarMoeda(receitaLiquida)}`;
+    if ($("metric-status-resumo")) {
+      $("metric-status-resumo").textContent = `${qtdPendentes} pendente(s) • ${qtdCancelados} cancelado(s)`;
+    }
+
+    renderizarTabelaBarbeiros(Array.from(statsPorBarbeiro.values()));
+  }
+
+  function renderizarTabelaBarbeiros(statsLista) {
+    const tbody = $("corpo-tabela-barbeiros");
+    if (!tbody) return;
+
+    if (!statsLista.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="muted">Nenhum barbeiro cadastrado nesta barbearia ainda.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = statsLista.map((st) => {
+      const id = escaparAttr(st.id);
+      const badgeAtivo = st.ativo
+        ? `<span class="badge-status badge-finalizado">Ativo</span>`
+        : `<span class="badge-status badge-cancelado">Inativo</span>`;
+
+      return `
+        <tr>
+          <td>
+            <strong>${escaparHtml(st.nome)}</strong> ${badgeAtivo}
+            <div class="muted">${escaparHtml(st.especialidade)} • ${escaparHtml(st.telefone)}</div>
+          </td>
+          <td><strong>${formatarMoeda(st.comissaoPct)}%</strong></td>
+          <td><strong>${st.atendimentos}</strong></td>
+          <td><strong>R$ ${formatarMoeda(st.faturamento)}</strong></td>
+          <td><strong style="color:var(--warn);">R$ ${formatarMoeda(st.comissao)}</strong></td>
+          <td>
+            <div class="row-acoes">
+              <button class="btn btn-sm" type="button" data-acao="editar-barbeiro" data-id="${id}">Editar</button>
+              <button class="btn btn-del btn-sm" type="button" data-acao="excluir-barbeiro" data-id="${id}">Excluir</button>
             </div>
-            <div>
-              <label for="filtro-barbeiro-relatorio">Filtrar por Barbeiro</label>
-              <select id="filtro-barbeiro-relatorio">
-                <option value="todos">Todos os barbeiros</option>
-              </select>
-            </div>
-            <div class="acoes-filtro" style="margin-bottom:0;">
-              <button class="btn btn-sec btn-sm" type="button" id="btn-exportar-relatorio">Exportar Relatório CSV</button>
-              <button class="btn btn-sec btn-sm" type="button" id="btn-imprimir-relatorio">Imprimir</button>
-            </div>
-          </div>
+          </td>
+        </tr>`;
+    }).join("");
+  }
 
-          <div class="grid-3" style="margin-bottom:12px;">
-            <div class="resumo-box" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
-              <div class="muted" style="color:var(--ok);">Faturamento (Finalizados)</div>
-              <div style="font-size:1.3rem; font-weight:800; color:var(--ok);" id="metric-faturamento-barbearia">R$ 0,00</div>
-            </div>
-            <div class="resumo-box" style="margin-bottom:0;">
-              <div class="muted">Atendimentos Finalizados</div>
-              <div style="font-size:1.3rem; font-weight:800; color:var(--navy);" id="metric-qtd-atendimentos">0</div>
-            </div>
-            <div class="resumo-box" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border);">
-              <div class="muted" style="color:var(--warn);">Total de Comissões</div>
-              <div style="font-size:1.3rem; font-weight:800; color:var(--warn);" id="metric-total-comissoes">R$ 0,00</div>
-            </div>
-          </div>
+  function preencherSelectsBarbeiros() {
+    const filtroSel = $("filtro-barbeiro-relatorio");
+    const modalSel = $("select-barbeiro-agendamento");
+    const valorFiltroAtual = filtroSel?.value || "todos";
 
-          <div class="grid-2" style="margin-bottom:0;">
-            <div class="resumo-box" style="margin-bottom:0;">
-              <div class="muted">Receita Líquida da Barbearia (após comissões)</div>
-              <div style="font-size:1.15rem; font-weight:800; color:var(--navy);" id="metric-receita-liquida">R$ 0,00</div>
-            </div>
-            <div class="resumo-box" style="margin-bottom:0;">
-              <div class="muted">Agendamentos Pendentes / Cancelados no Período</div>
-              <div style="font-size:1.05rem; font-weight:800; color:var(--navy);" id="metric-status-resumo">0 pendentes • 0 cancelados</div>
-            </div>
-          </div>
-        </section>
+    if (filtroSel) {
+      filtroSel.innerHTML =
+        `<option value="todos">Todos os barbeiros</option>` +
+        `<option value="sem_barbeiro">Sem barbeiro atribuído</option>` +
+        barbeirosLista.map((b) => `<option value="${escaparAttr(b.id)}">${escaparHtml(b.nome)}</option>`).join("");
+      if (Array.from(filtroSel.options).some((o) => o.value === valorFiltroAtual)) {
+        filtroSel.value = valorFiltroAtual;
+      }
+    }
 
-        <!-- Desempenho dos Barbeiros -->
-        <section class="card">
-          <div class="card-header-soft">
-            <h2>Equipe de Barbeiros e Desempenho</h2>
-            <p class="muted">Cadastre barbeiros, defina o percentual de comissão de cada um e acompanhe atendimentos, faturamento e comissões.</p>
-          </div>
+    if (modalSel) {
+      modalSel.innerHTML =
+        `<option value="">Sem barbeiro atribuído</option>` +
+        barbeirosLista
+          .filter((b) => b.ativo !== false)
+          .map((b) => `<option value="${escaparAttr(b.id)}">${escaparHtml(b.nome)} (${Number(b.comissao_percentual ?? 50)}%)</option>`)
+          .join("");
+    }
 
-          <form id="form-novo-barbeiro" class="grid-3" style="margin-bottom:16px;">
-            <div>
-              <label for="nome-barbeiro-input">Nome do Barbeiro</label>
-              <input id="nome-barbeiro-input" type="text" placeholder="Ex.: Carlos Souza" required />
-            </div>
-            <div>
-              <label for="telefone-barbeiro-input">Telefone / WhatsApp</label>
-              <input id="telefone-barbeiro-input" type="tel" placeholder="Ex.: (86) 9 9999-9999" />
-            </div>
-            <div>
-              <label for="comissao-barbeiro-input">Comissão (%)</label>
-              <input id="comissao-barbeiro-input" type="number" step="0.5" min="0" max="100" value="50" required />
-            </div>
-            <div>
-              <label for="especialidade-barbeiro-input">Especialidade</label>
-              <input id="especialidade-barbeiro-input" type="text" placeholder="Ex.: Degradê, Barba, Navalhado" />
-            </div>
-            <div class="acoes-filtro" style="grid-column: span 2; margin-bottom:0;">
-              <button class="btn" type="submit" id="btn-adicionar-barbeiro">+ Adicionar Barbeiro</button>
-            </div>
-          </form>
+    const agendaBarbSel = $("filtro-agenda-barbeiro");
+    if (agendaBarbSel) {
+      const valAtual = agendaBarbSel.value || "todos";
+      agendaBarbSel.innerHTML =
+        `<option value="todos">Todos os barbeiros</option>` +
+        `<option value="sem_barbeiro">Sem barbeiro atribuído</option>` +
+        barbeirosLista.map((b) => `<option value="${escaparAttr(b.id)}">${escaparHtml(b.nome)}</option>`).join("");
+      if (Array.from(agendaBarbSel.options).some((o) => o.value === valAtual)) {
+        agendaBarbSel.value = valAtual;
+      }
+    }
+  }
 
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Barbeiro</th>
-                  <th>Comissão (%)</th>
-                  <th>Atendimentos</th>
-                  <th>Faturamento Gerado</th>
-                  <th>Comissão a Pagar</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody id="corpo-tabela-barbeiros">
-                <tr><td colspan="6" class="muted">Carregando desempenho dos barbeiros...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
+  async function adicionarBarbeiro(event) {
+    event.preventDefault();
+    if (operacaoEmAndamento) return;
+    aviso.limpar();
+    if (!barbeariaAtual?.id) return aviso.erro("Nenhuma barbearia selecionada.");
+    if (!assinaturaLiberada(barbeariaAtual)) {
+      return aviso.erro("Assinatura inativa ou pendente. Regularize para cadastrar barbeiros.");
+    }
 
-        <!-- Horários de Funcionamento -->
-        <section class="card">
-          <div class="card-header-soft">
-            <h2>Horários de Funcionamento</h2>
-            <p class="muted">Defina intervalo de abertura e fechamento e os horários disponíveis no agendamento da sua barbearia.</p>
-          </div>
+    const nome = $("nome-barbeiro-input").value.trim();
+    const telefone = $("telefone-barbeiro-input").value.trim();
+    const especialidade = $("especialidade-barbeiro-input").value.trim();
+    const comissaoPct = Number(String($("comissao-barbeiro-input").value || "50").replace(",", "."));
 
-          <form id="form-horarios-barbearia">
-            <div class="grid-3">
-              <div>
-                <label for="hora-abertura-input">Abertura</label>
-                <input id="hora-abertura-input" type="time" value="08:00" required />
-              </div>
-              <div>
-                <label for="hora-fechamento-input">Fechamento</label>
-                <input id="hora-fechamento-input" type="time" value="19:30" required />
-              </div>
-              <div>
-                <label for="intervalo-minutos-select">Intervalo entre Horários</label>
-                <select id="intervalo-minutos-select">
-                  <option value="30">A cada 30 minutos</option>
-                  <option value="45">A cada 45 minutos</option>
-                  <option value="60">A cada 60 minutos</option>
-                </select>
-              </div>
-            </div>
+    if (!nome) return aviso.erro("Informe o nome do barbeiro.");
+    if (Number.isNaN(comissaoPct) || comissaoPct < 0 || comissaoPct > 100) {
+      return aviso.erro("Informe um percentual de comissão entre 0% e 100%.");
+    }
 
-            <label>Dias de Funcionamento da Semana</label>
-            <div class="dias-semana-grid" id="grupo-dias-semana">
-              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="1" checked /> Segunda</label>
-              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="2" checked /> Terça</label>
-              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="3" checked /> Quarta</label>
-              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="4" checked /> Quinta</label>
-              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="5" checked /> Sexta</label>
-              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="6" checked /> Sábado</label>
-              <label class="dia-check"><input type="checkbox" name="dia-funcionamento" value="0" /> Domingo</label>
-            </div>
+    const btn = $("btn-adicionar-barbeiro");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
 
-            <div class="grid-2">
-              <div>
-                <label for="datas-bloqueadas-input">Datas Fechadas / Feriados (AAAA-MM-DD por vírgula)</label>
-                <input id="datas-bloqueadas-input" type="text" placeholder="Ex.: 2026-12-25, 2027-01-01" />
-              </div>
-              <div>
-                <label for="antecedencia-cancelamento-select">Cancelamento pelo Cliente (Antecedência mínima)</label>
-                <select id="antecedencia-cancelamento-select">
-                  <option value="0">Sem antecedência mínima</option>
-                  <option value="1">1 hora antes</option>
-                  <option value="2" selected>2 horas antes</option>
-                  <option value="4">4 horas antes</option>
-                  <option value="12">12 horas antes</option>
-                  <option value="24">24 horas antes</option>
-                </select>
-              </div>
-            </div>
+    try {
+      const res = await adminSalvarBarbeiroRpc(
+        barbeariaAtual.id,
+        null,
+        { nome, telefone, especialidade, comissao_percentual: comissaoPct, ativo: true },
+        sessaoToken
+      );
 
-            <label for="horarios-bloqueados-input">Horários Bloqueados / Pausa (separados por vírgula)</label>
-            <input id="horarios-bloqueados-input" type="text" placeholder="Ex.: 12:00, 12:30" />
+      if (!res?.ok) {
+        aviso.erro("Erro ao adicionar barbeiro: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
 
-            <button class="btn btn-ok" type="submit" id="btn-salvar-horarios">Salvar Horários da Barbearia</button>
-          </form>
-        </section>
+      $("form-novo-barbeiro").reset();
+      $("comissao-barbeiro-input").value = "50";
+      aviso.ok(`Barbeiro "${nome}" adicionado à equipe.`);
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      aviso.erro("Falha de conexão ao adicionar barbeiro: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
+    }
+  }
 
-        <!-- Serviços e Preços -->
-        <section class="card">
-          <div class="card-header-soft">
-            <h2>Serviços, Preços e Duração</h2>
-            <p class="muted">Cadastre e edite os serviços, valores e duração (em minutos) exibidos na página de agendamento da sua barbearia.</p>
-          </div>
+  function abrirModalBarbeiro(id) {
+    const b = barbeiroPorId(id);
+    if (!b) return;
+    barbeiroEmEdicao = b;
+    $("erro-modal-barbeiro").textContent = "";
+    $("edit-barbeiro-nome").value = b.nome || "";
+    $("edit-barbeiro-telefone").value = b.telefone || "";
+    $("edit-barbeiro-especialidade").value = b.especialidade || "";
+    $("edit-barbeiro-comissao").value = String(b.comissao_percentual ?? 50);
+    $("edit-barbeiro-ativo").value = String(b.ativo !== false);
+    abrirModal("modal-barbeiro");
+  }
 
-          <form id="form-novo-servico" class="grid-3" style="margin-bottom:16px;">
-            <div>
-              <label for="nome-servico-input">Tipo de Corte / Serviço</label>
-              <input id="nome-servico-input" type="text" placeholder="Ex.: Corte Degradê, Barba Completa, Corte + Barba" required />
-            </div>
-            <div>
-              <label for="valor-servico-input">Valor (R$)</label>
-              <input id="valor-servico-input" type="number" step="0.01" min="0" placeholder="Ex.: 35.00" required />
-            </div>
-            <div>
-              <label for="duracao-servico-input">Duração (min)</label>
-              <select id="duracao-servico-input">
-                <option value="15">15 minutos</option>
-                <option value="30" selected>30 minutos</option>
-                <option value="45">45 minutos</option>
-                <option value="60">60 minutos (1h)</option>
-                <option value="90">90 minutos (1h30)</option>
-                <option value="120">120 minutos (2h)</option>
-              </select>
-            </div>
-            <div style="grid-column: 1 / -1; margin-bottom:4px;">
-              <button class="btn" type="submit" id="btn-adicionar-servico">+ Adicionar Serviço</button>
-            </div>
-          </form>
+  async function salvarBarbeiroEditado() {
+    if (!barbeiroEmEdicao || operacaoEmAndamento) return;
+    $("erro-modal-barbeiro").textContent = "";
 
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Serviço</th><th>Valor / Duração</th><th>Ações</th></tr></thead>
-              <tbody id="corpo-tabela-servicos"><tr><td colspan="3" class="muted">Carregando serviços...</td></tr></tbody>
-            </table>
-          </div>
-        </section>
+    const nome = $("edit-barbeiro-nome").value.trim();
+    const telefone = $("edit-barbeiro-telefone").value.trim();
+    const especialidade = $("edit-barbeiro-especialidade").value.trim();
+    const comissaoPct = Number(String($("edit-barbeiro-comissao").value || "0").replace(",", "."));
+    const ativo = $("edit-barbeiro-ativo").value === "true";
 
-        <!-- Agendamentos -->
-        <section class="card">
-          <h2>Agendamentos e Atribuição de Barbeiro</h2>
-          <div class="grid-3" style="margin-bottom:12px;">
-            <div>
-              <label for="filtro-agenda-periodo">Filtrar Agenda</label>
-              <select id="filtro-agenda-periodo">
-                <option value="todos">Todos os agendamentos</option>
-                <option value="hoje">Hoje (Brasília)</option>
-                <option value="amanha">Amanhã</option>
-                <option value="pendentes">Apenas Pendentes</option>
-              </select>
-            </div>
-            <div>
-              <label for="filtro-agenda-barbeiro">Barbeiro</label>
-              <select id="filtro-agenda-barbeiro">
-                <option value="todos">Todos os barbeiros</option>
-              </select>
-            </div>
-            <div>
-              <label for="filtro-agenda-busca">Buscar Cliente / Serviço</label>
-              <input id="filtro-agenda-busca" type="text" placeholder="Nome, telefone ou serviço..." />
-            </div>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th>Serviço / Horário</th>
-                  <th>Barbeiro / Comissão</th>
-                  <th>Valor Final</th>
-                  <th>Status</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody id="corpo-tabela-agendamentos">
-                <tr><td colspan="6" class="muted">Carregando agendamentos...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
+    if (!nome) {
+      $("erro-modal-barbeiro").textContent = "Informe o nome do barbeiro.";
+      return;
+    }
+    if (Number.isNaN(comissaoPct) || comissaoPct < 0 || comissaoPct > 100) {
+      $("erro-modal-barbeiro").textContent = "Comissão deve estar entre 0% e 100%.";
+      return;
+    }
 
-        <!-- Clientes e Histórico -->
-        <section class="card">
-          <div class="card-header-soft">
-            <h2>Clientes e Histórico de Atendimentos</h2>
-            <p class="muted">Consulte clientes, quantidade de serviços finalizados, cancelados e histórico completo.</p>
-          </div>
+    const btn = $("btn-salvar-barbeiro");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
 
-          <div class="grid-2" style="margin-bottom:12px;">
-            <div>
-              <label for="filtro-cliente-admin">Buscar cliente</label>
-              <input id="filtro-cliente-admin" type="text" placeholder="Filtrar por nome ou telefone..." />
-            </div>
-            <div>
-              <label for="filtro-status-historico">Filtrar histórico por status</label>
-              <select id="filtro-status-historico">
-                <option value="todos">Todos os atendimentos</option>
-                <option value="finalizado">Apenas Finalizados</option>
-                <option value="cancelado">Apenas Cancelados</option>
-                <option value="pendente">Apenas Pendentes</option>
-              </select>
-            </div>
-          </div>
+    try {
+      const res = await adminSalvarBarbeiroRpc(
+        barbeariaAtual.id,
+        barbeiroEmEdicao.id,
+        { nome, telefone, especialidade, comissao_percentual: comissaoPct, ativo },
+        sessaoToken
+      );
 
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Cliente / Telefone</th><th>Finalizados</th><th>Cancelados</th><th>Histórico</th></tr></thead>
-              <tbody id="corpo-tabela-clientes"><tr><td colspan="4" class="muted">Carregando histórico de clientes...</td></tr></tbody>
-            </table>
-          </div>
-        </section>
-      </div>
-    </div>
-  </div>
+      if (!res?.ok) {
+        $("erro-modal-barbeiro").textContent = "Erro ao atualizar barbeiro: " + (res?.erro || "operação recusada.");
+        return;
+      }
 
-  <!-- Modal Desconto e Barbeiro -->
-  <div id="modal-desconto" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-desconto">
-    <div class="modal-card">
-      <h2 id="titulo-modal-desconto">Editar Valor, Desconto e Barbeiro</h2>
-      <p class="muted" id="cliente-modal-desconto" style="margin-bottom:14px;"></p>
+      fecharModalBarbeiro();
+      aviso.ok(`Dados de "${nome}" atualizados.`);
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      $("erro-modal-barbeiro").textContent = "Falha de rede ao salvar barbeiro: " + (err?.message || "tente novamente.");
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
+    }
+  }
 
-      <label for="select-barbeiro-agendamento">Barbeiro Responsável</label>
-      <select id="select-barbeiro-agendamento">
-        <option value="">Sem barbeiro definido</option>
-      </select>
+  async function removerBarbeiro(id) {
+    if (operacaoEmAndamento) return;
+    if (!window.confirm("Deseja remover este barbeiro da equipe?")) return;
+    aviso.limpar();
+    operacaoEmAndamento = true;
 
-      <label for="tipo-desconto">Tipo de Desconto</label>
-      <select id="tipo-desconto">
-        <option value="valor">Valor fixo (R$)</option>
-        <option value="percentual">Percentual (%)</option>
-      </select>
+    try {
+      const res = await adminExcluirBarbeiroRpc(barbeariaAtual.id, id, sessaoToken);
+      if (!res?.ok) {
+        aviso.erro("Erro ao excluir barbeiro: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
+      aviso.ok("Barbeiro removido.");
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      aviso.erro("Falha de rede ao remover barbeiro: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+    }
+  }
 
-      <label for="valor-entrada-desconto" id="label-entrada-desconto">Valor do Desconto (R$)</label>
-      <input id="valor-entrada-desconto" type="number" step="0.01" min="0" value="0" />
+  function carregarCamposHorarios() {
+    const cfg = barbeariaAtual?.horarios_funcionamento || {};
+    $("hora-abertura-input").value = cfg.abertura || "08:00";
+    $("hora-fechamento-input").value = cfg.fechamento || "19:30";
+    $("intervalo-minutos-select").value = String(cfg.intervalo || 30);
+    $("horarios-bloqueados-input").value = Array.isArray(cfg.bloqueados) ? cfg.bloqueados.join(", ") : "";
+    if ($("datas-bloqueadas-input")) {
+      $("datas-bloqueadas-input").value = Array.isArray(cfg.datas_bloqueadas) ? cfg.datas_bloqueadas.join(", ") : "";
+    }
+    if ($("antecedencia-cancelamento-select")) {
+      $("antecedencia-cancelamento-select").value = String(cfg.antecedencia_cancelamento_horas ?? 2);
+    }
 
-      <div class="resumo-box">
-        <div><strong>Valor original do serviço:</strong> R$ <span id="resumo-valor-servico">0,00</span></div>
-        <div><strong>Desconto calculado:</strong> R$ <span id="resumo-valor-desconto">0,00</span></div>
-        <div><strong>Valor final:</strong> R$ <span id="resumo-valor-final" style="color:var(--ok); font-weight:800;">0,00</span></div>
-        <div><strong>Comissão estimada (<span id="resumo-comissao-pct">50</span>%):</strong> R$ <span id="resumo-valor-comissao">0,00</span></div>
-      </div>
+    const diasConfig = Array.isArray(cfg.dias_semana) ? cfg.dias_semana.map(Number) : [1, 2, 3, 4, 5, 6];
+    document.querySelectorAll('input[name="dia-funcionamento"]').forEach((chk) => {
+      chk.checked = diasConfig.includes(Number(chk.value));
+    });
+  }
 
-      <div class="modal-actions">
-        <button class="btn btn-sec btn-sm" type="button" id="btn-fechar-modal">Cancelar</button>
-        <button class="btn btn-ok btn-sm" type="button" id="btn-salvar-desconto">Salvar Alterações</button>
-      </div>
-    </div>
-  </div>
+  async function salvarHorariosBarbearia(event) {
+    event.preventDefault();
+    if (operacaoEmAndamento) return;
+    aviso.limpar();
+    if (!barbeariaAtual?.id) return aviso.erro("Nenhuma barbearia selecionada.");
+    if (!assinaturaLiberada(barbeariaAtual)) {
+      return aviso.erro("Assinatura inativa ou pendente. Regularize para salvar horários.");
+    }
 
-  <!-- Modal Histórico do Cliente -->
-  <div id="modal-historico" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-historico">
-    <div class="modal-card">
-      <h2 id="titulo-modal-historico">Histórico do Cliente</h2>
-      <p class="muted" id="subtitulo-modal-historico" style="margin-bottom:14px;"></p>
-      <div class="table-wrap">
-        <table style="min-width:420px;">
-          <thead><tr><th>Data / Hora</th><th>Serviço / Barbeiro</th><th>Valor</th><th>Status</th></tr></thead>
-          <tbody id="corpo-modal-historico"></tbody>
-        </table>
-      </div>
-      <div class="modal-actions">
-        <button class="btn btn-sec btn-sm" type="button" id="btn-fechar-historico">Fechar</button>
-      </div>
-    </div>
-  </div>
+    const abertura = $("hora-abertura-input").value;
+    const fechamento = $("hora-fechamento-input").value;
+    const intervalo = Number($("intervalo-minutos-select").value || 30);
+    const bloqueados = String($("horarios-bloqueados-input").value || "")
+      .split(",")
+      .map((h) => h.trim())
+      .filter((h) => /^\d{2}:\d{2}$/.test(h));
+    const datasBloqueadas = String($("datas-bloqueadas-input")?.value || "")
+      .split(",")
+      .map((d) => d.trim())
+      .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+    const diasSemana = Array.from(document.querySelectorAll('input[name="dia-funcionamento"]:checked'))
+      .map((chk) => Number(chk.value));
+    const antecedenciaHoras = Number($("antecedencia-cancelamento-select")?.value ?? 2);
 
-  <!-- Modal Editar Serviço -->
-  <div id="modal-servico" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-servico">
-    <div class="modal-card">
-      <h2 id="titulo-modal-servico">Editar Serviço / Preço</h2>
-      <label for="edit-servico-nome">Nome do serviço</label>
-      <input id="edit-servico-nome" type="text" />
-      <label for="edit-servico-valor">Valor (R$)</label>
-      <input id="edit-servico-valor" type="number" step="0.01" min="0" />
-      <label for="edit-servico-duracao">Duração (minutos)</label>
-      <select id="edit-servico-duracao">
-        <option value="15">15 minutos</option>
-        <option value="30">30 minutos</option>
-        <option value="45">45 minutos</option>
-        <option value="60">60 minutos (1h)</option>
-        <option value="90">90 minutos (1h30)</option>
-        <option value="120">120 minutos (2h)</option>
-      </select>
-      <div id="erro-modal-servico" class="msg-err" role="alert"></div>
-      <div class="modal-actions">
-        <button class="btn btn-sec btn-sm" type="button" id="btn-fechar-servico">Cancelar</button>
-        <button class="btn btn-ok btn-sm" type="button" id="btn-salvar-servico">Salvar</button>
-      </div>
-    </div>
-  </div>
+    if (!abertura || !fechamento || horaParaMinutos(fechamento) <= horaParaMinutos(abertura)) {
+      return aviso.erro("O horário de fechamento deve ser posterior ao de abertura.");
+    }
+    if (!diasSemana.length) {
+      return aviso.erro("Selecione pelo menos um dia da semana de funcionamento.");
+    }
 
-  <!-- Modal Editar Barbeiro -->
-  <div id="modal-barbeiro" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-barbeiro">
-    <div class="modal-card">
-      <h2 id="titulo-modal-barbeiro">Editar Barbeiro e Comissão</h2>
-      <label for="edit-barbeiro-nome">Nome do Barbeiro</label>
-      <input id="edit-barbeiro-nome" type="text" />
-      <label for="edit-barbeiro-telefone">Telefone / WhatsApp</label>
-      <input id="edit-barbeiro-telefone" type="tel" />
-      <label for="edit-barbeiro-especialidade">Especialidade</label>
-      <input id="edit-barbeiro-especialidade" type="text" />
-      <label for="edit-barbeiro-comissao">Comissão (%)</label>
-      <input id="edit-barbeiro-comissao" type="number" step="0.5" min="0" max="100" />
-      <label for="edit-barbeiro-ativo">Status na Equipe</label>
-      <select id="edit-barbeiro-ativo">
-        <option value="true">Ativo</option>
-        <option value="false">Inativo</option>
-      </select>
-      <div id="erro-modal-barbeiro" class="msg-err" role="alert"></div>
-      <div class="modal-actions">
-        <button class="btn btn-sec btn-sm" type="button" id="btn-fechar-barbeiro">Cancelar</button>
-        <button class="btn btn-ok btn-sm" type="button" id="btn-salvar-barbeiro">Salvar Barbeiro</button>
-      </div>
-    </div>
-  </div>
+    const horariosConfig = {
+      abertura,
+      fechamento,
+      intervalo,
+      bloqueados,
+      dias_semana: diasSemana,
+      datas_bloqueadas: datasBloqueadas,
+      antecedencia_cancelamento_horas: antecedenciaHoras
+    };
+    const btn = $("btn-salvar-horarios");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./js/config.js"></script>
-  <script src="./js/utils.js"></script>
-  <script src="./js/api.js"></script>
-  <script src="./js/admin.js"></script>
-</body>
-</html>
+    try {
+      const res = await adminSalvarHorariosRpc(barbeariaAtual.id, horariosConfig, sessaoToken);
+      if (!res?.ok) {
+        aviso.erro("Erro ao salvar horários: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
+
+      barbeariaAtual.horarios_funcionamento = horariosConfig;
+      aviso.ok("Horários, dias de funcionamento e política de cancelamento salvos.");
+    } catch (err) {
+      aviso.erro("Falha de rede ao salvar horários: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
+    }
+  }
+
+  function exportarRelatorioCsv() {
+    const lista = obterAgendamentosFiltradosRelatorio();
+    const linhas = [
+      ["Data", "Hora", "Cliente", "Telefone", "Servico", "Barbeiro", "Valor Final (R$)", "Comissao (R$)", "Status"].join(";")
+    ];
+
+    for (const ag of lista) {
+      const valorFinal = agValorFinal(ag);
+      const com = valorComissaoAgendamento(ag, valorFinal);
+      const cols = [
+        agData(ag),
+        agHora(ag),
+        agNome(ag),
+        agTelefone(ag),
+        agServico(ag),
+        nomeBarbeiroAgendamento(ag),
+        formatarMoeda(valorFinal),
+        formatarMoeda(com),
+        normalizarStatus(ag.status)
+      ].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`);
+      linhas.push(cols.join(";"));
+    }
+
+    const blob = new Blob(["\uFEFF" + linhas.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const slug = barbeariaAtual?.slug || "barbearia";
+    a.href = url;
+    a.download = `relatorio-${slug}-${obterTempoBrasilia().isoDate}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function calcularValoresDesconto(valorServico, tipo, entrada) {
+    const base = Math.max(0, Number(valorServico || 0));
+    const qtd = Math.max(0, Number(entrada || 0));
+    const descontoReais = Number((tipo === "percentual" ? (base * Math.min(100, qtd)) / 100 : Math.min(base, qtd)).toFixed(2));
+    const valorFinal = Number(Math.max(0, base - descontoReais).toFixed(2));
+    const barbId = $("select-barbeiro-agendamento")?.value || "";
+    const barb = barbeiroPorId(barbId);
+    const comissaoPct = barb ? Number(barb.comissao_percentual ?? 50) : Number(barbeariaAtual?.comissao_padrao_percentual ?? 50);
+    const valorComissao = Number(((valorFinal * comissaoPct) / 100).toFixed(2));
+    return { base, descontoReais, valorFinal, comissaoPct, valorComissao };
+  }
+
+  function atualizarResumoModal() {
+    if (!agendamentoEmEdicao) return;
+    const tipo = $("tipo-desconto").value;
+    $("label-entrada-desconto").textContent = tipo === "percentual" ? "Percentual de Desconto (%)" : "Valor do Desconto (R$)";
+    const { base, descontoReais, valorFinal, comissaoPct, valorComissao } = calcularValoresDesconto(
+      agendamentoEmEdicao.valorBase,
+      tipo,
+      $("valor-entrada-desconto").value
+    );
+    $("resumo-valor-servico").textContent = formatarMoeda(base);
+    $("resumo-valor-desconto").textContent = formatarMoeda(descontoReais);
+    $("resumo-valor-final").textContent = formatarMoeda(valorFinal);
+    if ($("resumo-comissao-pct")) $("resumo-comissao-pct").textContent = formatarMoeda(comissaoPct);
+    if ($("resumo-valor-comissao")) $("resumo-valor-comissao").textContent = formatarMoeda(valorComissao);
+  }
+
+  function abrirModalDesconto(agendamentoId) {
+    const ag = agendamentosLista.find((item) => String(item.id) === String(agendamentoId));
+    if (!ag) return;
+    agendamentoEmEdicao = { id: ag.id, valorBase: agValorBase(ag), status: ag.status };
+    $("cliente-modal-desconto").textContent = `Cliente: ${agNome(ag)} — Serviço: ${agServico(ag)}`;
+    if ($("select-barbeiro-agendamento")) {
+      $("select-barbeiro-agendamento").value = ag.barbeiro_id ? String(ag.barbeiro_id) : "";
+    }
+    $("tipo-desconto").value = "valor";
+    $("valor-entrada-desconto").value = String(Number(ag.desconto ?? 0));
+    atualizarResumoModal();
+    abrirModal("modal-desconto");
+  }
+
+  async function salvarDescontoNoBanco() {
+    if (!agendamentoEmEdicao || operacaoEmAndamento) return;
+    aviso.limpar();
+
+    const { base, descontoReais, valorFinal, comissaoPct, valorComissao } = calcularValoresDesconto(
+      agendamentoEmEdicao.valorBase,
+      $("tipo-desconto").value,
+      $("valor-entrada-desconto").value
+    );
+
+    const barbId = $("select-barbeiro-agendamento")?.value || null;
+    const barb = barbId ? barbeiroPorId(barbId) : null;
+    const btn = $("btn-salvar-desconto");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
+
+    try {
+      const res = await adminAtualizarAgendamentoRpc(
+        barbeariaAtual.id,
+        agendamentoEmEdicao.id,
+        {
+          valor_servico: base,
+          desconto: descontoReais,
+          valor_final: valorFinal,
+          barbeiro_id: barb ? barb.id : null,
+          barbeiro_nome: barb ? barb.nome : null,
+          comissao_percentual: comissaoPct,
+          valor_comissao: normalizarStatus(agendamentoEmEdicao.status) === "finalizado" ? valorComissao : 0
+        },
+        sessaoToken
+      );
+
+      if (!res?.ok) {
+        aviso.erro("Erro ao salvar alterações: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
+
+      aviso.ok(`Agendamento atualizado (Valor final: R$ ${formatarMoeda(valorFinal)}).`);
+      fecharModalDesconto();
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      aviso.erro("Falha de rede ao salvar agendamento: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
+    }
+  }
+
+  async function alterarStatusAgendamento(agendamentoId, novoStatus) {
+    if (operacaoEmAndamento) return;
+    aviso.limpar();
+    const ag = agendamentosLista.find((item) => String(item.id) === String(agendamentoId));
+    const valorFinal = ag ? agValorFinal(ag) : 0;
+    const pct = ag ? percentualComissaoAgendamento(ag) : Number(barbeariaAtual?.comissao_padrao_percentual ?? 50);
+
+    const patch = {
+      status: novoStatus,
+      comissao_percentual: pct,
+      valor_comissao: novoStatus === "finalizado" ? Number(((valorFinal * pct) / 100).toFixed(2)) : 0
+    };
+    if (novoStatus === "finalizado") patch.finalizado_em = new Date().toISOString();
+    if (novoStatus === "cancelado") patch.cancelado_em = new Date().toISOString();
+
+    operacaoEmAndamento = true;
+    try {
+      const res = await adminAtualizarAgendamentoRpc(barbeariaAtual.id, agendamentoId, patch, sessaoToken);
+      if (!res?.ok) {
+        aviso.erro("Erro ao atualizar status: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
+
+      aviso.ok(novoStatus === "cancelado"
+        ? "Agendamento cancelado — o horário voltou a ficar disponível e o histórico foi registrado."
+        : "Serviço finalizado e registrado no histórico, faturamento e comissões.");
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      aviso.erro("Falha de rede ao atualizar status: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+    }
+  }
+
+  function abrirHistoricoModal(telLimpo) {
+    const filtroStatus = $("filtro-status-historico").value || "todos";
+    const agsCliente = agendamentosLista.filter((ag) =>
+      limparTelefone(agTelefone(ag)) === telLimpo &&
+      (filtroStatus === "todos" || normalizarStatus(ag.status) === filtroStatus)
+    );
+    const cli = clientesLista.find((c) => c.telefone_limpo === telLimpo);
+
+    $("titulo-modal-historico").textContent = `Histórico — ${cli?.nome || (agsCliente[0] && agNome(agsCliente[0])) || "Cliente"}`;
+    $("subtitulo-modal-historico").textContent = `Telefone: ${cli?.telefone || (agsCliente[0] && agTelefone(agsCliente[0])) || telLimpo}`;
+
+    $("corpo-modal-historico").innerHTML = agsCliente.length
+      ? agsCliente.map((ag) => {
+          const hr = agHora(ag);
+          const barbNome = nomeBarbeiroAgendamento(ag);
+          return `<tr>
+            <td><strong>${escaparHtml(agData(ag))}</strong> ${hr ? `• ${escaparHtml(hr)}` : ""}</td>
+            <td><div>${escaparHtml(agServico(ag))}</div><div class="muted">Barbeiro: ${escaparHtml(barbNome)}</div></td>
+            <td><strong>R$ ${formatarMoeda(agValorFinal(ag))}</strong></td>
+            <td>${badgeStatusHtml(ag.status)}</td>
+          </tr>`;
+        }).join("")
+      : `<tr><td colspan="4" class="muted">Sem registros para o filtro selecionado.</td></tr>`;
+    abrirModal("modal-historico");
+  }
+
+  function renderizarTabelaClientes() {
+    const tbody = $("corpo-tabela-clientes");
+    const busca = String($("filtro-cliente-admin").value || "").trim().toLowerCase();
+    const buscaNum = limparTelefone(busca);
+    const filtroStatus = $("filtro-status-historico").value || "todos";
+    const mapa = new Map();
+
+    for (const c of clientesLista) {
+      const key = limparTelefone(c.telefone_limpo || c.telefone || "");
+      if (key) mapa.set(key, { nome: c.nome || "Cliente", telefone: c.telefone || key, telLimpo: key, finalizados: 0, cancelados: 0, pendentes: 0 });
+    }
+    for (const ag of agendamentosLista) {
+      const telRaw = agTelefone(ag);
+      const key = limparTelefone(telRaw) || `sem-tel-${ag.id}`;
+      if (!mapa.has(key)) mapa.set(key, { nome: agNome(ag), telefone: telRaw || "Sem telefone", telLimpo: key, finalizados: 0, cancelados: 0, pendentes: 0 });
+      const st = normalizarStatus(ag.status);
+      const item = mapa.get(key);
+      if (st === "finalizado") item.finalizados += 1;
+      else if (st === "cancelado") item.cancelados += 1;
+      else item.pendentes += 1;
+    }
+
+    const lista = Array.from(mapa.values()).filter((cli) => {
+      if (busca && !cli.nome.toLowerCase().includes(busca) && !(buscaNum && cli.telLimpo.includes(buscaNum))) return false;
+      if (filtroStatus === "finalizado") return cli.finalizados > 0;
+      if (filtroStatus === "cancelado") return cli.cancelados > 0;
+      if (filtroStatus === "pendente") return cli.pendentes > 0;
+      return true;
+    });
+
+    tbody.innerHTML = lista.length
+      ? lista.map((cli) => `
+          <tr>
+            <td><strong>${escaparHtml(cli.nome)}</strong><div class="muted">${escaparHtml(cli.telefone)}</div></td>
+            <td><span class="badge-status badge-finalizado">${cli.finalizados}</span></td>
+            <td><span class="badge-status badge-cancelado">${cli.cancelados}</span></td>
+            <td><button class="btn btn-sec btn-sm" type="button" data-acao="historico" data-tel="${escaparAttr(cli.telLimpo)}">Ver Histórico</button></td>
+          </tr>`).join("")
+      : `<tr><td colspan="4" class="muted">Nenhum cliente encontrado com o filtro atual.</td></tr>`;
+  }
+
+  function renderizarTabelaServicos() {
+    const tbody = $("corpo-tabela-servicos");
+    if (!tbody) return;
+
+    tbody.innerHTML = servicosLista.length
+      ? servicosLista.map((srv) => {
+          const preco = srv.valor ?? srv.preco ?? 0;
+          const duracao = Math.max(15, Number(srv.duracao_minutos ?? 30));
+          return `
+            <tr>
+              <td><strong>${escaparHtml(srv.nome)}</strong></td>
+              <td><strong>R$ ${formatarMoeda(preco)}</strong><div class="muted">${duracao} min</div></td>
+              <td>
+                <div class="row-acoes">
+                  <button class="btn btn-sm" type="button" data-acao="editar" data-id="${escaparAttr(srv.id)}">Editar</button>
+                  <button class="btn btn-del btn-sm" type="button" data-acao="excluir" data-id="${escaparAttr(srv.id)}">Excluir</button>
+                </div>
+              </td>
+            </tr>`;
+        }).join("")
+      : `<tr><td colspan="3" class="muted">Nenhum serviço cadastrado ainda. Adicione acima para aparecer no agendamento.</td></tr>`;
+  }
+
+  async function adicionarServico(event) {
+    event.preventDefault();
+    if (operacaoEmAndamento) return;
+    aviso.limpar();
+    if (!barbeariaAtual?.id) return aviso.erro("Selecione uma barbearia antes de adicionar um serviço.");
+    if (!assinaturaLiberada(barbeariaAtual)) {
+      return aviso.erro("Assinatura inativa ou pendente. Regularize para cadastrar serviços.");
+    }
+
+    const nome = $("nome-servico-input").value.trim();
+    const valor = Number(String($("valor-servico-input").value).replace(",", "."));
+    const duracao = Math.max(15, Number($("duracao-servico-input")?.value || 30));
+    if (!nome || Number.isNaN(valor) || valor < 0) return aviso.erro("Informe um nome válido e um valor maior ou igual a zero.");
+
+    const btn = $("btn-adicionar-servico");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
+
+    try {
+      const res = await adminSalvarServicoRpc(barbeariaAtual.id, null, nome, Number(valor.toFixed(2)), sessaoToken, duracao);
+      if (!res?.ok) {
+        aviso.erro("Erro ao salvar serviço: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
+
+      $("nome-servico-input").value = "";
+      $("valor-servico-input").value = "";
+      if ($("duracao-servico-input")) $("duracao-servico-input").value = "30";
+      aviso.ok(`Serviço "${nome}" (R$ ${formatarMoeda(valor)} • ${duracao} min) adicionado.`);
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      aviso.erro("Falha de rede ao salvar serviço: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
+    }
+  }
+
+  function abrirModalServico(id) {
+    const srv = servicosLista.find((item) => String(item.id) === String(id));
+    if (!srv) return;
+    servicoEmEdicao = srv;
+    $("edit-servico-nome").value = srv.nome;
+    $("edit-servico-valor").value = String(srv.valor ?? srv.preco ?? "");
+    if ($("edit-servico-duracao")) {
+      $("edit-servico-duracao").value = String(Math.max(15, Number(srv.duracao_minutos ?? 30)));
+    }
+    $("erro-modal-servico").textContent = "";
+    abrirModal("modal-servico");
+    $("edit-servico-nome").focus();
+  }
+
+  async function salvarServicoEditado() {
+    if (!servicoEmEdicao || operacaoEmAndamento) return;
+    const nome = $("edit-servico-nome").value.trim();
+    const valor = Number(String($("edit-servico-valor").value).replace(",", "."));
+    const duracao = Math.max(15, Number($("edit-servico-duracao")?.value || 30));
+    if (!nome || Number.isNaN(valor) || valor < 0) {
+      $("erro-modal-servico").textContent = "Informe um nome válido e um valor maior ou igual a zero.";
+      return;
+    }
+
+    aviso.limpar();
+    const btn = $("btn-salvar-servico");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
+
+    try {
+      const res = await adminSalvarServicoRpc(barbeariaAtual.id, servicoEmEdicao.id, nome, Number(valor.toFixed(2)), sessaoToken, duracao);
+      if (!res?.ok) {
+        $("erro-modal-servico").textContent = "Erro ao atualizar serviço: " + (res?.erro || "operação recusada.");
+        return;
+      }
+      fecharModalServico();
+      aviso.ok(`Serviço "${nome}" atualizado para R$ ${formatarMoeda(valor)} (${duracao} min).`);
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      $("erro-modal-servico").textContent = "Falha de rede ao atualizar serviço: " + (err?.message || "tente novamente.");
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
+    }
+  }
+
+  async function removerServico(id) {
+    if (operacaoEmAndamento) return;
+    if (!window.confirm("Deseja remover este serviço do agendamento?")) return;
+    aviso.limpar();
+    operacaoEmAndamento = true;
+
+    try {
+      const res = await adminExcluirServicoRpc(barbeariaAtual.id, id, sessaoToken);
+      if (!res?.ok) {
+        aviso.erro("Erro ao excluir serviço: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
+      aviso.ok("Serviço removido com sucesso.");
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      aviso.erro("Falha de rede ao excluir serviço: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+    }
+  }
+
+  function verificarLiberacaoBarbearia(loja) {
+    const boxAviso = $("aviso-assinatura");
+    const areaOp = $("area-operacional-admin");
+    if (!loja) {
+      boxAviso.classList.add("hidden");
+      areaOp.classList.add("hidden");
+      return false;
+    }
+
+    const liberado = assinaturaLiberada(loja);
+    boxAviso.classList.toggle("hidden", liberado);
+    areaOp.classList.toggle("hidden", !liberado);
+    if (!liberado) {
+      $("texto-aviso-assinatura").textContent =
+        `A barbearia "${loja.nome}" está com assinatura "${loja.status_assinatura || "pendente"}" e mensalidade "${loja.status_mensalidade || "pendente"}". ` +
+        `Regularize o pagamento de R$ ${formatarMoeda(PLANO.valor)} (PIX ${PLANO.pixChave} — ${PLANO.pixRecebedor}) para liberar o uso.`;
+    }
+    return liberado;
+  }
+
+  function filtrarAgendaLista() {
+    const periodo = $("filtro-agenda-periodo")?.value || "todos";
+    const barbFiltro = $("filtro-agenda-barbeiro")?.value || "todos";
+    const busca = String($("filtro-agenda-busca")?.value || "").trim().toLowerCase();
+    const bsb = obterTempoBrasilia();
+    const amanha = diaSeguinte(bsb.isoDate);
+
+    return agendamentosLista.filter((ag) => {
+      const dt = agData(ag);
+      const st = normalizarStatus(ag.status);
+      if (periodo === "hoje" && dt !== bsb.isoDate) return false;
+      if (periodo === "amanha" && dt !== amanha) return false;
+      if (periodo === "pendentes" && st !== "pendente") return false;
+
+      if (barbFiltro !== "todos") {
+        if (barbFiltro === "sem_barbeiro") {
+          if (ag.barbeiro_id) return false;
+        } else if (String(ag.barbeiro_id || "") !== String(barbFiltro)) {
+          return false;
+        }
+      }
+
+      if (busca) {
+        const alvo = `${agNome(ag)} ${agTelefone(ag)} ${agServico(ag)} ${nomeBarbeiroAgendamento(ag)}`.toLowerCase();
+        if (!alvo.includes(busca)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderizarTabelaAgendamentos() {
+    const tbody = $("corpo-tabela-agendamentos");
+    if (!tbody) return;
+
+    const filtrados = filtrarAgendaLista();
+
+    tbody.innerHTML = filtrados.length
+      ? filtrados.map((ag) => {
+          const valorServico = agValorBase(ag);
+          const valorFinal = Number(ag.valor_final ?? Math.max(0, valorServico - Number(ag.desconto ?? 0)));
+          const st = normalizarStatus(ag.status);
+          const dtHora = [formatarDataBr(agData(ag)), agHora(ag)].filter(Boolean).join(" • ");
+          const barbNome = nomeBarbeiroAgendamento(ag);
+          const comissaoVal = valorComissaoAgendamento(ag, valorFinal);
+          const id = escaparAttr(ag.id);
+          const zap = normalizarWhatsappBr(agTelefone(ag));
+          const msgZap = encodeURIComponent(
+            `Olá ${agNome(ag)}, confirmando seu horário na *${barbeariaAtual?.nome || "barbearia"}*:\n` +
+            `• Serviço: *${agServico(ag)}*\n` +
+            `• Data: *${formatarDataBr(agData(ag))}* às *${agHora(ag)}*\n` +
+            `• Barbeiro: *${barbNome}*`
+          );
+
+          return `
+            <tr>
+              <td><strong>${escaparHtml(agNome(ag))}</strong><div class="muted">${escaparHtml(agTelefone(ag))}</div></td>
+              <td><div>${escaparHtml(agServico(ag))}</div><div class="muted">${escaparHtml(dtHora)}</div></td>
+              <td>
+                <div><strong>${escaparHtml(barbNome)}</strong></div>
+                <div class="muted">Comissão: R$ ${formatarMoeda(comissaoVal)}</div>
+              </td>
+              <td><strong>R$ ${formatarMoeda(valorFinal)}</strong></td>
+              <td>${badgeStatusHtml(st)}</td>
+              <td>
+                <div class="row-acoes">
+                  ${st !== "finalizado" ? `<button class="btn btn-ok btn-sm" type="button" data-acao="finalizar" data-id="${id}">Finalizar</button>` : ""}
+                  ${st !== "cancelado" ? `<button class="btn btn-del btn-sm" type="button" data-acao="cancelar" data-id="${id}">Cancelar</button>` : ""}
+                  <button class="btn btn-sec btn-sm" type="button" data-acao="desconto" data-id="${id}">Editar / Desconto</button>
+                  ${zap ? `<a class="btn btn-whats btn-sm" href="https://wa.me/${zap}?text=${msgZap}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ""}
+                </div>
+              </td>
+            </tr>`;
+        }).join("")
+      : `<tr><td colspan="6" class="muted">Nenhum agendamento encontrado para os filtros selecionados.</td></tr>`;
+  }
+
+  async function carregarDadosBarbeariaAtual() {
+    if (!barbeariaAtual?.id) return;
+    const btnRecarregar = $("btn-recarregar-admin");
+    if (btnRecarregar) btnRecarregar.disabled = true;
+
+    try {
+      const res = await adminCarregarDadosRpc(barbeariaAtual.id, sessaoToken);
+      if (!res?.ok) {
+        if (/expirada|não autorizada/i.test(res?.erro || "")) {
+          await sairDoPainel();
+          aviso.erro("Sua sessão expirou. Faça login novamente.");
+          return;
+        }
+        aviso.erro(res?.erro || "Erro ao carregar dados da barbearia.");
+        return;
+      }
+
+      if (res.barbearia) barbeariaAtual = res.barbearia;
+      barbeirosLista = Array.isArray(res.barbeiros) ? res.barbeiros : [];
+      servicosLista = Array.isArray(res.servicos) ? res.servicos : [];
+      agendamentosLista = Array.isArray(res.agendamentos) ? res.agendamentos : [];
+      clientesLista = Array.isArray(res.clientes) ? res.clientes : [];
+
+      $("link-agendamento").href = linkPagina("index.html", barbeariaAtual.slug);
+      $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • Mensalidade: ${barbeariaAtual.status_mensalidade || "pendente"}`;
+      carregarCamposHorarios();
+
+      if (verificarLiberacaoBarbearia(barbeariaAtual)) {
+        preencherSelectsBarbeiros();
+        renderizarTabelaServicos();
+        renderizarTabelaAgendamentos();
+        renderizarTabelaClientes();
+        atualizarRelatoriosEComissoes();
+      }
+    } catch (err) {
+      console.error("Erro ao carregar painel admin:", err);
+      aviso.erro("Falha de rede ao carregar dados do painel. Clique em Recarregar Dados para tentar novamente.");
+    } finally {
+      if (btnRecarregar) btnRecarregar.disabled = false;
+    }
+  }
+
+  function preencherSeletorApenasVinculada(loja) {
+    const seletor = $("seletor-barbearia");
+    seletor.innerHTML = `<option value="${escaparAttr(loja.id)}">${escaparHtml(loja.nome)} (${escaparHtml(loja.slug)})</option>`;
+    seletor.value = loja.id;
+  }
+
+  async function realizarLoginBarbeiro(event) {
+    event.preventDefault();
+    if (operacaoEmAndamento) return;
+    aviso.limpar();
+
+    const email = normalizarEmail($("login-email-barbeiro").value);
+    const senha = $("login-senha-barbeiro").value;
+    const slugParam = lerSlugDaUrl();
+
+    if (!email || !emailValido(email)) return aviso.erro("Informe um e-mail válido.");
+    if (!senha) return aviso.erro("Informe sua senha ou senha provisória.");
+
+    const btn = $("btn-entrar-admin");
+    const textoOriginalBtn = btn.textContent || "Entrar no Painel";
+    operacaoEmAndamento = true;
+    btn.disabled = true;
+    btn.textContent = "Autenticando...";
+
+    try {
+      const res = await autenticarBarbeariaRpc(slugParam, email, senha);
+      if (!res?.ok || !res?.barbearia) {
+        return aviso.erro(res?.erro || "E-mail ou senha inválidos para esta barbearia.");
+      }
+
+      const sbClient = obterClienteSupabase();
+      if (sbClient?.auth && typeof sbClient.auth.signInWithPassword === "function") {
+        await sbClient.auth.signInWithPassword({ email, password: senha }).catch(() => {});
+      }
+
+      barbeariaAtual = res.barbearia;
+      sessaoToken = res.token || null;
+      sessaoEmail = email;
+      senhaAtualTemporaria = senha;
+
+      salvarSessao({
+        email,
+        lojaId: barbeariaAtual.id,
+        slug: barbeariaAtual.slug,
+        token: sessaoToken
+      });
+
+      preencherSeletorApenculadaSafe(barbeariaAtual);
+      const precisaTrocar = Boolean(res.precisa_trocar_senha);
+      alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: precisaTrocar, obrigatoria: precisaTrocar });
+
+      if (!precisaTrocar) {
+        await carregarDadosBarbeariaAtual();
+        aviso.ok(`Bem-vindo ao painel da ${barbeariaAtual.nome}.`);
+      } else {
+        $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • Alteração de senha provisória`;
+        aviso.ok("Login realizado com senha provisória. Defina sua nova senha abaixo.");
+      }
+    } catch (err) {
+      console.error("Erro no login da barbearia:", err);
+      aviso.erro("Falha de conexão ao autenticar. Verifique sua internet e tente novamente.");
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
+      btn.textContent = textoOriginalBtn;
+    }
+  }
+
+  function preencherSeletorApenculadaSafe(loja) {
+    preencherSeletorApenasVinculada(loja);
+  }
+
+  async function salvarNovaSenha(event) {
+    event.preventDefault();
+    if (operacaoEmAndamento) return;
+    aviso.limpar();
+
+    if (!barbeariaAtual) return aviso.erro("Nenhuma barbearia autenticada.");
+
+    const novaSenha = $("nova-senha-barbeiro").value;
+    const confirmarSenha = $("confirmar-nova-senha-barbeiro").value;
+
+    if (!novaSenha || novaSenha.length < 6) return aviso.erro("A nova senha deve ter pelo menos 6 caracteres.");
+    if (novaSenha !== confirmarSenha) return aviso.erro("A confirmação da nova senha não confere.");
+
+    const btn = $("btn-salvar-nova-senha");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
+
+    try {
+      const res = await definirNovaSenhaBarbeariaRpc(
+        barbeariaAtual.slug,
+        sessaoEmail || barbeariaAtual.dono_email || barbeariaAtual.email,
+        senhaAtualTemporaria,
+        novaSenha,
+        sessaoToken
+      );
+
+      if (!res?.ok) {
+        return aviso.erro("Erro ao salvar nova senha: " + (res?.erro || "falha no servidor."));
+      }
+
+      const sbClient = obterClienteSupabase();
+      if (sbClient?.auth && typeof sbClient.auth.updateUser === "function") {
+        await sbClient.auth.updateUser({ password: novaSenha }).catch(() => {});
+      }
+
+      senhaAtualTemporaria = "";
+      barbeariaAtual.precisa_trocar_senha = false;
+
+      $("form-troca-senha-barbeiro").reset();
+      alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: false, obrigatoria: false });
+      await carregarDadosBarbeariaAtual();
+      aviso.ok("Senha alterada com sucesso.");
+    } catch (err) {
+      aviso.erro("Falha de rede ao alterar senha: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
+    }
+  }
+
+  async function sairDoPainel() {
+    aviso.limpar();
+    try {
+      if (sessaoToken) {
+        await encerrarSessaoBarbeariaRpc(sessaoToken);
+      }
+      const sbClient = obterClienteSupabase();
+      if (sbClient?.auth && typeof sbClient.auth.signOut === "function") {
+        await sbClient.auth.signOut().catch(() => {});
+      }
+    } catch (_) {}
+
+    limparSessaoSalva();
+    barbeariaAtual = null;
+    sessaoToken = null;
+    sessaoEmail = "";
+    senhaAtualTemporaria = "";
+    barbeirosLista = [];
+    servicosLista = [];
+    agendamentosLista = [];
+    clientesLista = [];
+    $("form-login-barbeiro").reset();
+    $("subtitulo-barbearia").textContent = "Faça login com seu e-mail cadastrado e senha para administrar sua barbearia";
+    alternarVisibilidadeSecoes({ autenticado: false, trocarSenha: false, obrigatoria: false });
+  }
+
+  async function restaurarSessaoSeValida() {
+    const slugParam = lerSlugDaUrl();
+    if (slugParam) {
+      $("descricao-login-barbearia").textContent =
+        `Entre com o e-mail cadastrado e a senha da barbearia vinculada ao identificador "${slugParam}".`;
+    }
+
+    const sessao = lerSessaoSalva();
+    if (!sessao?.lojaId || !sessao?.token) {
+      alternarVisibilidadeSecoes({ autenticado: false });
+      return;
+    }
+
+    try {
+      const res = await validarSessaoBarbeariaRpc(sessao.lojaId, sessao.token);
+      if (!res?.ok || !res?.barbearia) {
+        limparSessaoSalva();
+        alternarVisibilidadeSecoes({ autenticado: false });
+        return;
+      }
+
+      if (slugParam && String(res.barbearia.slug || "").toLowerCase() !== String(slugParam).toLowerCase()) {
+        limparSessaoSalva();
+        alternarVisibilidadeSecoes({ autenticado: false });
+        aviso.erro("Faça login para acessar esta unidade específica.");
+        return;
+      }
+
+      barbeariaAtual = res.barbearia;
+      sessaoToken = sessao.token;
+      sessaoEmail = sessao.email || "";
+
+      preencherSeletorApenasVinculada(barbeariaAtual);
+      const precisaTrocar = Boolean(res.precisa_trocar_senha);
+      alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: precisaTrocar, obrigatoria: precisaTrocar });
+
+      if (!precisaTrocar) {
+        await carregarDadosBarbeariaAtual();
+      } else {
+        $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • Alteração de senha provisória`;
+      }
+    } catch (err) {
+      console.warn("Falha ao restaurar sessão:", err);
+      alternarVisibilidadeSecoes({ autenticado: false });
+      aviso.erro("Não foi possível verificar sua sessão agora devido a uma falha de rede.");
+    }
+  }
+
+  async function solicitarNovaSenhaAdmin() {
+    if (operacaoEmAndamento) return;
+    aviso.limpar();
+
+    const email = normalizarEmail($("login-email-barbeiro").value);
+    const slugParam = lerSlugDaUrl();
+    if (!email || !emailValido(email)) {
+      return aviso.erro("Digite o e-mail cadastrado da barbearia no campo acima antes de solicitar nova senha.");
+    }
+
+    const btn = $("btn-esqueci-senha-admin");
+    operacaoEmAndamento = true;
+    if (btn) btn.disabled = true;
+
+    try {
+      const res = await solicitarRedefinicaoSenhaBarbeariaRpc(slugParam, email);
+      if (!res?.ok) {
+        return aviso.erro(res?.erro || "Não foi possível enviar a solicitação agora.");
+      }
+      aviso.ok(res.mensagem || "Solicitação enviada ao administrador Master.");
+    } catch (err) {
+      aviso.erro("Falha de conexão ao solicitar redefinição de senha.");
+    } finally {
+      operacaoEmAndamento = false;
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  $("form-login-barbeiro").addEventListener("submit", realizarLoginBarbeiro);
+  $("btn-esqueci-senha-admin")?.addEventListener("click", solicitarNovaSenhaAdmin);
+  $("form-troca-senha-barbeiro").addEventListener("submit", salvarNovaSenha);
+  $("btn-sair-admin").addEventListener("click", sairDoPainel);
+
+  $("btn-abrir-troca-senha").addEventListener("click", () => {
+    aviso.limpar();
+    alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: true, obrigatoria: false });
+  });
+
+  $("btn-cancelar-troca-senha").addEventListener("click", async () => {
+    aviso.limpar();
+    alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: false, obrigatoria: false });
+    await carregarDadosBarbeariaAtual();
+  });
+
+  $("seletor-barbearia").addEventListener("change", async () => {
+    if (!barbeariaAtual) return;
+    preencherSeletorApenasVinculada(barbeariaAtual);
+    aviso.limpar();
+    await carregarDadosBarbeariaAtual();
+  });
+
+  $("filtro-periodo-relatorio")?.addEventListener("change", atualizarRelatoriosEComissoes);
+  $("filtro-barbeiro-relatorio")?.addEventListener("change", atualizarRelatoriosEComissoes);
+  $("btn-exportar-relatorio")?.addEventListener("click", exportarRelatorioCsv);
+  $("btn-imprimir-relatorio")?.addEventListener("click", () => window.print());
+
+  $("form-novo-barbeiro")?.addEventListener("submit", adicionarBarbeiro);
+  $("btn-fechar-barbeiro")?.addEventListener("click", fecharModalBarbeiro);
+  $("btn-salvar-barbeiro")?.addEventListener("click", salvarBarbeiroEditado);
+
+  $("form-horarios-barbearia")?.addEventListener("submit", salvarHorariosBarbearia);
+
+  $("filtro-agenda-periodo")?.addEventListener("change", renderizarTabelaAgendamentos);
+  $("filtro-agenda-barbeiro")?.addEventListener("change", renderizarTabelaAgendamentos);
+  $("filtro-agenda-busca")?.addEventListener("input", renderizarTabelaAgendamentos);
+
+  $("form-novo-servico").addEventListener("submit", adicionarServico);
+  $("filtro-cliente-admin").addEventListener("input", renderizarTabelaClientes);
+  $("filtro-status-historico").addEventListener("change", renderizarTabelaClientes);
+  $("btn-recarregar-admin").addEventListener("click", carregarDadosBarbeariaAtual);
+
+  $("select-barbeiro-agendamento")?.addEventListener("change", atualizarResumoModal);
+  $("tipo-desconto").addEventListener("change", atualizarResumoModal);
+  $("valor-entrada-desconto").addEventListener("input", atualizarResumoModal);
+  $("btn-fechar-modal").addEventListener("click", fecharModalDesconto);
+  $("btn-salvar-desconto").addEventListener("click", salvarDescontoNoBanco);
+  $("btn-fechar-historico").addEventListener("click", fecharHistoricoModal);
+  $("btn-fechar-servico").addEventListener("click", fecharModalServico);
+  $("btn-salvar-servico").addEventListener("click", salvarServicoEditado);
+
+  $("corpo-tabela-barbeiros")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-acao]");
+    if (!btn) return;
+    if (btn.dataset.acao === "editar-barbeiro") abrirModalBarbeiro(btn.dataset.id);
+    else if (btn.dataset.acao === "excluir-barbeiro") removerBarbeiro(btn.dataset.id);
+  });
+
+  $("corpo-tabela-agendamentos").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-acao]");
+    if (!btn) return;
+    const { acao, id } = btn.dataset;
+    if (acao === "finalizar") alterarStatusAgendamento(id, "finalizado");
+    else if (acao === "cancelar") alterarStatusAgendamento(id, "cancelado");
+    else if (acao === "desconto") abrirModalDesconto(id);
+  });
+
+  $("corpo-tabela-servicos").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-acao]");
+    if (!btn) return;
+    if (btn.dataset.acao === "editar") abrirModalServico(btn.dataset.id);
+    else if (btn.dataset.acao === "excluir") removerServico(btn.dataset.id);
+  });
+
+  $("corpo-tabela-clientes").addEventListener("click", (e) => {
+    const btn = e.target.closest('button[data-acao="historico"]');
+    if (btn) abrirHistoricoModal(btn.dataset.tel);
+  });
+
+  [
+    ["modal-desconto", fecharModalDesconto],
+    ["modal-historico", fecharHistoricoModal],
+    ["modal-servico", fecharModalServico],
+    ["modal-barbeiro", fecharModalBarbeiro]
+  ].forEach(([id, fechar]) => {
+    $(id)?.addEventListener("click", (e) => { if (e.target.id === id) fechar(); });
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      fecharModalDesconto();
+      fecharHistoricoModal();
+      fecharModalServico();
+      fecharModalBarbeiro();
+    }
+  });
+
+  restaurarSessaoSeValida();
+})();
