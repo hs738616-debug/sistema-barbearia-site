@@ -119,7 +119,7 @@
     }
   }
 
-  /* ---------- Histórico de Atividades (Registro no Servidor + Consulta Master) ---------- */
+  /* ---------- Histórico de Atividades ---------- */
   async function registrarAcessoBarbearia(barbeariaId, usuarioEmail, acao = "Login e acesso ao painel da barbearia") {
     if (!window.db || !barbeariaId) return;
     try {
@@ -149,6 +149,52 @@
     } catch (err) {
       return { data: [], error: err };
     }
+  }
+
+  /* ---------- Central de Notificações ---------- */
+  async function listarCentralNotificacoes({ categoria = "todos", apenasNaoLidas = false, limite = 250 } = {}) {
+    if (!window.db) return { data: [], error: new Error("Cliente Supabase não inicializado.") };
+    try {
+      let q = db
+        .from("central_notificacoes")
+        .select("*")
+        .order("criado_em", { ascending: false })
+        .limit(limite);
+
+      if (categoria && categoria !== "todos") q = q.eq("categoria", categoria);
+      if (apenasNaoLidas) q = q.eq("lida", false);
+
+      const res = await q;
+      if (!res.error) return res;
+      return { data: [], error: res.error };
+    } catch (err) {
+      return { data: [], error: err };
+    }
+  }
+
+  async function marcarNotificacaoLida(id) {
+    if (!window.db || !id) return { data: null, error: null };
+    return await db
+      .from("central_notificacoes")
+      .update({ lida: true, lida_em: new Date().toISOString() })
+      .eq("id", id)
+      .select()
+      .maybeSingle();
+  }
+
+  async function marcarTodasNotificacoesLidas() {
+    if (!window.db) return { error: null };
+    return await db
+      .from("central_notificacoes")
+      .update({ lida: true, lida_em: new Date().toISOString() })
+      .eq("lida", false);
+  }
+
+  async function notificarRetornoBarbearia(barbeariaId) {
+    if (!window.db || !barbeariaId) return;
+    try {
+      await db.rpc("notificar_retorno_barbearia", { p_barbearia_id: barbeariaId });
+    } catch (_) {}
   }
 
   /* ---------- Barbeiros da barbearia ---------- */
@@ -431,6 +477,10 @@
     listarAuditoriaVisualizacaoMaster,
     registrarAcessoBarbearia,
     listarHistoricoAtividades,
+    listarCentralNotificacoes,
+    marcarNotificacaoLida,
+    marcarTodasNotificacoesLidas,
+    notificarRetornoBarbearia,
     listarBarbeiros,
     inserirBarbeiro,
     atualizarBarbeiro,
