@@ -18,6 +18,11 @@
         <p class="muted">Plano base: <strong id="plano-valor">R$ 99,90</strong> • Recebedor PIX: <strong id="plano-pix">-</strong></p>
       </div>
       <nav class="actions" aria-label="Navegação do painel master">
+        <button class="notif-bell-btn" type="button" id="btn-sino-notificacoes" aria-label="Abrir Central de Notificações">
+          <span aria-hidden="true">🔔</span>
+          <span>Notificações</span>
+          <span class="notif-bell-badge" id="badge-contador-notificacoes">0</span>
+        </button>
         <button class="btn btn-sm btn-sec hidden" type="button" id="btn-voltar-master-topo">Voltar ao Painel Master</button>
         <button class="btn btn-sm btn-sec" type="button" id="btn-sair-master" style="display:none;">Sair</button>
       </nav>
@@ -43,7 +48,6 @@
     </section>
 
     <main id="painel-master-conteudo" style="display:none;">
-      <!-- Visão Geral da Plataforma -->
       <div id="visao-geral-master">
         <section class="card">
           <h2>Resumo da Plataforma e Faturamento</h2>
@@ -89,7 +93,55 @@
           </div>
         </section>
 
-        <!-- Filtros e Busca -->
+        <section class="card central-notificacoes-card" id="secao-central-notificacoes">
+          <div class="central-notificacoes-header">
+            <div>
+              <h2 style="margin-bottom:4px; color:#1e3a8a;">Central de Notificações</h2>
+              <p class="muted" style="margin:0;">
+                Acontecimentos automáticos de cadastros, pagamentos e situação das barbearias (<strong id="resumo-nao-lidas">0 não lidas</strong>).
+              </p>
+            </div>
+            <div class="row-acoes">
+              <button class="btn btn-sm btn-sec" type="button" id="btn-ver-todas-notificacoes">Todas as notificações</button>
+              <button class="btn btn-sm" type="button" id="btn-marcar-todas-lidas">Marcar todas como lidas</button>
+            </div>
+          </div>
+
+          <div class="grid-3" style="margin-bottom:14px;">
+            <div>
+              <label for="filtro-notif-categoria">Categoria</label>
+              <select id="filtro-notif-categoria">
+                <option value="todos">Todas as categorias</option>
+                <option value="cadastros">Cadastros</option>
+                <option value="pagamentos">Pagamentos</option>
+                <option value="situacao_barbearias">Situação das barbearias</option>
+              </select>
+            </div>
+            <div>
+              <label for="filtro-notif-periodo">Período</label>
+              <select id="filtro-notif-periodo">
+                <option value="todos">Todo o período</option>
+                <option value="hoje">Hoje (Brasília)</option>
+                <option value="ultimos_7_dias">Últimos 7 dias</option>
+                <option value="mes_atual">Mês atual</option>
+                <option value="ano_atual">Ano atual</option>
+              </select>
+            </div>
+            <div>
+              <label for="filtro-notif-leitura">Status de leitura</label>
+              <select id="filtro-notif-leitura">
+                <option value="todas">Todas (lidas e não lidas)</option>
+                <option value="nao_lidas">Apenas não lidas</option>
+                <option value="lidas">Apenas lidas</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="lista-central-notificacoes">
+            <p class="muted">Carregando notificações...</p>
+          </div>
+        </section>
+
         <section class="card">
           <h2>Pesquisar e Filtrar Barbearias</h2>
           <div class="grid-3">
@@ -123,7 +175,6 @@
           </div>
         </section>
 
-        <!-- Tabela Principal de Barbearias -->
         <section class="card">
           <h2>Barbearias Cadastradas (<span id="contador-lojas">0</span>)</h2>
           <div class="table-wrap">
@@ -145,7 +196,70 @@
           </div>
         </section>
 
-        <!-- Histórico de Pagamentos -->
+        <section class="card" id="secao-historico-atividades">
+          <h2>Histórico de Atividades (<span id="contador-historico-atividades">0</span>)</h2>
+          <p class="muted" style="margin-bottom:12px;">
+            Registro automático gerado no servidor (somente consulta; sem permissão de alteração ou exclusão).
+          </p>
+
+          <div class="grid-4" style="margin-bottom:12px;">
+            <div>
+              <label for="filtro-hist-barbearia">Barbearia</label>
+              <select id="filtro-hist-barbearia">
+                <option value="todas">Todas as barbearias</option>
+              </select>
+            </div>
+            <div>
+              <label for="filtro-hist-usuario">Usuário Responsável</label>
+              <input id="filtro-hist-usuario" type="text" placeholder="Filtrar por usuário ou e-mail..." />
+            </div>
+            <div>
+              <label for="filtro-hist-tipo">Tipo de Operação</label>
+              <select id="filtro-hist-tipo">
+                <option value="todos">Todas as operações</option>
+                <option value="login_acesso">Login e acesso</option>
+                <option value="criacao_agendamento">Criação de agendamento</option>
+                <option value="cancelamento_agendamento">Cancelamento de agendamento</option>
+                <option value="alteracao_horarios">Alteração de horários</option>
+                <option value="cadastro_barbeiro">Cadastro de barbeiro</option>
+                <option value="exclusao_barbeiro">Exclusão de barbeiro</option>
+                <option value="cadastro_servico">Cadastro de serviço</option>
+                <option value="alteracao_servico">Alteração de serviço</option>
+                <option value="alteracao_preco">Alteração de preço</option>
+                <option value="cadastro_cliente">Cadastro de cliente</option>
+                <option value="alteracao_configuracoes">Alteração de configurações</option>
+              </select>
+            </div>
+            <div>
+              <label for="filtro-hist-periodo">Período</label>
+              <select id="filtro-hist-periodo">
+                <option value="todos">Todo o período</option>
+                <option value="hoje">Hoje (Brasília)</option>
+                <option value="ultimos_7_dias">Últimos 7 dias</option>
+                <option value="mes_atual">Mês atual</option>
+                <option value="ano_atual">Ano atual</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Barbearia</th>
+                  <th>Usuário Responsável</th>
+                  <th>Ação Realizada</th>
+                  <th>Data e Horário</th>
+                  <th>Tipo de Operação</th>
+                </tr>
+              </thead>
+              <tbody id="corpo-tabela-historico-atividades">
+                <tr><td colspan="5" class="muted">Carregando histórico de atividades...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <section class="card">
           <h2>Pagamentos Registrados (<span id="contador-pagamentos">0</span>)</h2>
           <div class="grid-2" style="margin-bottom:12px;">
@@ -177,7 +291,6 @@
           </div>
         </section>
 
-        <!-- Registro de Auditoria de Visualização Individual -->
         <section class="card">
           <h2>Auditoria de Visualização Individual (<span id="contador-auditoria">0</span>)</h2>
           <p class="muted" style="margin-bottom:12px;">Registro automático dos acessos somente leitura realizados pelo Administrador Master às barbearias.</p>
@@ -200,7 +313,6 @@
         </section>
       </div>
 
-      <!-- Visualização Individual Somente Leitura da Barbearia Selecionada -->
       <section id="visao-individual-barbearia" class="hidden" aria-live="polite">
         <div class="card">
           <div class="info-row" style="margin-bottom:12px;">
@@ -219,7 +331,6 @@
           </div>
         </div>
 
-        <!-- 1. Dashboard da Barbearia & Informações Financeiras -->
         <div class="card">
           <h2>Dashboard da Barbearia e Informações Financeiras</h2>
           <div class="grid-3" style="margin-bottom:12px;">
@@ -253,7 +364,6 @@
           </div>
         </div>
 
-        <!-- 2. Relatórios e Filtros de Inspeção -->
         <div class="card">
           <h2>Relatórios da Barbearia (Somente Visualização)</h2>
           <div class="grid-3" style="margin-bottom:12px;">
@@ -287,7 +397,6 @@
           </div>
         </div>
 
-        <!-- 3. Agenda de Agendamentos e Histórico de Atendimentos -->
         <div class="card">
           <h2>Agenda de Agendamentos e Histórico de Atendimentos</h2>
           <div class="table-wrap">
@@ -309,7 +418,6 @@
           </div>
         </div>
 
-        <!-- 4. Lista de Barbeiros -->
         <div class="card">
           <h2>Lista de Barbeiros da Unidade</h2>
           <div class="table-wrap">
@@ -331,7 +439,6 @@
           </div>
         </div>
 
-        <!-- 5. Cadastro de Serviços e Preços -->
         <div class="card">
           <h2>Serviços e Preços Cadastrados</h2>
           <div class="table-wrap">
@@ -350,7 +457,6 @@
           </div>
         </div>
 
-        <!-- 6. Lista de Clientes e Histórico -->
         <div class="card">
           <h2>Lista de Clientes e Histórico de Atendimentos</h2>
           <div class="table-wrap">
@@ -371,7 +477,26 @@
           </div>
         </div>
 
-        <!-- 7. Configurações do Estabelecimento -->
+        <div class="card">
+          <h2>Histórico de Atividades da Barbearia (Somente Consulta)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Barbearia</th>
+                  <th>Usuário Responsável</th>
+                  <th>Ação Realizada</th>
+                  <th>Data e Horário</th>
+                  <th>Tipo de Operação</th>
+                </tr>
+              </thead>
+              <tbody id="insp-tabela-historico-atividades">
+                <tr><td colspan="5" class="muted">Nenhuma atividade registrada para esta barbearia.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="card">
           <h2>Configurações do Estabelecimento</h2>
           <div class="table-wrap">
@@ -395,7 +520,6 @@
     </main>
   </div>
 
-  <!-- Modal: Editar Cadastro, Plano e Vencimento -->
   <div id="modal-editar-loja" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-editar-loja">
     <div class="modal-card">
       <h2 id="titulo-modal-editar-loja">Editar Barbearia, Plano e Assinatura</h2>
@@ -481,7 +605,6 @@
     </div>
   </div>
 
-  <!-- Modal: Registrar Pagamento de Assinatura -->
   <div id="modal-registrar-pagamento" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-pagamento">
     <div class="modal-card">
       <h2 id="titulo-modal-pagamento">Registrar Pagamento de Assinatura</h2>
