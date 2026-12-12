@@ -1,6 +1,6 @@
 /* ==========================================================================
    master.js — Painel Master Completo + Visualização Individual Somente Leitura
-   com Auditoria de Acesso e Isolamento Estrito por Barbearia
+   com Auditoria de Acesso + Histórico de Atividades (Somente Consulta)
    ========================================================================== */
 (function () {
   "use strict";
@@ -10,21 +10,36 @@
     "henrriquethiiago@gmail.com"
   ];
 
+  const ROTULOS_OPERACAO = {
+    login_acesso: "Login e acesso",
+    criacao_agendamento: "Criação de agendamento",
+    cancelamento_agendamento: "Cancelamento de agendamento",
+    alteracao_horarios: "Alteração de horários",
+    cadastro_barbeiro: "Cadastro de barbeiro",
+    exclusao_barbeiro: "Exclusão de barbeiro",
+    cadastro_servico: "Cadastro de serviço",
+    alteracao_servico: "Alteração de serviço",
+    alteracao_preco: "Alteração de preço",
+    cadastro_cliente: "Cadastro de cliente",
+    alteracao_configuracoes: "Alteração de configurações"
+  };
+
   let barbeariasCache = [];
   let pagamentosCache = [];
   let auditoriaCache = [];
+  let historicoAtividadesCache = [];
   let masterAutorizado = false;
   let usuarioMasterAtual = null;
   let verificacaoEmAndamento = null;
   let lojaEditandoId = null;
 
-  // Estado exclusivo da Visualização Individual (somente leitura)
   let modoVisualizacaoIndividual = false;
   let lojaInspecionada = null;
   let inspBarbeiros = [];
   let inspServicos = [];
   let inspAgendamentos = [];
   let inspClientes = [];
+  let inspHistoricoAtividades = [];
 
   const aviso = criarFeedback("feedback-master", "erro-master");
 
@@ -133,7 +148,6 @@
   }
 
   async function salvarBarbeariaDireto(id, payload) {
-    // Regra de segurança: jamais permite mutação de barbearia enquanto em visualização individual
     if (modoVisualizacaoIndividual) {
       return { data: null, error: new Error("Operação bloqueada em modo somente leitura.") };
     }
@@ -213,6 +227,7 @@
           barbeariasCache = [];
           pagamentosCache = [];
           auditoriaCache = [];
+          historicoAtividadesCache = [];
           aviso.erro("Acesso restrito ao administrador Master. Faça login para gerenciar a plataforma.");
         }
         return valido;
@@ -261,6 +276,90 @@
     usuarioMasterAtual = null;
     alternarVisibilidadeMaster(false);
     window.location.reload();
+  }
+
+  /* ---------- Formatação e Filtros do Histórico de Atividades ---------- */
+  function formatarDataHoraAtividade(isoStr) {
+    if (!isoStr) return "-";
+    const dt = new Date(isoStr);
+    if (Number.isNaN(dt.getTime())) return String(isoStr);
+    const partes = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    }).formatToParts(dt);
+    const map = Object.fromEntries(partes.filter((p) => p.type !== "literal").map((p) => [p.type, p.value]));
+    return `${map.day}/${map.month}/${map.year} às ${map.hour}:${map.minute}:${map.second}`;
+  }
+
+  function dentroDoPeriodoAtividade(isoStr, periodo) {
+    if (!periodo || periodo === "todos") return true;
+    const bsb = obterTempoBrasilia();
+    const dtIso = String(isoStr || "").slice(0, 10);
+    if (!dtIso) return false;
+    if (periodo === "hoje") return dtIso === bsb.isoDate;
+    if (periodo === "mes_atual") return dtIso.startsWith(bsb.isoDate.slice(0, 7));
+    if (periodo === "ano_atual") return dtIso.startsWith(bsb.isoDate.slice(0, 4));
+    if (periodo === "ultimos_7_dias") {
+      const diff = diasEntre(dtIso, bsb.isoDate);
+      return diff >= 0 && diff <= 7;
+    }
+    return true;
+  }
+
+  function preencherFiltroBarbeariasHistorico() {
+    const sel = $("filtro-hist-barbearia");
+    if (!sel) return;
+    const atual = sel.value || "todas";
+    sel.innerHTML =
+      `<option value="todas">Todas as barbearias</option>` +
+      barbeariasCache.map((l) => `<option value="${escaparAttr(l.id)}">${escaparHtml(l.nome)}</option>`).join("");
+    if (Array.from(sel.options).some((o) => o.value === atual)) {
+      sel.value = atual;
+    }
+  }
+
+  function renderizarTabelaHistoricoAtividades() {
+    const tbody = $("corpo-tabela-historico-atividades");
+    if (!tbody) return;
+
+    const barbId = $("filtro-hist-barbearia")?.value || "todas";
+    const usuarioBusca = String($("filtro-hist-usuario")?.value || "").trim().toLowerCase();
+    const tipoFiltro = $("filtro-hist-tipo")?.value || "todos";
+    const periodoFiltro = $("filtro-hist-periodo")?.value || "todos";
+
+    const filtrados = (historicoAtividadesCache || []).filter((item) => {
+      if (barbId !== "todas" && String(item.barbearia_id) !== String(barbId)) return false;
+      if (tipoFiltro !== "todos" && String(item.tipo_operacao) !== String(tipoFiltro)) return false;
+      if (!dentroDoPeriodoAtividade(item.ocorrido_em, periodoFiltro)) return false;
+      if (usuarioBusca && !String(item.usuario_responsavel || "").toLowerCase().includes(usuarioBusca)) return false;
+      return true;
+    });
+
+    if ($("contador-historico-atividades")) {
+      $("contador-historico-atividades").textContent = String(filtrados.length);
+    }
+
+    if (!filtrados.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="muted">Nenhuma atividade encontrada para os filtros selecionados.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtrados.map((item) => {
+      const tipoRotulo = ROTULOS_OPERACAO[item.tipo_operacao] || item.tipo_operacao || "Operação";
+      return `
+        <tr>
+          <td><strong>${escaparHtml(item.barbearia_nome || "-")}</strong></td>
+          <td>${escaparHtml(item.usuario_responsavel || "-")}</td>
+          <td>${escaparHtml(item.acao_realizada || "-")}</td>
+          <td>${escaparHtml(formatarDataHoraAtividade(item.ocorrido_em))}</td>
+          <td><span class="badge badge-warn">${escaparHtml(tipoRotulo)}</span></td>
+        </tr>`;
+    }).join("");
   }
 
   /* ---------- Visualização Individual Somente Leitura + Auditoria ---------- */
@@ -404,7 +503,6 @@
         `<div><strong>Faturamento bruto:</strong> R$ ${formatarMoeda(faturamento)} • <strong>Comissões:</strong> R$ ${formatarMoeda(totalComissoes)} • <strong>Líquido:</strong> R$ ${formatarMoeda(receitaLiquida)}</div>`;
     }
 
-    // Agenda / Histórico de atendimentos (somente leitura)
     const tbodyAg = $("insp-tabela-agendamentos");
     if (tbodyAg) {
       tbodyAg.innerHTML = agsFiltrados.length
@@ -424,7 +522,6 @@
         : `<tr><td colspan="6" class="muted">Nenhum agendamento encontrado para esta barbearia no recorte atual.</td></tr>`;
     }
 
-    // Lista de barbeiros (somente leitura)
     const tbodyBarb = $("insp-tabela-barbeiros");
     const listaBarbStats = Array.from(statsBarb.values());
     if (tbodyBarb) {
@@ -441,7 +538,6 @@
         : `<tr><td colspan="6" class="muted">Nenhum barbeiro cadastrado nesta barbearia.</td></tr>`;
     }
 
-    // Cadastro de serviços (somente leitura)
     const tbodySrv = $("insp-tabela-servicos");
     if (tbodySrv) {
       tbodySrv.innerHTML = inspServicos.length
@@ -454,7 +550,6 @@
         : `<tr><td colspan="3" class="muted">Nenhum serviço cadastrado nesta barbearia.</td></tr>`;
     }
 
-    // Lista de clientes e histórico (somente leitura)
     const mapaCli = new Map();
     for (const c of inspClientes) {
       const chave = limparTelefone(c.telefone_limpo || c.telefone || "") || String(c.id);
@@ -500,7 +595,23 @@
         : `<tr><td colspan="5" class="muted">Nenhum cliente registrado nesta barbearia.</td></tr>`;
     }
 
-    // Configurações do estabelecimento (somente leitura — sem expor senha/hash)
+    const tbodyHistInsp = $("insp-tabela-historico-atividades");
+    if (tbodyHistInsp) {
+      tbodyHistInsp.innerHTML = inspHistoricoAtividades.length
+        ? inspHistoricoAtividades.map((item) => {
+            const tipoRotulo = ROTULOS_OPERACAO[item.tipo_operacao] || item.tipo_operacao || "Operação";
+            return `
+              <tr>
+                <td><strong>${escaparHtml(item.barbearia_nome || loja.nome)}</strong></td>
+                <td>${escaparHtml(item.usuario_responsavel || "-")}</td>
+                <td>${escaparHtml(item.acao_realizada || "-")}</td>
+                <td>${escaparHtml(formatarDataHoraAtividade(item.ocorrido_em))}</td>
+                <td><span class="badge badge-warn">${escaparHtml(tipoRotulo)}</span></td>
+              </tr>`;
+          }).join("")
+        : `<tr><td colspan="5" class="muted">Nenhuma atividade registrada para esta barbearia.</td></tr>`;
+    }
+
     const cfgHorarios = loja.horarios_funcionamento || {};
     const resumoHorarios = cfgHorarios.abertura && cfgHorarios.fechamento
       ? `${cfgHorarios.abertura} às ${cfgHorarios.fechamento} (intervalo ${cfgHorarios.intervalo || 30} min)${Array.isArray(cfgHorarios.bloqueados) && cfgHorarios.bloqueados.length ? ` • Pausas: ${cfgHorarios.bloqueados.join(", ")}` : ""}`
@@ -555,6 +666,7 @@
     inspServicos = [];
     inspAgendamentos = [];
     inspClientes = [];
+    inspHistoricoAtividades = [];
 
     if ($("insp-filtro-periodo")) $("insp-filtro-periodo").value = "todos";
     if ($("insp-filtro-status-ag")) $("insp-filtro-status-ag").value = "todos";
@@ -563,7 +675,6 @@
     alternarModoVisualizacaoIndividual(true);
     renderizarVisualizacaoIndividual();
 
-    // Registra auditoria de acesso da visualização individual
     if (typeof window.registrarAuditoriaVisualizacaoMaster === "function") {
       await registrarAuditoriaVisualizacaoMaster({
         master_user_id: usuarioMasterAtual?.id || null,
@@ -577,12 +688,14 @@
       });
     }
 
-    // Carrega dados isolados exclusivamente da barbearia selecionada
-    const [resBarb, resSrv, resAg, resCli] = await Promise.all([
+    const [resBarb, resSrv, resAg, resCli, resHist] = await Promise.all([
       typeof window.listarBarbeiros === "function" ? window.listarBarbeiros(loja.id) : Promise.resolve({ data: [] }),
       typeof window.listarServicos === "function" ? window.listarServicos(loja.slug) : Promise.resolve({ data: [] }),
       typeof window.listarAgendamentos === "function" ? window.listarAgendamentos(loja.id) : Promise.resolve({ data: [] }),
-      typeof window.listarClientes === "function" ? window.listarClientes(loja.id) : Promise.resolve({ data: [] })
+      typeof window.listarClientes === "function" ? window.listarClientes(loja.id) : Promise.resolve({ data: [] }),
+      typeof window.listarHistoricoAtividades === "function"
+        ? window.listarHistoricoAtividades({ barbeariaId: loja.id, limite: 150 })
+        : Promise.resolve({ data: [] })
     ]);
 
     inspBarbeiros = (Array.isArray(resBarb?.data) ? resBarb.data : []).filter(
@@ -594,6 +707,9 @@
     );
     inspClientes = (Array.isArray(resCli?.data) ? resCli.data : []).filter(
       (c) => String(c.loja_id) === String(loja.id)
+    );
+    inspHistoricoAtividades = (Array.isArray(resHist?.data) ? resHist.data : []).filter(
+      (h) => String(h.barbearia_id) === String(loja.id)
     );
 
     preencherFiltroBarbeiroInspecao();
@@ -607,6 +723,7 @@
     inspServicos = [];
     inspAgendamentos = [];
     inspClientes = [];
+    inspHistoricoAtividades = [];
     alternarModoVisualizacaoIndividual(false);
     aviso.limpar();
     await carregarDadosMaster();
@@ -684,7 +801,6 @@
     if ($("metric-faturamento-anual")) $("metric-faturamento-anual").textContent = `R$ ${formatarMoeda(faturamentoAnual)}`;
   }
 
-  /* ---------- Ações de Status: Ativar / Bloquear / Cancelar ---------- */
   async function alterarSituacaoRapida(id, novaSituacao) {
     if (modoVisualizacaoIndividual) return;
     if (!(await verificarSessaoMaster())) return;
@@ -756,7 +872,6 @@
     }
   }
 
-  /* ---------- Modal Editar Cadastro, Plano e Vencimento ---------- */
   function abrirModalEdicao(id) {
     if (modoVisualizacaoIndividual) return;
     const loja = lojaPorId(id);
@@ -860,7 +975,6 @@
     await carregarDadosMaster();
   }
 
-  /* ---------- Modal Registrar Pagamento ---------- */
   function abrirModalPagamento(preSelecionarLojaId = "") {
     if (modoVisualizacaoIndividual) return;
     if (!barbeariasCache.length) {
@@ -964,7 +1078,6 @@
     await carregarDadosMaster();
   }
 
-  /* ---------- Cobrança WhatsApp / E-mail ---------- */
   function enviarWhatsAppCobranca(id, tipo) {
     if (!masterAutorizado || modoVisualizacaoIndividual) return;
     const loja = lojaPorId(id);
@@ -984,7 +1097,6 @@
     window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto.replace(/\*/g, ""))}`;
   }
 
-  /* ---------- Filtros e Renderização ---------- */
   function badgeSituacao(sit) {
     if (sit === "ativa") return `<span class="badge badge-ok">Ativa</span>`;
     if (sit === "atrasada") return `<span class="badge badge-err">Pagamento Atrasado</span>`;
@@ -1170,13 +1282,16 @@
     }
 
     try {
-      const [resLojas, resPagamentos, resAuditoria] = await Promise.all([
+      const [resLojas, resPagamentos, resAuditoria, resHistorico] = await Promise.all([
         listarBarbearias("criado_em", false),
         typeof window.listarPagamentosAssinaturas === "function"
           ? window.listarPagamentosAssinaturas()
           : Promise.resolve({ data: [], error: null }),
         typeof window.listarAuditoriaVisualizacaoMaster === "function"
           ? window.listarAuditoriaVisualizacaoMaster(30)
+          : Promise.resolve({ data: [], error: null }),
+        typeof window.listarHistoricoAtividades === "function"
+          ? window.listarHistoricoAtividades({ limite: 300 })
           : Promise.resolve({ data: [], error: null })
       ]);
 
@@ -1188,9 +1303,12 @@
       barbeariasCache = Array.isArray(resLojas.data) ? resLojas.data : [];
       pagamentosCache = !resPagamentos.error && Array.isArray(resPagamentos.data) ? resPagamentos.data : [];
       auditoriaCache = !resAuditoria.error && Array.isArray(resAuditoria.data) ? resAuditoria.data : [];
+      historicoAtividadesCache = !resHistorico.error && Array.isArray(resHistorico.data) ? resHistorico.data : [];
 
+      preencherFiltroBarbeariasHistorico();
       atualizarMetricasEReceita();
       renderizarTabelaLojas();
+      renderizarTabelaHistoricoAtividades();
       renderizarTabelaPagamentos();
       renderizarTabelaAuditoria();
     } catch (err) {
@@ -1221,6 +1339,11 @@
   $("insp-filtro-periodo")?.addEventListener("change", renderizarVisualizacaoIndividual);
   $("insp-filtro-barbeiro")?.addEventListener("change", renderizarVisualizacaoIndividual);
   $("insp-filtro-status-ag")?.addEventListener("change", renderizarVisualizacaoIndividual);
+
+  $("filtro-hist-barbearia")?.addEventListener("change", renderizarTabelaHistoricoAtividades);
+  $("filtro-hist-usuario")?.addEventListener("input", renderizarTabelaHistoricoAtividades);
+  $("filtro-hist-tipo")?.addEventListener("change", renderizarTabelaHistoricoAtividades);
+  $("filtro-hist-periodo")?.addEventListener("change", renderizarTabelaHistoricoAtividades);
 
   $("filtro-busca")?.addEventListener("input", renderizarTabelaLojas);
   $("filtro-status-assinatura")?.addEventListener("change", renderizarTabelaLojas);
