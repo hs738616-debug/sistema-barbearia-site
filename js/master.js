@@ -199,7 +199,7 @@
       return aviso.erro("Informe o e-mail e a senha do administrador Master.");
     }
 
-    const { data, error } = await db.auth.signInWithPassword({ email, senha });
+    const { data, error } = await db.auth.signInWithPassword({ email, password: senha });
     if (error) {
       return aviso.erro("Falha no login Master: " + error.message);
     }
