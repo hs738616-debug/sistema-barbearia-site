@@ -1,15 +1,17 @@
 /* ==========================================================================
-   admin.js — Painel exclusivo de cada barbearia (isolamento por loja,
-   faturamento, comissões, desempenho dos barbeiros, horários, serviços,
-   agendamentos, clientes, histórico, relatórios e registro de acesso)
+   admin.js — Painel exclusivo de cada barbearia (autenticação segura via RPC,
+   isolamento por loja, assinatura ativa, faturamento, comissões, barbeiros,
+   horários, serviços, agendamentos, clientes, histórico e tratamento de falhas)
    ========================================================================== */
 (function () {
   "use strict";
 
   const CHAVE_SESSAO_BARBEIRO = "barbearia_admin_sessao_v1";
 
-  let barbeariasLista = [];
   let barbeariaAtual = null;
+  let sessaoToken = null;
+  let sessaoEmail = "";
+  let senhaAtualTemporaria = "";
   let barbeirosLista = [];
   let servicosLista = [];
   let agendamentosLista = [];
@@ -18,6 +20,7 @@
   let servicoEmEdicao = null;
   let barbeiroEmEdicao = null;
   let trocaSenhaObrigatoria = false;
+  let operacaoEmAndamento = false;
 
   const aviso = criarFeedback("feedback-admin", "erro-admin");
 
@@ -27,10 +30,6 @@
 
   function emailValido(email) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizarEmail(email));
-  }
-
-  function emailDaBarbearia(loja) {
-    return normalizarEmail(loja?.dono_email || loja?.email_responsavel || loja?.email || "");
   }
 
   function obterClienteSupabase() {
@@ -48,7 +47,12 @@
 
   function salvarSessao(dados) {
     try {
-      sessionStorage.setItem(CHAVE_SESSAO_BARBEIRO, JSON.stringify(dados));
+      sessionStorage.setItem(CHAVE_SESSAO_BARBEIRO, JSON.stringify({
+        email: dados.email,
+        lojaId: dados.lojaId,
+        slug: dados.slug,
+        token: dados.token
+      }));
     } catch (_) {}
   }
 
@@ -56,16 +60,6 @@
     try {
       sessionStorage.removeItem(CHAVE_SESSAO_BARBEIRO);
     } catch (_) {}
-  }
-
-  function hashSimples(str) {
-    let h = 2166136261;
-    const texto = String(str || "");
-    for (let i = 0; i < texto.length; i++) {
-      h ^= texto.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return String(h >>> 0);
   }
 
   function alternarVisibilidadeSecoes({ autenticado, trocarSenha = false, obrigatoria = false }) {
@@ -274,8 +268,12 @@
 
   async function adicionarBarbeiro(event) {
     event.preventDefault();
+    if (operacaoEmAndamento) return;
     aviso.limpar();
     if (!barbeariaAtual?.id) return aviso.erro("Nenhuma barbearia selecionada.");
+    if (!assinaturaLiberada(barbeariaAtual)) {
+      return aviso.erro("Assinatura inativa ou pendente. Regularize para cadastrar barbeiros.");
+    }
 
     const nome = $("nome-barbeiro-input").value.trim();
     const telefone = $("telefone-barbeiro-input").value.trim();
@@ -287,21 +285,34 @@
       return aviso.erro("Informe um percentual de comissão entre 0% e 100%.");
     }
 
-    const { error } = await inserirBarbeiro({
-      barbearia_id: barbeariaAtual.id,
-      nome,
-      telefone: telefone || null,
-      especialidade: especialidade || null,
-      comissao_percentual: comissaoPct,
-      ativo: true
-    });
+    const btn = $("btn-adicionar-barbeiro");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
 
-    if (error) return aviso.erro("Erro ao adicionar barbeiro: " + error.message);
+    try {
+      const res = await adminSalvarBarbeiroRpc(
+        barbeariaAtual.id,
+        null,
+        { nome, telefone, especialidade, comissao_percentual: comissaoPct, ativo: true },
+        sessaoToken
+      );
 
-    $("form-novo-barbeiro").reset();
-    $("comissao-barbeiro-input").value = "50";
-    aviso.ok(`Barbeiro "${nome}" adicionado à equipe.`);
-    await carregarBarbeiros();
+      if (!res?.ok) {
+        aviso.erro("Erro ao adicionar barbeiro: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
+
+      $("form-novo-barbeiro").reset();
+      $("comissao-barbeiro-input").value = "50";
+      aviso.ok(`Barbeiro "${nome}" adicionado à equipe.`);
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      aviso.erro("Falha de conexão ao adicionar barbeiro: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
+    }
   }
 
   function abrirModalBarbeiro(id) {
@@ -318,7 +329,7 @@
   }
 
   async function salvarBarbeiroEditado() {
-    if (!barbeiroEmEdicao) return;
+    if (!barbeiroEmEdicao || operacaoEmAndamento) return;
     $("erro-modal-barbeiro").textContent = "";
 
     const nome = $("edit-barbeiro-nome").value.trim();
@@ -336,41 +347,54 @@
       return;
     }
 
-    const { error } = await atualizarBarbeiro(barbeiroEmEdicao.id, {
-      nome,
-      telefone: telefone || null,
-      especialidade: especialidade || null,
-      comissao_percentual: comissaoPct,
-      ativo
-    });
+    const btn = $("btn-salvar-barbeiro");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
 
-    if (error) {
-      $("erro-modal-barbeiro").textContent = "Erro ao atualizar barbeiro: " + error.message;
-      return;
+    try {
+      const res = await adminSalvarBarbeiroRpc(
+        barbeariaAtual.id,
+        barbeiroEmEdicao.id,
+        { nome, telefone, especialidade, comissao_percentual: comissaoPct, ativo },
+        sessaoToken
+      );
+
+      if (!res?.ok) {
+        $("erro-modal-barbeiro").textContent = "Erro ao atualizar barbeiro: " + (res?.erro || "operação recusada.");
+        return;
+      }
+
+      fecharModalBarbeiro();
+      aviso.ok(`Dados de "${nome}" atualizados.`);
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      $("erro-modal-barbeiro").textContent = "Falha de rede ao salvar barbeiro: " + (err?.message || "tente novamente.");
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
     }
-
-    fecharModalBarbeiro();
-    aviso.ok(`Dados de "${nome}" atualizados.`);
-    await carregarBarbeiros();
   }
 
   async function removerBarbeiro(id) {
+    if (operacaoEmAndamento) return;
     if (!window.confirm("Deseja remover este barbeiro da equipe?")) return;
     aviso.limpar();
-    const { error } = await excluirBarbeiro(id);
-    if (error) return aviso.erro("Erro ao excluir barbeiro: " + error.message);
-    aviso.ok("Barbeiro removido.");
-    await carregarBarbeiros();
-  }
+    operacaoEmAndamento = true;
 
-  async function carregarBarbeiros() {
-    if (!barbeariaAtual?.id) return;
-    const { data, error } = await listarBarbeiros(barbeariaAtual.id);
-    if (!error) {
-      barbeirosLista = Array.isArray(data) ? data : [];
+    try {
+      const res = await adminExcluirBarbeiroRpc(barbeariaAtual.id, id, sessaoToken);
+      if (!res?.ok) {
+        aviso.erro("Erro ao excluir barbeiro: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
+      aviso.ok("Barbeiro removido.");
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      aviso.erro("Falha de rede ao remover barbeiro: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
     }
-    preencherSelectsBarbeiros();
-    atualizarRelatoriosEComissoes();
   }
 
   function carregarCamposHorarios() {
@@ -383,8 +407,12 @@
 
   async function salvarHorariosBarbearia(event) {
     event.preventDefault();
+    if (operacaoEmAndamento) return;
     aviso.limpar();
     if (!barbeariaAtual?.id) return aviso.erro("Nenhuma barbearia selecionada.");
+    if (!assinaturaLiberada(barbeariaAtual)) {
+      return aviso.erro("Assinatura inativa ou pendente. Regularize para salvar horários.");
+    }
 
     const abertura = $("hora-abertura-input").value;
     const fechamento = $("hora-fechamento-input").value;
@@ -398,21 +426,27 @@
       return aviso.erro("O horário de fechamento deve ser posterior ao de abertura.");
     }
 
-    const horariosConfig = {
-      abertura,
-      fechamento,
-      intervalo,
-      bloqueados
-    };
+    const horariosConfig = { abertura, fechamento, intervalo, bloqueados };
+    const btn = $("btn-salvar-horarios");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
 
-    const { error } = await atualizarBarbearia(barbeariaAtual.id, {
-      horarios_funcionamento: horariosConfig
-    });
+    try {
+      const res = await adminSalvarHorariosRpc(barbeariaAtual.id, horariosConfig, sessaoToken);
+      if (!res?.ok) {
+        aviso.erro("Erro ao salvar horários: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
 
-    if (error) return aviso.erro("Erro ao salvar horários: " + error.message);
-
-    barbeariaAtual.horarios_funcionamento = horariosConfig;
-    aviso.ok("Horários de funcionamento salvos para esta barbearia.");
+      barbeariaAtual.horarios_funcionamento = horariosConfig;
+      aviso.ok("Horários de funcionamento salvos para esta barbearia.");
+    } catch (err) {
+      aviso.erro("Falha de rede ao salvar horários: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
+    }
   }
 
   function exportarRelatorioCsv() {
@@ -493,7 +527,7 @@
   }
 
   async function salvarDescontoNoBanco() {
-    if (!agendamentoEmEdicao) return;
+    if (!agendamentoEmEdicao || operacaoEmAndamento) return;
     aviso.limpar();
 
     const { base, descontoReais, valorFinal, comissaoPct, valorComissao } = calcularValoresDesconto(
@@ -504,24 +538,45 @@
 
     const barbId = $("select-barbeiro-agendamento")?.value || null;
     const barb = barbId ? barbeiroPorId(barbId) : null;
+    const btn = $("btn-salvar-desconto");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
 
-    const { error } = await atualizarAgendamento(agendamentoEmEdicao.id, {
-      valor_servico: base,
-      desconto: descontoReais,
-      valor_final: valorFinal,
-      barbeiro_id: barb ? barb.id : null,
-      barbeiro_nome: barb ? barb.nome : null,
-      comissao_percentual: comissaoPct,
-      valor_comissao: normalizarStatus(agendamentoEmEdicao.status) === "finalizado" ? valorComissao : 0
-    });
+    try {
+      const res = await adminAtualizarAgendamentoRpc(
+        barbeariaAtual.id,
+        agendamentoEmEdicao.id,
+        {
+          valor_servico: base,
+          desconto: descontoReais,
+          valor_final: valorFinal,
+          barbeiro_id: barb ? barb.id : null,
+          barbeiro_nome: barb ? barb.nome : null,
+          comissao_percentual: comissaoPct,
+          valor_comissao: normalizarStatus(agendamentoEmEdicao.status) === "finalizado" ? valorComissao : 0
+        },
+        sessaoToken
+      );
 
-    if (error) return aviso.erro("Erro ao salvar alterações: " + error.message);
-    aviso.ok(`Agendamento atualizado (Valor final: R$ ${formatarMoeda(valorFinal)}).`);
-    fecharModalDesconto();
-    await carregarAgendamentosEClientes();
+      if (!res?.ok) {
+        aviso.erro("Erro ao salvar alterações: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
+
+      aviso.ok(`Agendamento atualizado (Valor final: R$ ${formatarMoeda(valorFinal)}).`);
+      fecharModalDesconto();
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      aviso.erro("Falha de rede ao salvar agendamento: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
+    }
   }
 
   async function alterarStatusAgendamento(agendamentoId, novoStatus) {
+    if (operacaoEmAndamento) return;
     aviso.limpar();
     const ag = agendamentosLista.find((item) => String(item.id) === String(agendamentoId));
     const valorFinal = ag ? agValorFinal(ag) : 0;
@@ -535,12 +590,24 @@
     if (novoStatus === "finalizado") patch.finalizado_em = new Date().toISOString();
     if (novoStatus === "cancelado") patch.cancelado_em = new Date().toISOString();
 
-    const { error } = await atualizarAgendamento(agendamentoId, patch);
-    if (error) return aviso.erro("Erro ao atualizar status: " + error.message);
-    aviso.ok(novoStatus === "cancelado"
-      ? "Agendamento cancelado — o horário voltou a ficar disponível e consta no histórico do cliente."
-      : "Serviço marcado como finalizado no histórico, faturamento e comissões.");
-    await carregarAgendamentosEClientes();
+    operacaoEmAndamento = true;
+    try {
+      const res = await adminAtualizarAgendamentoRpc(barbeariaAtual.id, agendamentoId, patch, sessaoToken);
+      if (!res?.ok) {
+        aviso.erro("Erro ao atualizar status: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
+
+      aviso.ok(novoStatus === "cancelado"
+        ? "Agendamento cancelado — o horário voltou a ficar disponível e o histórico foi registrado."
+        : "Serviço finalizado e registrado no histórico, faturamento e comissões.");
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      aviso.erro("Falha de rede ao atualizar status: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+    }
   }
 
   function abrirHistoricoModal(telLimpo) {
@@ -610,50 +677,63 @@
       : `<tr><td colspan="4" class="muted">Nenhum cliente encontrado com o filtro atual.</td></tr>`;
   }
 
-  async function carregarServicos() {
+  function renderizarTabelaServicos() {
     const tbody = $("corpo-tabela-servicos");
-    if (!barbeariaAtual?.slug) {
-      tbody.innerHTML = `<tr><td colspan="3" class="muted">Nenhuma barbearia selecionada.</td></tr>`;
-      return;
-    }
-    const { data, error } = await listarServicos(barbeariaAtual.slug);
-    if (error) {
-      tbody.innerHTML = `<tr><td colspan="3" class="msg-err">Erro ao carregar serviços: ${escaparHtml(error.message)}</td></tr>`;
-      return;
-    }
+    if (!tbody) return;
 
-    servicosLista = data || [];
     tbody.innerHTML = servicosLista.length
-      ? servicosLista.map((srv) => `
-          <tr>
-            <td><strong>${escaparHtml(srv.nome)}</strong></td>
-            <td><strong>R$ ${formatarMoeda(srv.valor)}</strong></td>
-            <td>
-              <div class="row-acoes">
-                <button class="btn btn-sm" type="button" data-acao="editar" data-id="${escaparAttr(srv.id)}">Editar</button>
-                <button class="btn btn-del btn-sm" type="button" data-acao="excluir" data-id="${escaparAttr(srv.id)}">Excluir</button>
-              </div>
-            </td>
-          </tr>`).join("")
+      ? servicosLista.map((srv) => {
+          const preco = srv.valor ?? srv.preco ?? 0;
+          return `
+            <tr>
+              <td><strong>${escaparHtml(srv.nome)}</strong></td>
+              <td><strong>R$ ${formatarMoeda(preco)}</strong></td>
+              <td>
+                <div class="row-acoes">
+                  <button class="btn btn-sm" type="button" data-acao="editar" data-id="${escaparAttr(srv.id)}">Editar</button>
+                  <button class="btn btn-del btn-sm" type="button" data-acao="excluir" data-id="${escaparAttr(srv.id)}">Excluir</button>
+                </div>
+              </td>
+            </tr>`;
+        }).join("")
       : `<tr><td colspan="3" class="muted">Nenhum serviço cadastrado ainda. Adicione acima para aparecer no agendamento.</td></tr>`;
   }
 
   async function adicionarServico(event) {
     event.preventDefault();
+    if (operacaoEmAndamento) return;
     aviso.limpar();
-    if (!barbeariaAtual?.slug) return aviso.erro("Selecione uma barbearia antes de adicionar um serviço.");
+    if (!barbeariaAtual?.id) return aviso.erro("Selecione uma barbearia antes de adicionar um serviço.");
+    if (!assinaturaLiberada(barbeariaAtual)) {
+      return aviso.erro("Assinatura inativa ou pendente. Regularize para cadastrar serviços.");
+    }
 
     const nome = $("nome-servico-input").value.trim();
     const valor = Number(String($("valor-servico-input").value).replace(",", "."));
     if (!nome || Number.isNaN(valor) || valor < 0) return aviso.erro("Informe um nome válido e um valor maior ou igual a zero.");
 
-    const { error } = await inserirServico(barbeariaAtual.slug, nome, Number(valor.toFixed(2)));
-    if (error) return aviso.erro("Erro ao salvar serviço: " + error.message);
+    const btn = $("btn-adicionar-servico");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
 
-    $("nome-servico-input").value = "";
-    $("valor-servico-input").value = "";
-    aviso.ok(`Serviço "${nome}" (R$ ${formatarMoeda(valor)}) adicionado.`);
-    await carregarServicos();
+    try {
+      const res = await adminSalvarServicoRpc(barbeariaAtual.id, null, nome, Number(valor.toFixed(2)), sessaoToken);
+      if (!res?.ok) {
+        aviso.erro("Erro ao salvar serviço: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
+
+      $("nome-servico-input").value = "";
+      $("valor-servico-input").value = "";
+      aviso.ok(`Serviço "${nome}" (R$ ${formatarMoeda(valor)}) adicionado.`);
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      aviso.erro("Falha de rede ao salvar serviço: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
+    }
   }
 
   function abrirModalServico(id) {
@@ -661,14 +741,14 @@
     if (!srv) return;
     servicoEmEdicao = srv;
     $("edit-servico-nome").value = srv.nome;
-    $("edit-servico-valor").value = String(srv.valor ?? "");
+    $("edit-servico-valor").value = String(srv.valor ?? srv.preco ?? "");
     $("erro-modal-servico").textContent = "";
     abrirModal("modal-servico");
     $("edit-servico-nome").focus();
   }
 
   async function salvarServicoEditado() {
-    if (!servicoEmEdicao) return;
+    if (!servicoEmEdicao || operacaoEmAndamento) return;
     const nome = $("edit-servico-nome").value.trim();
     const valor = Number(String($("edit-servico-valor").value).replace(",", "."));
     if (!nome || Number.isNaN(valor) || valor < 0) {
@@ -677,23 +757,47 @@
     }
 
     aviso.limpar();
-    const { error } = await atualizarServico(servicoEmEdicao.id, { nome, valor: Number(valor.toFixed(2)) });
-    if (error) {
-      $("erro-modal-servico").textContent = "Erro ao atualizar serviço: " + error.message;
-      return;
+    const btn = $("btn-salvar-servico");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
+
+    try {
+      const res = await adminSalvarServicoRpc(barbeariaAtual.id, servicoEmEdicao.id, nome, Number(valor.toFixed(2)), sessaoToken);
+      if (!res?.ok) {
+        $("erro-modal-servico").textContent = "Erro ao atualizar serviço: " + (res?.erro || "operação recusada.");
+        return;
+      }
+      fecharModalServico();
+      aviso.ok(`Serviço "${nome}" atualizado para R$ ${formatarMoeda(valor)}.`);
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      $("erro-modal-servico").textContent = "Falha de rede ao atualizar serviço: " + (err?.message || "tente novamente.");
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
     }
-    fecharModalServico();
-    aviso.ok(`Serviço "${nome}" atualizado para R$ ${formatarMoeda(valor)}.`);
-    await carregarServicos();
   }
 
   async function removerServico(id) {
+    if (operacaoEmAndamento) return;
     if (!window.confirm("Deseja remover este serviço do agendamento?")) return;
     aviso.limpar();
-    const { error } = await excluirServico(id);
-    if (error) return aviso.erro("Erro ao excluir serviço: " + error.message);
-    aviso.ok("Serviço removido com sucesso.");
-    await carregarServicos();
+    operacaoEmAndamento = true;
+
+    try {
+      const res = await adminExcluirServicoRpc(barbeariaAtual.id, id, sessaoToken);
+      if (!res?.ok) {
+        aviso.erro("Erro ao excluir serviço: " + (res?.erro || "operação recusada."));
+        await carregarDadosBarbeariaAtual();
+        return;
+      }
+      aviso.ok("Serviço removido com sucesso.");
+      await carregarDadosBarbeariaAtual();
+    } catch (err) {
+      aviso.erro("Falha de rede ao excluir serviço: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+    }
   }
 
   function verificarLiberacaoBarbearia(loja) {
@@ -716,27 +820,10 @@
     return liberado;
   }
 
-  async function carregarAgendamentosEClientes() {
+  function renderizarTabelaAgendamentos() {
     const tbody = $("corpo-tabela-agendamentos");
-    if (!barbeariaAtual?.id) {
-      tbody.innerHTML = `<tr><td colspan="6" class="muted">Nenhuma barbearia selecionada.</td></tr>`;
-      return;
-    }
+    if (!tbody) return;
 
-    const [{ data: ags, error }, { data: clis }] = await Promise.all([
-      listarAgendamentos(barbeariaAtual.id),
-      listarClientes(barbeariaAtual.id)
-    ]);
-
-    clientesLista = clis || [];
-    if (error) {
-      tbody.innerHTML = `<tr><td colspan="6" class="msg-err">Erro ao carregar agendamentos: ${escaparHtml(error.message)}</td></tr>`;
-      renderizarTabelaClientes();
-      atualizarRelatoriosEComissoes();
-      return;
-    }
-
-    agendamentosLista = ags || [];
     tbody.innerHTML = agendamentosLista.length
       ? agendamentosLista.map((ag) => {
           const valorServico = agValorBase(ag);
@@ -767,18 +854,47 @@
             </tr>`;
         }).join("")
       : `<tr><td colspan="6" class="muted">Nenhum agendamento encontrado para esta barbearia.</td></tr>`;
-
-    renderizarTabelaClientes();
-    atualizarRelatoriosEComissoes();
   }
 
   async function carregarDadosBarbeariaAtual() {
-    if (!barbeariaAtual) return;
-    $("link-agendamento").href = linkPagina("index.html", barbeariaAtual.slug);
-    $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • Mensalidade: ${barbeariaAtual.status_mensalidade || "pendente"}`;
-    carregarCamposHorarios();
-    if (verificarLiberacaoBarbearia(barbeariaAtual)) {
-      await Promise.all([carregarBarbeiros(), carregarServicos(), carregarAgendamentosEClientes()]);
+    if (!barbeariaAtual?.id) return;
+    const btnRecarregar = $("btn-recarregar-admin");
+    if (btnRecarregar) btnRecarregar.disabled = true;
+
+    try {
+      const res = await adminCarregarDadosRpc(barbeariaAtual.id, sessaoToken);
+      if (!res?.ok) {
+        if (/expirada|não autorizada/i.test(res?.erro || "")) {
+          await sairDoPainel();
+          aviso.erro("Sua sessão expirou. Faça login novamente.");
+          return;
+        }
+        aviso.erro(res?.erro || "Erro ao carregar dados da barbearia.");
+        return;
+      }
+
+      if (res.barbearia) barbeariaAtual = res.barbearia;
+      barbeirosLista = Array.isArray(res.barbeiros) ? res.barbeiros : [];
+      servicosLista = Array.isArray(res.servicos) ? res.servicos : [];
+      agendamentosLista = Array.isArray(res.agendamentos) ? res.agendamentos : [];
+      clientesLista = Array.isArray(res.clientes) ? res.clientes : [];
+
+      $("link-agendamento").href = linkPagina("index.html", barbeariaAtual.slug);
+      $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • Mensalidade: ${barbeariaAtual.status_mensalidade || "pendente"}`;
+      carregarCamposHorarios();
+
+      if (verificarLiberacaoBarbearia(barbeariaAtual)) {
+        preencherSelectsBarbeiros();
+        renderizarTabelaServicos();
+        renderizarTabelaAgendamentos();
+        renderizarTabelaClientes();
+        atualizarRelatoriosEComissoes();
+      }
+    } catch (err) {
+      console.error("Erro ao carregar painel admin:", err);
+      aviso.erro("Falha de rede ao carregar dados do painel. Clique em Recarregar Dados para tentar novamente.");
+    } finally {
+      if (btnRecarregar) btnRecarregar.disabled = false;
     }
   }
 
@@ -788,39 +904,9 @@
     seletor.value = loja.id;
   }
 
-  function encontrarLojaVinculada({ email, slugParam }) {
-    const emailNorm = normalizarEmail(email);
-    const porEmail = barbeariasLista.filter((l) => emailDaBarbearia(l) === emailNorm);
-
-    if (slugParam) {
-      const lojaSlug = barbeariasLista.find((l) => String(l.slug || "").toLowerCase() === String(slugParam).toLowerCase());
-      if (!lojaSlug) return { error: "Barbearia do link não encontrada." };
-      if (emailDaBarbearia(lojaSlug) !== emailNorm) return { error: "Este e-mail não está vinculado à barbearia deste link." };
-      return { loja: lojaSlug };
-    }
-
-    if (!porEmail.length) return { error: "Nenhuma barbearia vinculada a este e-mail." };
-    return { loja: porEmail[0] };
-  }
-
-  function validarSenhaDaLoja(loja, senhaDigitada) {
-    const sessaoSalva = lerSessaoSalva();
-    const hashSenhaDefinitiva = loja.senha_hash || sessaoSalva?.senhaHashPorLoja?.[String(loja.id)] || "";
-
-    if (loja.precisa_trocar_senha && loja.senha_provisoria) {
-      return senhaDigitada === String(loja.senha_provisoria);
-    }
-    if (hashSenhaDefinitiva) {
-      return hashSimples(senhaDigitada) === String(hashSenhaDefinitiva);
-    }
-    if (loja.senha_provisoria) {
-      return senhaDigitada === String(loja.senha_provisoria);
-    }
-    return false;
-  }
-
   async function realizarLoginBarbeiro(event) {
     event.preventDefault();
+    if (operacaoEmAndamento) return;
     aviso.limpar();
 
     const email = normalizarEmail($("login-email-barbeiro").value);
@@ -830,57 +916,63 @@
     if (!email || !emailValido(email)) return aviso.erro("Informe um e-mail válido.");
     if (!senha) return aviso.erro("Informe sua senha ou senha provisória.");
 
-    const { data, error } = await listarBarbearias("nome", true);
-    if (error) return aviso.erro("Erro ao verificar cadastro da barbearia: " + error.message);
+    const btn = $("btn-entrar-admin");
+    const textoOriginalBtn = btn.textContent || "Entrar no Painel";
+    operacaoEmAndamento = true;
+    btn.disabled = true;
+    btn.textContent = "Autenticando...";
 
-    barbeariasLista = data || [];
-    const vinculo = encontrarLojaVinculada({ email, slugParam });
-    if (vinculo.error || !vinculo.loja) {
-      return aviso.erro(vinculo.error || "Acesso não autorizado para esta barbearia.");
+    try {
+      const res = await autenticarBarbeariaRpc(slugParam, email, senha);
+      if (!res?.ok || !res?.barbearia) {
+        return aviso.erro(res?.erro || "E-mail ou senha inválidos para esta barbearia.");
+      }
+
+      const sbClient = obterClienteSupabase();
+      if (sbClient?.auth && typeof sbClient.auth.signInWithPassword === "function") {
+        await sbClient.auth.signInWithPassword({ email, password: senha }).catch(() => {});
+      }
+
+      barbeariaAtual = res.barbearia;
+      sessaoToken = res.token || null;
+      sessaoEmail = email;
+      senhaAtualTemporaria = senha;
+
+      salvarSessao({
+        email,
+        lojaId: barbeariaAtual.id,
+        slug: barbeariaAtual.slug,
+        token: sessaoToken
+      });
+
+      preencherSeletorApenculadaSafe(barbeariaAtual);
+      const precisaTrocar = Boolean(res.precisa_trocar_senha);
+      alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: precisaTrocar, obrigatoria: precisaTrocar });
+
+      if (!precisaTrocar) {
+        await carregarDadosBarbeariaAtual();
+        aviso.ok(`Bem-vindo ao painel da ${barbeariaAtual.nome}.`);
+      } else {
+        $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • Alteração de senha provisória`;
+        aviso.ok("Login realizado com senha provisória. Defina sua nova senha abaixo.");
+      }
+    } catch (err) {
+      console.error("Erro no login da barbearia:", err);
+      aviso.erro("Falha de conexão ao autenticar. Verifique sua internet e tente novamente.");
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
+      btn.textContent = textoOriginalBtn;
     }
+  }
 
-    const loja = vinculo.loja;
-    if (!loja.aprovado_master && loja.status_assinatura !== "ativo") {
-      return aviso.erro("Este cadastro ainda aguarda autorização do Painel Master.");
-    }
-    if (!validarSenhaDaLoja(loja, senha)) {
-      return aviso.erro("E-mail ou senha inválidos para esta barbearia.");
-    }
-
-    const sbClient = obterClienteSupabase();
-    if (sbClient?.auth && typeof sbClient.auth.signInWithPassword === "function") {
-      await sbClient.auth.signInWithPassword({ email, password: senha }).catch(() => {});
-    }
-
-    if (typeof window.registrarAcessoBarbearia === "function") {
-      await registrarAcessoBarbearia(loja.id, email, "Login e acesso ao painel da barbearia");
-    }
-    if (typeof window.notificarRetornoBarbearia === "function") {
-      await notificarRetornoBarbearia(loja.id);
-    }
-
-    barbeariaAtual = loja;
-    const sessaoAnterior = lerSessaoSalva() || {};
-    const hashes = sessaoAnterior.senhaHashPorLoja || {};
-    hashes[String(loja.id)] = loja.senha_hash || hashSimples(senha);
-
-    salvarSessao({ email, lojaId: loja.id, slug: loja.slug, senhaHashPorLoja: hashes });
-
+  function preencherSeletorApenculadaSafe(loja) {
     preencherSeletorApenasVinculada(loja);
-    const precisaTrocar = Boolean(loja.precisa_trocar_senha);
-    alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: precisaTrocar, obrigatoria: precisaTrocar });
-
-    if (!precisaTrocar) {
-      await carregarDadosBarbeariaAtual();
-      aviso.ok(`Bem-vindo ao painel da ${loja.nome}.`);
-    } else {
-      $("subtitulo-barbearia").textContent = `Barbearia: ${loja.nome} • Alteração de senha provisória`;
-      aviso.ok("Login realizado com senha provisória. Defina sua nova senha abaixo.");
-    }
   }
 
   async function salvarNovaSenha(event) {
     event.preventDefault();
+    if (operacaoEmAndamento) return;
     aviso.limpar();
 
     if (!barbeariaAtual) return aviso.erro("Nenhuma barbearia autenticada.");
@@ -891,45 +983,60 @@
     if (!novaSenha || novaSenha.length < 6) return aviso.erro("A nova senha deve ter pelo menos 6 caracteres.");
     if (novaSenha !== confirmarSenha) return aviso.erro("A confirmação da nova senha não confere.");
 
-    const sbClient = obterClienteSupabase();
-    if (sbClient?.auth && typeof sbClient.auth.updateUser === "function") {
-      await sbClient.auth.updateUser({ password: novaSenha }).catch(() => {});
+    const btn = $("btn-salvar-nova-senha");
+    operacaoEmAndamento = true;
+    btn.disabled = true;
+
+    try {
+      const res = await definirNovaSenhaBarbeariaRpc(
+        barbeariaAtual.slug,
+        sessaoEmail || barbeariaAtual.dono_email || barbeariaAtual.email,
+        senhaAtualTemporaria,
+        novaSenha,
+        sessaoToken
+      );
+
+      if (!res?.ok) {
+        return aviso.erro("Erro ao salvar nova senha: " + (res?.erro || "falha no servidor."));
+      }
+
+      const sbClient = obterClienteSupabase();
+      if (sbClient?.auth && typeof sbClient.auth.updateUser === "function") {
+        await sbClient.auth.updateUser({ password: novaSenha }).catch(() => {});
+      }
+
+      senhaAtualTemporaria = "";
+      barbeariaAtual.precisa_trocar_senha = false;
+
+      $("form-troca-senha-barbeiro").reset();
+      alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: false, obrigatoria: false });
+      await carregarDadosBarbeariaAtual();
+      aviso.ok("Senha alterada com sucesso.");
+    } catch (err) {
+      aviso.erro("Falha de rede ao alterar senha: " + (err?.message || "tente novamente."));
+    } finally {
+      operacaoEmAndamento = false;
+      btn.disabled = false;
     }
-
-    const novoHash = hashSimples(novaSenha);
-    const { error } = await atualizarBarbearia(barbeariaAtual.id, {
-      precisa_trocar_senha: false,
-      senha_provisoria: null,
-      senha_hash: novoHash
-    });
-
-    if (error && !/column|senha_hash|senha_provisoria|precisa_trocar_senha/i.test(error.message)) {
-      return aviso.erro("Erro ao salvar nova senha: " + error.message);
-    }
-
-    barbeariaAtual.precisa_trocar_senha = false;
-    barbeariaAtual.senha_provisoria = null;
-    barbeariaAtual.senha_hash = novoHash;
-
-    const sessaoAtual = lerSessaoSalva() || {};
-    const hashes = sessaoAtual.senhaHashPorLoja || {};
-    hashes[String(barbeariaAtual.id)] = novoHash;
-    salvarSessao({ ...sessaoAtual, lojaId: barbeariaAtual.id, slug: barbeariaAtual.slug, senhaHashPorLoja: hashes });
-
-    $("form-troca-senha-barbeiro").reset();
-    alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: false, obrigatoria: false });
-    await carregarDadosBarbeariaAtual();
-    aviso.ok("Senha alterada com sucesso.");
   }
 
   async function sairDoPainel() {
     aviso.limpar();
-    const sbClient = obterClienteSupabase();
-    if (sbClient?.auth && typeof sbClient.auth.signOut === "function") {
-      await sbClient.auth.signOut().catch(() => {});
-    }
+    try {
+      if (sessaoToken) {
+        await encerrarSessaoBarbeariaRpc(sessaoToken);
+      }
+      const sbClient = obterClienteSupabase();
+      if (sbClient?.auth && typeof sbClient.auth.signOut === "function") {
+        await sbClient.auth.signOut().catch(() => {});
+      }
+    } catch (_) {}
+
     limparSessaoSalva();
     barbeariaAtual = null;
+    sessaoToken = null;
+    sessaoEmail = "";
+    senhaAtualTemporaria = "";
     barbeirosLista = [];
     servicosLista = [];
     agendamentosLista = [];
@@ -947,43 +1054,43 @@
     }
 
     const sessao = lerSessaoSalva();
-    if (!sessao?.email) {
+    if (!sessao?.lojaId || !sessao?.token) {
       alternarVisibilidadeSecoes({ autenticado: false });
       return;
     }
 
-    const { data, error } = await listarBarbearias("nome", true);
-    if (error) {
+    try {
+      const res = await validarSessaoBarbeariaRpc(sessao.lojaId, sessao.token);
+      if (!res?.ok || !res?.barbearia) {
+        limparSessaoSalva();
+        alternarVisibilidadeSecoes({ autenticado: false });
+        return;
+      }
+
+      if (slugParam && String(res.barbearia.slug || "").toLowerCase() !== String(slugParam).toLowerCase()) {
+        limparSessaoSalva();
+        alternarVisibilidadeSecoes({ autenticado: false });
+        aviso.erro("Faça login para acessar esta unidade específica.");
+        return;
+      }
+
+      barbeariaAtual = res.barbearia;
+      sessaoToken = sessao.token;
+      sessaoEmail = sessao.email || "";
+
+      preencherSeletorApenasVinculada(barbeariaAtual);
+      const precisaTrocar = Boolean(res.precisa_trocar_senha);
+      alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: precisaTrocar, obrigatoria: precisaTrocar });
+
+      if (!precisaTrocar) {
+        await carregarDadosBarbeariaAtual();
+      } else {
+        $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • Alteração de senha provisória`;
+      }
+    } catch (err) {
+      console.warn("Falha ao restaurar sessão:", err);
       alternarVisibilidadeSecoes({ autenticado: false });
-      return;
-    }
-
-    barbeariasLista = data || [];
-    const vinculo = encontrarLojaVinculada({ email: sessao.email, slugParam });
-    if (vinculo.error || !vinculo.loja) {
-      limparSessaoSalva();
-      alternarVisibilidadeSecoes({ autenticado: false });
-      if (slugParam && vinculo.error) aviso.erro(vinculo.error);
-      return;
-    }
-
-    const loja = vinculo.loja;
-    const hashEsperado = loja.senha_hash || sessao.senhaHashPorLoja?.[String(loja.id)] || "";
-    if (!hashEsperado && !loja.precisa_trocar_senha) {
-      limparSessaoSalva();
-      alternarVisibilidadeSecoes({ autenticado: false });
-      return;
-    }
-
-    barbeariaAtual = loja;
-    preencherSeletorApenasVinculada(loja);
-    const precisaTrocar = Boolean(loja.precisa_trocar_senha);
-    alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: precisaTrocar, obrigatoria: precisaTrocar });
-
-    if (!precisaTrocar) {
-      await carregarDadosBarbeariaAtual();
-    } else {
-      $("subtitulo-barbearia").textContent = `Barbearia: ${loja.nome} • Alteração de senha provisória`;
+      aviso.erro("Não foi possível verificar sua sessão agora devido a uma falha de rede.");
     }
   }
 
