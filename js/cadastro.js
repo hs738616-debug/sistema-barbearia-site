@@ -316,6 +316,42 @@
     }
   }
 
+  async function carregarPixAutomaticoPosCadastro(registro, emailPadrao) {
+    const boxAuto = $("box-pix-automatico");
+    const imgQr = $("cadastro-pix-qr");
+    const boxCopia = $("cadastro-pix-copia-cola");
+    if (!boxAuto || !registro?.id || typeof window.gerarPixAutomaticoAssinatura !== "function") return;
+
+    boxAuto.classList.add("hidden");
+    imgQr?.classList.add("hidden");
+    boxCopia?.classList.add("hidden");
+
+    try {
+      const valorPlano = Number(registro?.valor_mensalidade ?? PLANO?.valor ?? 99.90);
+      const resPix = await window.gerarPixAutomaticoAssinatura(registro.id, emailPadrao, valorPlano);
+      if (!resPix?.ok) return;
+
+      let temConteudo = false;
+      if (resPix.qr_code_base64 && imgQr) {
+        imgQr.src = resPix.qr_code_base64.startsWith("data:")
+          ? resPix.qr_code_base64
+          : `data:image/png;base64,${resPix.qr_code_base64}`;
+        imgQr.classList.remove("hidden");
+        temConteudo = true;
+      }
+      if (resPix.copia_e_cola && boxCopia) {
+        boxCopia.textContent = resPix.copia_e_cola;
+        boxCopia.classList.remove("hidden");
+        temConteudo = true;
+      }
+      if (temConteudo) {
+        boxAuto.classList.remove("hidden");
+      }
+    } catch (_) {
+      boxAuto.classList.add("hidden");
+    }
+  }
+
   function atualizarExibicaoPosCadastro(registro, nomePadrao, slugPadrao, emailPadrao) {
     const nomeCriado = registro?.nome || nomePadrao;
     const slugCriado = registro?.slug || slugPadrao;
@@ -352,6 +388,7 @@
       if ($("cadastro-pix-recebedor")) $("cadastro-pix-recebedor").textContent = PLANO?.pixRecebedor || "-";
       blocoPagamento?.classList.remove("hidden");
       blocoLinks?.classList.add("hidden");
+      carregarPixAutomaticoPosCadastro(registro, emailPadrao);
     }
   }
 
@@ -477,6 +514,19 @@
       setTimeout(() => { btn.textContent = "Copiar chave PIX"; }, 2000);
     } catch (_) {
       window.prompt("Copie a chave PIX:", chave);
+    }
+  });
+
+  $("btn-copiar-pix-copia-cola")?.addEventListener("click", async () => {
+    const codigo = $("cadastro-pix-copia-cola")?.textContent?.trim() || "";
+    if (!codigo) return;
+    const btn = $("btn-copiar-pix-copia-cola");
+    try {
+      await navigator.clipboard.writeText(codigo);
+      btn.textContent = "PIX Copia e Cola copiado!";
+      setTimeout(() => { btn.textContent = "Copiar PIX Copia e Cola"; }, 2000);
+    } catch (_) {
+      window.prompt("Copie o código PIX:", codigo);
     }
   });
 
