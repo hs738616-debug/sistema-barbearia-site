@@ -1,6 +1,6 @@
 /* ==========================================================================
    master.js — Painel Master Completo + Visualização Individual Somente Leitura
-   com Auditoria de Acesso + Histórico de Atividades (Somente Consulta)
+   + Histórico de Atividades + Central de Notificações em Tempo Real
    ========================================================================== */
 (function () {
   "use strict";
@@ -28,6 +28,9 @@
   let pagamentosCache = [];
   let auditoriaCache = [];
   let historicoAtividadesCache = [];
+  let notificacoesCache = [];
+  let canalNotificacoesRealtime = null;
+
   let masterAutorizado = false;
   let usuarioMasterAtual = null;
   let verificacaoEmAndamento = null;
@@ -228,6 +231,7 @@
           pagamentosCache = [];
           auditoriaCache = [];
           historicoAtividadesCache = [];
+          notificacoesCache = [];
           aviso.erro("Acesso restrito ao administrador Master. Faça login para gerenciar a plataforma.");
         }
         return valido;
@@ -278,7 +282,6 @@
     window.location.reload();
   }
 
-  /* ---------- Formatação e Filtros do Histórico de Atividades ---------- */
   function formatarDataHoraAtividade(isoStr) {
     if (!isoStr) return "-";
     const dt = new Date(isoStr);
@@ -362,7 +365,118 @@
     }).join("");
   }
 
-  /* ---------- Visualização Individual Somente Leitura + Auditoria ---------- */
+  function iconeCategoriaNotificacao(categoria) {
+    if (categoria === "cadastros") return "🏪";
+    if (categoria === "pagamentos") return "💳";
+    return "⚡";
+  }
+
+  function rotuloCategoriaNotificacao(categoria) {
+    if (categoria === "cadastros") return "Cadastros";
+    if (categoria === "pagamentos") return "Pagamentos";
+    return "Situação das barbearias";
+  }
+
+  function atualizarSinoNotificacoes() {
+    const naoLidas = (notificacoesCache || []).filter((n) => !n.lida).length;
+    const badge = $("badge-contador-notificacoes");
+    const sino = $("btn-sino-notificacoes");
+    const resumo = $("resumo-nao-lidas");
+
+    if (badge) badge.textContent = String(naoLidas);
+    if (sino) sino.classList.toggle("has-unread", naoLidas > 0);
+    if (resumo) resumo.textContent = `${naoLidas} não lida(s)`;
+  }
+
+  function renderizarCentralNotificacoes() {
+    atualizarSinoNotificacoes();
+    const container = $("lista-central-notificacoes");
+    if (!container) return;
+
+    const catFiltro = $("filtro-notif-categoria")?.value || "todos";
+    const perFiltro = $("filtro-notif-periodo")?.value || "todos";
+    const leitFiltro = $("filtro-notif-leitura")?.value || "todas";
+
+    const filtradas = (notificacoesCache || []).filter((item) => {
+      if (catFiltro !== "todos" && item.categoria !== catFiltro) return false;
+      if (!dentroDoPeriodoAtividade(item.criado_em, perFiltro)) return false;
+      if (leitFiltro === "nao_lidas" && item.lida) return false;
+      if (leitFiltro === "lidas" && !item.lida) return false;
+      return true;
+    });
+
+    if (!filtradas.length) {
+      container.innerHTML = `<p class="muted">Nenhuma notificação encontrada para os filtros selecionados.</p>`;
+      return;
+    }
+
+    container.innerHTML = filtradas.map((item) => {
+      const classeLida = item.lida ? "lida" : "nao-lida";
+      const icone = iconeCategoriaNotificacao(item.categoria);
+      const catRotulo = rotuloCategoriaNotificacao(item.categoria);
+      const dataFmt = formatarDataHoraAtividade(item.criado_em);
+      return `
+        <div class="notif-item ${classeLida}">
+          <div class="notif-item-main">
+            <div class="notif-item-meta">
+              <span class="notif-cat-pill">${icone} ${escaparHtml(catRotulo)}</span>
+              <strong>${escaparHtml(item.barbearia_nome || "Plataforma")}</strong>
+              <span class="notif-status-pill ${classeLida}">${item.lida ? "Lida" : "Não lida"}</span>
+              <span class="muted">${escaparHtml(dataFmt)}</span>
+            </div>
+            <div style="font-weight:700; color:#0f172a; margin-bottom:2px;">${escaparHtml(item.titulo || "Notificação")}</div>
+            <div class="muted">${escaparHtml(item.descricao || "")}</div>
+          </div>
+          <div class="row-acoes">
+            ${!item.lida
+              ? `<button class="btn btn-sm" type="button" data-notif-acao="marcar-lida" data-id="${escaparAttr(item.id)}">Marcar como lida</button>`
+              : `<span class="muted">Lida</span>`}
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  async function carregarCentralNotificacoes() {
+    if (!masterAutorizado) return;
+    const res = typeof window.listarCentralNotificacoes === "function"
+      ? await window.listarCentralNotificacoes({ limite: 250 })
+      : { data: [] };
+    notificacoesCache = Array.isArray(res?.data) ? res.data : [];
+    renderizarCentralNotificacoes();
+  }
+
+  async function handleMarcarNotificacaoLida(id) {
+    if (!masterAutorizado || !id) return;
+    if (typeof window.marcarNotificacaoLida === "function") {
+      await window.marcarNotificacaoLida(id);
+    }
+    notificacoesCache = notificacoesCache.map((n) => (String(n.id) === String(id) ? { ...n, lida: true } : n));
+    renderizarCentralNotificacoes();
+  }
+
+  async function handleMarcarTodasComoLidas() {
+    if (!masterAutorizado) return;
+    if (typeof window.marcarTodasNotificacoesLidas === "function") {
+      await window.marcarTodasNotificacoesLidas();
+    }
+    notificacoesCache = notificacoesCache.map((n) => ({ ...n, lida: true }));
+    renderizarCentralNotificacoes();
+  }
+
+  function iniciarRealtimeNotificacoes() {
+    if (!window.db || typeof db.channel !== "function" || canalNotificacoesRealtime) return;
+    canalNotificacoesRealtime = db
+      .channel("central-notificacoes-master")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "central_notificacoes" },
+        () => {
+          if (masterAutorizado) carregarCentralNotificacoes();
+        }
+      )
+      .subscribe();
+  }
+
   function pertenceALojaInspecionada(ag, loja) {
     if (!ag || !loja?.id) return false;
     const idAlvo = String(loja.id);
@@ -730,7 +844,6 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  /* ---------- Métricas e Faturamento (Mensal e Anual) ---------- */
   function atualizarMetricasEReceita() {
     const bsb = obterTempoBrasilia();
     const [anoAtual, mesAtual] = bsb.isoDate.split("-");
@@ -1282,7 +1395,7 @@
     }
 
     try {
-      const [resLojas, resPagamentos, resAuditoria, resHistorico] = await Promise.all([
+      const [resLojas, resPagamentos, resAuditoria, resHistorico, resNotificacoes] = await Promise.all([
         listarBarbearias("criado_em", false),
         typeof window.listarPagamentosAssinaturas === "function"
           ? window.listarPagamentosAssinaturas()
@@ -1292,6 +1405,9 @@
           : Promise.resolve({ data: [], error: null }),
         typeof window.listarHistoricoAtividades === "function"
           ? window.listarHistoricoAtividades({ limite: 300 })
+          : Promise.resolve({ data: [], error: null }),
+        typeof window.listarCentralNotificacoes === "function"
+          ? window.listarCentralNotificacoes({ limite: 250 })
           : Promise.resolve({ data: [], error: null })
       ]);
 
@@ -1304,6 +1420,7 @@
       pagamentosCache = !resPagamentos.error && Array.isArray(resPagamentos.data) ? resPagamentos.data : [];
       auditoriaCache = !resAuditoria.error && Array.isArray(resAuditoria.data) ? resAuditoria.data : [];
       historicoAtividadesCache = !resHistorico.error && Array.isArray(resHistorico.data) ? resHistorico.data : [];
+      notificacoesCache = !resNotificacoes.error && Array.isArray(resNotificacoes.data) ? resNotificacoes.data : [];
 
       preencherFiltroBarbeariasHistorico();
       atualizarMetricasEReceita();
@@ -1311,13 +1428,14 @@
       renderizarTabelaHistoricoAtividades();
       renderizarTabelaPagamentos();
       renderizarTabelaAuditoria();
+      renderizarCentralNotificacoes();
+      iniciarRealtimeNotificacoes();
     } catch (err) {
       if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="muted">Falha ao carregar dados do Painel Master.</td></tr>`;
       aviso.erro("Exceção ao carregar dados: " + (err?.message || String(err)));
     }
   }
 
-  /* ---------- Eventos ---------- */
   $("corpo-tabela-lojas").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-acao]");
     if (!btn) return;
@@ -1339,6 +1457,25 @@
   $("insp-filtro-periodo")?.addEventListener("change", renderizarVisualizacaoIndividual);
   $("insp-filtro-barbeiro")?.addEventListener("change", renderizarVisualizacaoIndividual);
   $("insp-filtro-status-ag")?.addEventListener("change", renderizarVisualizacaoIndividual);
+
+  $("btn-sino-notificacoes")?.addEventListener("click", () => {
+    if (modoVisualizacaoIndividual) voltarAoPainelMaster();
+    $("secao-central-notificacoes")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  $("btn-ver-todas-notificacoes")?.addEventListener("click", () => {
+    if ($("filtro-notif-categoria")) $("filtro-notif-categoria").value = "todos";
+    if ($("filtro-notif-periodo")) $("filtro-notif-periodo").value = "todos";
+    if ($("filtro-notif-leitura")) $("filtro-notif-leitura").value = "todas";
+    renderizarCentralNotificacoes();
+  });
+  $("btn-marcar-todas-lidas")?.addEventListener("click", handleMarcarTodasComoLidas);
+  $("filtro-notif-categoria")?.addEventListener("change", renderizarCentralNotificacoes);
+  $("filtro-notif-periodo")?.addEventListener("change", renderizarCentralNotificacoes);
+  $("filtro-notif-leitura")?.addEventListener("change", renderizarCentralNotificacoes);
+  $("lista-central-notificacoes")?.addEventListener("click", (e) => {
+    const btn = e.target.closest('button[data-notif-acao="marcar-lida"]');
+    if (btn) handleMarcarNotificacaoLida(btn.dataset.id);
+  });
 
   $("filtro-hist-barbearia")?.addEventListener("change", renderizarTabelaHistoricoAtividades);
   $("filtro-hist-usuario")?.addEventListener("input", renderizarTabelaHistoricoAtividades);
