@@ -11,6 +11,7 @@
   let linkInvalido = false;
   let carregandoLoja = false;
   let sincronizandoHorarios = false;
+  let enviandoAgendamento = false;
   let ultimaDataBrasilia = null;
   let seguindoDiaAtual = true;
   let ultimaAssinaturaGrade = "";
@@ -24,6 +25,7 @@
 
   function mostrarStatus(texto, tipo) {
     const el = $("status-msg");
+    if (!el) return;
     el.textContent = texto;
     el.className = "status " + tipo;
   }
@@ -251,45 +253,49 @@
       return;
     }
 
-    const [{ data: cli }, { data: ags }] = await Promise.all([
-      buscarClientePorTelefone(lojaAtual.id, telLimpo),
-      listarAgendamentos(lojaAtual.id)
-    ]);
+    try {
+      const resHist = await buscarHistoricoClientePublico(lojaAtual.id, telLimpo);
+      const cli = resHist?.cliente || null;
+      const historico = Array.isArray(resHist?.historico) ? resHist.historico : [];
 
-    const historico = (ags || []).filter((ag) =>
-      (cli && ag.cliente_id && String(ag.cliente_id) === String(cli.id)) ||
-      limparTelefone(agTelefone(ag)) === telLimpo
-    );
+      const inputNome = $("cliente-nome");
+      if (cli?.nome && !inputNome.value.trim()) inputNome.value = cli.nome;
 
-    const inputNome = $("cliente-nome");
-    if (cli?.nome && !inputNome.value.trim()) inputNome.value = cli.nome;
+      const nomeExibido = cli?.nome || inputNome.value.trim() || "Cliente";
+      const qtdFinalizados = historico.filter((a) => normalizarStatus(a.status) === "finalizado").length;
+      const qtdCancelados = historico.filter((a) => normalizarStatus(a.status) === "cancelado").length;
 
-    const nomeExibido = cli?.nome || inputNome.value.trim() || "Cliente";
-    const qtdFinalizados = historico.filter((a) => normalizarStatus(a.status) === "finalizado").length;
-    const qtdCancelados = historico.filter((a) => normalizarStatus(a.status) === "cancelado").length;
+      boxStatus.classList.remove("hidden");
+      $("texto-status-cliente").textContent = (cli || historico.length > 0)
+        ? `Cadastro: ${nomeExibido} • ${qtdFinalizados} finalizado(s) • ${qtdCancelados} cancelado(s)`
+        : "Novo cliente — seu cadastro e histórico serão iniciados ao confirmar.";
 
-    boxStatus.classList.remove("hidden");
-    $("texto-status-cliente").textContent = (cli || historico.length > 0)
-      ? `Cadastro: ${nomeExibido} • ${qtdFinalizados} finalizado(s) • ${qtdCancelados} cancelado(s)`
-      : "Novo cliente — seu cadastro e histórico serão iniciados ao confirmar.";
+      if (!exibirCard && boxHist.classList.contains("hidden")) return;
 
-    if (!exibirCard && boxHist.classList.contains("hidden")) return;
+      boxHist.classList.remove("hidden");
+      $("resumo-historico-cliente").textContent =
+        `${nomeExibido} (${telefoneRaw.trim()}) — Finalizados: ${qtdFinalizados} | Cancelados: ${qtdCancelados}`;
 
-    boxHist.classList.remove("hidden");
-    $("resumo-historico-cliente").textContent =
-      `${nomeExibido} (${telefoneRaw.trim()}) — Finalizados: ${qtdFinalizados} | Cancelados: ${qtdCancelados}`;
-
-    $("tabela-historico-body").innerHTML = historico.length
-      ? historico.map((ag) => {
-          const hr = agHora(ag);
-          return `<tr>
-            <td><strong>${escaparHtml(agData(ag))}</strong> ${hr ? `• ${escaparHtml(hr)}` : ""}</td>
-            <td>${escaparHtml(agServico(ag))}</td>
-            <td><strong>R$ ${formatarMoeda(agValorFinal(ag))}</strong></td>
-            <td>${badgeStatusHtml(ag.status)}</td>
-          </tr>`;
-        }).join("")
-      : `<tr><td colspan="4" class="muted">Nenhum serviço anterior registrado para este telefone.</td></tr>`;
+      $("tabela-historico-body").innerHTML = historico.length
+        ? historico.map((ag) => {
+            const hr = agHora(ag);
+            return `<tr>
+              <td><strong>${escaparHtml(agData(ag))}</strong> ${hr ? `• ${escaparHtml(hr)}` : ""}</td>
+              <td>${escaparHtml(agServico(ag))}</td>
+              <td><strong>R$ ${formatarMoeda(agValorFinal(ag))}</strong></td>
+              <td>${badgeStatusHtml(ag.status)}</td>
+            </tr>`;
+          }).join("")
+        : `<tr><td colspan="4" class="muted">Nenhum serviço anterior registrado para este telefone.</td></tr>`;
+    } catch (err) {
+      console.warn("Falha ao carregar histórico do cliente:", err);
+      boxStatus.classList.add("hidden");
+      if (exibirCard) {
+        boxHist.classList.remove("hidden");
+        $("tabela-historico-body").innerHTML =
+          `<tr><td colspan="4" class="muted">Não foi possível consultar o histórico no momento. Tente novamente em instantes.</td></tr>`;
+      }
+    }
   }
 
   async function carregarLoja(apenasDados = false) {
@@ -343,6 +349,13 @@
       }
       ultimaDataBrasilia = bsb.isoDate;
       if (!apenasDados) await carregarTabelaHorarios(true);
+    } catch (err) {
+      console.error("Erro ao carregar barbearia:", err);
+      mostrarBloqueio(
+        "Falha de conexão",
+        "Não foi possível conectar ao servidor agora.",
+        "Erro de rede ao carregar os dados desta barbearia. Atualize a página e tente novamente."
+      );
     } finally {
       carregandoLoja = false;
     }
@@ -368,57 +381,97 @@
 
   async function enviarAgendamento(e) {
     e.preventDefault();
-    if (!lojaAtual && !linkInvalido) await carregarLoja(true);
-    if (linkInvalido || !lojaAtual?.id) return mostrarStatus("Link da barbearia inválido ou não identificado. Verifique o endereço acessado.", "err");
-    if (!lojaAtual.agendamento_ativo) return mostrarStatus("Agendamento online indisponível no momento para esta barbearia.", "err");
-
-    const horaEscolhida = $("hora").value;
-    if (!horaEscolhida) return mostrarStatus("Selecione um horário disponível na tabela.", "err");
-
-    const dataEscolhida = $("data").value;
-    const bsb = obterTempoBrasilia();
-    if (dataEscolhida === bsb.isoDate && horaParaMinutos(horaEscolhida) <= bsb.minutosDesdeMeiaNoite) {
-      mostrarStatus("Esse horário já passou no horário de Brasília. Escolha outro horário livre.", "err");
-      return carregarTabelaHorarios(true);
-    }
-
-    const nomeCliente = $("cliente-nome").value.trim();
-    const telCliente = $("cliente-telefone").value.trim();
-    if (limparTelefone(telCliente).length < 8) return mostrarStatus("Informe um telefone/WhatsApp válido.", "err");
-
-    const select = $("servico");
-    const precoAttr = select.options[select.selectedIndex]?.getAttribute("data-preco");
-    const valorServico = (precoAttr != null && precoAttr !== "" && !Number.isNaN(Number(precoAttr))) ? Number(precoAttr) : 0;
+    if (enviandoAgendamento) return;
 
     const btn = $("btn-submit");
+    const textoOriginalBtn = btn.textContent || "Confirmar Agendamento";
+    enviandoAgendamento = true;
     btn.disabled = true;
+    btn.textContent = "Verificando e confirmando...";
 
     try {
-      try {
-        const ocupados = await buscarHorariosOcupados(lojaAtual.id, dataEscolhida);
-        if (ocupados.has(horaEscolhida)) {
-          mostrarStatus("Que pena, esse horário acabou de ser reservado. Escolha outro horário.", "err");
-          return carregarTabelaHorarios(true);
-        }
-      } catch (_) {}
+      // Revalida dados e status da barbearia diretamente no Supabase ao clicar em confirmar
+      const lojaAtualizada = await buscarLojaPublica(lojaSlugParam || lojaAtual?.slug);
+      if (lojaAtualizada) {
+        lojaAtual = lojaAtualizada;
+      }
 
-      const clienteCadastrado = await garantirCadastroCliente(lojaAtual.id, nomeCliente, telCliente);
+      if (linkInvalido || !lojaAtual?.id) {
+        return mostrarStatus("Link da barbearia inválido ou não identificado. Verifique o endereço acessado.", "err");
+      }
+      if (!lojaAtual.agendamento_ativo) {
+        mostrarBloqueio(
+          lojaAtual.nome,
+          "Agendamento temporariamente indisponível.",
+          `O agendamento online para "${lojaAtual.nome}" está indisponível no momento.`
+        );
+        return mostrarStatus("Agendamento online indisponível no momento para esta barbearia.", "err");
+      }
 
-      const { error } = await inserirAgendamento({
+      const servicoEscolhido = $("servico").value.trim();
+      if (!servicoEscolhido) {
+        return mostrarStatus("Selecione o tipo de corte ou serviço.", "err");
+      }
+
+      const horaEscolhida = $("hora").value.trim();
+      if (!horaEscolhida) {
+        return mostrarStatus("Selecione um horário disponível na tabela.", "err");
+      }
+
+      const dataEscolhida = $("data").value;
+      const bsb = obterTempoBrasilia();
+      if (!dataEscolhida) {
+        return mostrarStatus("Selecione uma data válida para o agendamento.", "err");
+      }
+      if (dataEscolhida < bsb.isoDate || (dataEscolhida === bsb.isoDate && horaParaMinutos(horaEscolhida) <= bsb.minutosDesdeMeiaNoite)) {
+        mostrarStatus("Esse horário já passou no horário de Brasília. Escolha outro horário livre.", "err");
+        await carregarTabelaHorarios(true);
+        return;
+      }
+
+      const nomeCliente = $("cliente-nome").value.trim();
+      const telCliente = $("cliente-telefone").value.trim();
+      if (!nomeCliente || nomeCliente.length < 2) {
+        return mostrarStatus("Informe seu nome completo.", "err");
+      }
+      if (limparTelefone(telCliente).length < 10) {
+        return mostrarStatus("Informe um telefone/WhatsApp válido com DDD.", "err");
+      }
+
+      const select = $("servico");
+      const precoAttr = select.options[select.selectedIndex]?.getAttribute("data-preco");
+      const valorServico = (precoAttr != null && precoAttr !== "" && !Number.isNaN(Number(precoAttr))) ? Number(precoAttr) : 0;
+
+      // Revalidação prévia em tempo real no Supabase antes da gravação atômica
+      const ocupados = await buscarHorariosOcupados(lojaAtual.id, dataEscolhida);
+      if (ocupados.has(horaEscolhida)) {
+        mostrarStatus("Que pena! Outro cliente acabou de reservar esse horário. Escolha outro horário livre.", "err");
+        await carregarTabelaHorarios(true);
+        return;
+      }
+
+      const resultado = await criarAgendamentoPublico({
         loja_id: lojaAtual.id,
         barbearia_id: lojaAtual.id,
-        cliente_id: clienteCadastrado?.id || null,
         cliente_nome: nomeCliente,
         cliente_telefone: telCliente,
-        servico: select.value,
+        servico: servicoEscolhido,
         data: dataEscolhida,
         hora: horaEscolhida,
-        valor_servico: valorServico,
-        desconto: 0,
-        valor_final: valorServico,
-        status: "pendente"
+        valor_servico: valorServico
       });
-      if (error) return mostrarStatus("Erro ao gravar agendamento: " + error.message, "err");
+
+      if (!resultado?.ok) {
+        if (resultado?.codigo === "HORARIO_OCUPADO") {
+          mostrarStatus(
+            resultado.erro || "Que pena! Outro cliente acabou de reservar esse horário. Escolha outro horário livre.",
+            "err"
+          );
+          await carregarTabelaHorarios(true);
+          return;
+        }
+        return mostrarStatus(resultado?.erro || "Erro ao gravar agendamento. Tente novamente.", "err");
+      }
 
       const dataMantida = $("data").value;
       e.target.reset();
@@ -426,10 +479,15 @@
       $("cliente-telefone").value = telCliente;
       $("cliente-nome").value = nomeCliente;
       atualizarDestaqueTabelaPrecos();
-      mostrarStatus(`Cadastro e agendamento confirmados na ${lojaAtual.nome}!`, "ok");
+      mostrarStatus(`Cadastro e agendamento confirmados na ${lojaAtual.nome} para ${formatarDataBr(dataEscolhida)} às ${horaEscolhida}!`, "ok");
       await Promise.all([carregarTabelaHorarios(true), carregarHistoricoCliente(telCliente, true)]);
+    } catch (err) {
+      console.error("Erro ao enviar agendamento:", err);
+      mostrarStatus("Falha de conexão ao confirmar agendamento. Verifique sua internet e tente novamente.", "err");
     } finally {
+      enviandoAgendamento = false;
       btn.disabled = false;
+      btn.textContent = textoOriginalBtn;
     }
   }
 
