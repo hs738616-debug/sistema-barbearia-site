@@ -1,7 +1,7 @@
 /* ==========================================================================
    admin.js — Painel exclusivo de cada barbearia (isolamento por loja,
    faturamento, comissões, desempenho dos barbeiros, horários, serviços,
-   agendamentos, clientes, histórico e relatórios)
+   agendamentos, clientes, histórico, relatórios e registro de acesso)
    ========================================================================== */
 (function () {
   "use strict";
@@ -123,7 +123,6 @@
     return barb?.nome || "Não atribuído";
   }
 
-  /* ---------- Período e Relatórios / Faturamento / Comissões ---------- */
   function dentroDoPeriodo(dataStr, periodo) {
     const iso = String(dataStr || "").slice(0, 10);
     if (!periodo || periodo === "todos") return true;
@@ -374,7 +373,6 @@
     atualizarRelatoriosEComissoes();
   }
 
-  /* ---------- Horários de Funcionamento ---------- */
   function carregarCamposHorarios() {
     const cfg = barbeariaAtual?.horarios_funcionamento || {};
     $("hora-abertura-input").value = cfg.abertura || "08:00";
@@ -417,7 +415,6 @@
     aviso.ok("Horários de funcionamento salvos para esta barbearia.");
   }
 
-  /* ---------- Exportação CSV e Impressão de Relatório ---------- */
   function exportarRelatorioCsv() {
     const lista = obterAgendamentosFiltradosRelatorio();
     const linhas = [
@@ -453,7 +450,6 @@
     URL.revokeObjectURL(url);
   }
 
-  /* ---------- Desconto, Barbeiro e Status dos Agendamentos ---------- */
   function calcularValoresDesconto(valorServico, tipo, entrada) {
     const base = Math.max(0, Number(valorServico || 0));
     const qtd = Math.max(0, Number(entrada || 0));
@@ -854,6 +850,13 @@
     const sbClient = obterClienteSupabase();
     if (sbClient?.auth && typeof sbClient.auth.signInWithPassword === "function") {
       await sbClient.auth.signInWithPassword({ email, password: senha }).catch(() => {});
+    }
+
+    if (typeof window.registrarAcessoBarbearia === "function") {
+      await registrarAcessoBarbearia(loja.id, email, "Login e acesso ao painel da barbearia");
+    }
+    if (typeof window.notificarRetornoBarbearia === "function") {
+      await notificarRetornoBarbearia(loja.id);
     }
 
     barbeariaAtual = loja;
