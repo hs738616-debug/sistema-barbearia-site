@@ -59,9 +59,13 @@
 
   function assinaturaLiberada(loja) {
     if (!loja) return false;
-    if (loja.aprovado_master === false) return false;
+    if (loja.aprovado_master !== true) return false;
+    if (loja.agendamento_ativo === false) return false;
+    if (loja.cancelado_em) return false;
     const assinatura = String(loja.status_assinatura || "").toLowerCase().trim();
     const mensalidade = String(loja.status_mensalidade || "").toLowerCase().trim();
+    const stLoja = String(loja.status || "").toLowerCase().trim();
+    if (["cancelada", "cancelado", "bloqueada", "suspensa"].includes(stLoja)) return false;
     return assinatura === "ativo" && !MENSALIDADE_BLOQUEADA.includes(mensalidade);
   }
 
@@ -145,9 +149,121 @@
     };
   }
 
+  function normalizarWhatsappBr(tel) {
+    const d = limparTelefone(tel);
+    if (!d) return "";
+    return d.startsWith("55") && d.length >= 12 ? d : "55" + d;
+  }
+
+  /* ---------- PWA: Service Worker, Indicador Offline e Instalação ---------- */
+  function iniciarPwaSuporte() {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    const bannerOffline = document.createElement("div");
+    bannerOffline.id = "pwa-offline-banner";
+    bannerOffline.className = "offline-banner hidden";
+    bannerOffline.setAttribute("role", "status");
+    bannerOffline.innerHTML = `<span class="offline-dot"></span><span>Sem conexão com a internet — dados em cache</span>`;
+    document.body.appendChild(bannerOffline);
+
+    const atualizarStatusRede = () => {
+      bannerOffline.classList.toggle("hidden", navigator.onLine !== false);
+    };
+    window.addEventListener("online", atualizarStatusRede);
+    window.addEventListener("offline", atualizarStatusRede);
+    atualizarStatusRede();
+
+    const emStandalone =
+      window.matchMedia?.("(display-mode: standalone)").matches ||
+      window.navigator.standalone === true;
+    if (emStandalone) return;
+
+    const ehIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent || "");
+    let eventoInstalacao = null;
+
+    const containerNav =
+      document.querySelector(".topbar .nav-group") ||
+      document.querySelector(".topbar .actions") ||
+      document.getElementById("nav-barbearia") ||
+      document.querySelector(".page-cadastro .card");
+
+    if (!containerNav) return;
+
+    const btnInstalar = document.createElement("button");
+    btnInstalar.type = "button";
+    btnInstalar.id = "btn-pwa-instalar";
+    btnInstalar.className = "btn-pwa-install hidden";
+    btnInstalar.textContent = ehIos ? "Instalar no iPhone" : "Instalar App";
+    containerNav.appendChild(btnInstalar);
+
+    let modalIos = null;
+    function abrirGuiaIos() {
+      if (!modalIos) {
+        modalIos = document.createElement("div");
+        modalIos.className = "modal-backdrop aberto";
+        modalIos.innerHTML = `
+          <div class="modal-card">
+            <h2>Instalar aplicativo no iPhone / iPad</h2>
+            <p class="muted" style="margin-bottom:12px;">
+              1. Toque no botão <strong>Compartilhar</strong> na barra do Safari.<br />
+              2. Role para baixo e toque em <strong>Adicionar à Tela de Início</strong>.<br />
+              3. Confirme em <strong>Adicionar</strong> para abrir direto como app.
+            </p>
+            <div class="modal-actions">
+              <button type="button" class="btn btn-sm" id="btn-fechar-guia-ios">Entendi</button>
+            </div>
+          </div>`;
+        document.body.appendChild(modalIos);
+        modalIos.addEventListener("click", (ev) => {
+          if (ev.target === modalIos || ev.target.id === "btn-fechar-guia-ios") {
+            modalIos.classList.remove("aberto");
+          }
+        });
+      } else {
+        modalIos.classList.add("aberto");
+      }
+    }
+
+    if (ehIos) {
+      btnInstalar.classList.remove("hidden");
+    }
+
+    window.addEventListener("beforeinstallprompt", (ev) => {
+      ev.preventDefault();
+      eventoInstalacao = ev;
+      btnInstalar.textContent = "Instalar App";
+      btnInstalar.classList.remove("hidden");
+    });
+
+    window.addEventListener("appinstalled", () => {
+      eventoInstalacao = null;
+      btnInstalar.classList.add("hidden");
+    });
+
+    btnInstalar.addEventListener("click", async () => {
+      if (eventoInstalacao) {
+        await eventoInstalacao.prompt();
+        const choice = await eventoInstalacao.userChoice.catch(() => ({ outcome: "dismissed" }));
+        if (choice?.outcome === "accepted") {
+          eventoInstalacao = null;
+          btnInstalar.classList.add("hidden");
+        }
+        return;
+      }
+      if (ehIos) abrirGuiaIos();
+    });
+  }
+
   Object.assign(window, {
     $,
     limparTelefone,
+    normalizarWhatsappBr,
     formatarMoeda,
     escaparHtml,
     escaparAttr,
@@ -173,4 +289,10 @@
     linkPagina,
     criarFeedback
   });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", iniciarPwaSuporte);
+  } else {
+    iniciarPwaSuporte();
+  }
 })();
