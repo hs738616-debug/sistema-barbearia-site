@@ -36,7 +36,7 @@
     <div id="erro-admin" class="msg-err" role="alert"></div>
 
     <section class="card" id="secao-login-admin">
-      <h2>Acesso Restrito da Barbearia</h2>
+      <h2 id="titulo-login-admin">Acesso Restrito da Barbearia</h2>
       <p class="muted" style="margin-bottom:14px;" id="descricao-login-barbearia">
         Entre com o e-mail cadastrado e a senha (ou senha provisória autorizada pelo Master) da barbearia vinculada a este link.
       </p>
@@ -50,6 +50,15 @@
         <div class="row-acoes">
           <button class="btn" type="submit" id="btn-entrar-admin">Entrar no Painel</button>
           <button class="btn btn-sec" type="button" id="btn-esqueci-senha-admin">Esqueci minha senha</button>
+        </div>
+      </form>
+
+      <form id="box-esqueci-senha-admin" class="hidden" novalidate style="margin-top:8px;">
+        <label for="recuperar-email-barbeiro">E-mail Cadastrado da Barbearia</label>
+        <input id="recuperar-email-barbeiro" type="email" inputmode="email" autocomplete="email" required placeholder="Ex.: contato@suabarbearia.com.br" />
+        <div class="row-acoes">
+          <button class="btn" type="submit" id="btn-enviar-esqueci-senha-admin">Solicitar Nova Senha</button>
+          <button class="btn btn-sec" type="button" id="btn-voltar-login-admin">Voltar ao Login</button>
         </div>
       </form>
     </section>
