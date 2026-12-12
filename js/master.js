@@ -1,5 +1,6 @@
 /* ==========================================================================
-   master.js — Painel Master (assinaturas, autorização e senha provisória)
+   master.js — Painel Master Completo (métricas, faturamento mensal/anual,
+   pagamentos, pesquisa, edição, planos, ativar/bloquear/cancelar e vencimentos)
    ========================================================================== */
 (function () {
   "use strict";
@@ -10,8 +11,11 @@
   ];
 
   let barbeariasCache = [];
+  let pagamentosCache = [];
   let masterAutorizado = false;
   let verificacaoEmAndamento = null;
+  let lojaEditandoId = null;
+
   const aviso = criarFeedback("feedback-master", "erro-master");
 
   function normalizarTelefone(tel) {
@@ -21,7 +25,55 @@
   }
 
   function emailDaLoja(loja) {
-    return (loja.dono_email || loja.email_responsavel || loja.email || "").trim();
+    return (loja?.dono_email || loja?.email_responsavel || loja?.email || "").trim();
+  }
+
+  function vencimentoDaLoja(loja) {
+    return loja?.data_vencimento || loja?.vencimento_mensalidade || null;
+  }
+
+  function diasAteVencimento(dataStr) {
+    if (!dataStr) return null;
+    const dias = diasEntre(obterTempoBrasilia().isoDate, String(dataStr).slice(0, 10));
+    return Number.isNaN(dias) ? null : dias;
+  }
+
+  /* Classificação unificada de situação:
+     - cancelada: status_assinatura === 'cancelado' ou status === 'cancelada'
+     - atrasada: assinatura ativa/pendente com vencimento passado ou status_mensalidade === 'atrasado'
+     - pendente: não ativa, não bloqueada, não cancelada, não atrasada
+     - bloqueada: status_assinatura === 'suspenso'/'bloqueado' ou status === 'bloqueada'/'suspensa'
+     - ativa: status_assinatura === 'ativo' e agendamento_ativo !== false e não atrasada
+  */
+  function situacaoAssinatura(loja) {
+    const stAssinatura = String(loja?.status_assinatura || "").toLowerCase().trim();
+    const stMensalidade = String(loja?.status_mensalidade || "").toLowerCase().trim();
+    const stLoja = String(loja?.status || "").toLowerCase().trim();
+    const dias = diasAteVencimento(vencimentoDaLoja(loja));
+
+    if (stAssinatura === "cancelado" || stAssinatura === "cancelada" || stLoja === "cancelada" || stLoja === "cancelado") {
+      return "cancelada";
+    }
+
+    if (
+      stAssinatura === "suspenso" ||
+      stAssinatura === "bloqueado" ||
+      stAssinatura === "bloqueada" ||
+      stLoja === "bloqueada" ||
+      stLoja === "suspensa"
+    ) {
+      return "bloqueada";
+    }
+
+    if (stMensalidade === "atrasado" || stMensalidade === "atrasada" || (dias !== null && dias < 0)) {
+      return "atrasada";
+    }
+
+    if (stAssinatura === "ativo" && loja?.aprovado_master !== false && loja?.agendamento_ativo !== false) {
+      return "ativa";
+    }
+
+    return "pendente";
   }
 
   function gerarSenhaProvisoria(tamanho = 10) {
@@ -47,36 +99,29 @@
     const linkCliente = linkPagina("index.html", loja.slug, true);
     const nomeResp = loja.responsavel_nome || loja.nome;
 
-    return `Olá ${nomeResp}, o cadastro da barbearia *${loja.nome}* foi autorizado!\n\n` +
+    return `Olá ${nomeResp}, a assinatura da barbearia *${loja.nome}* foi ativada!\n\n` +
       `• E-mail de acesso: *${emailResp}*\n` +
       `• Senha provisória: *${senhaProvisoria}*\n` +
       `• Link do Painel do Barbeiro: ${linkAdmin}\n` +
-      `• Link de Agendamento dos Clientes: ${linkCliente}\n\n` +
-      `Ao fazer login, você poderá alterar essa senha provisória para a senha definitiva da sua escolha.`;
-  }
-
-  function diasAteVencimento(dataStr) {
-    if (!dataStr) return null;
-    const dias = diasEntre(obterTempoBrasilia().isoDate, dataStr);
-    return Number.isNaN(dias) ? null : dias;
+      `• Link de Agendamento dos Clientes: ${linkCliente}`;
   }
 
   function montarMensagemCobranca(loja, tipo) {
     const valorFmt = formatarMoeda(loja.valor_mensalidade || PLANO.valor);
-    const vencFmt = formatarDataBr(loja.vencimento_mensalidade);
+    const vencFmt = formatarDataBr(vencimentoDaLoja(loja));
     const nomeResp = loja.responsavel_nome || loja.nome;
     const pix = `Pagamento via PIX:\n• Chave (Telefone): *${PLANO.pixChave}*\n• Recebedor: *${PLANO.pixRecebedor}*`;
 
     if (tipo === "5_dias") {
       return {
         assunto: `Lembrete de mensalidade (5 dias) — ${loja.nome}`,
-        texto: `Olá ${nomeResp}, tudo bem? Passando para lembrar que a mensalidade da barbearia *${loja.nome}* no valor de *R$ ${valorFmt}* vence em *${vencFmt}* (em até 5 dias).\n\n${pix}\n\nApós o pagamento, envie o comprovante por aqui para mantermos o sistema sem interrupções.`
+        texto: `Olá ${nomeResp}, tudo bem? Passando para lembrar que a assinatura da barbearia *${loja.nome}* no valor de *R$ ${valorFmt}* vence em *${vencFmt}* (em até 5 dias).\n\n${pix}\n\nApós o pagamento, envie o comprovante por aqui.`
       };
     }
 
     return {
       assunto: `Aviso de mensalidade em atraso — ${loja.nome}`,
-      texto: `Olá ${nomeResp}, identificamos que a mensalidade da barbearia *${loja.nome}* no valor de *R$ ${valorFmt}* (vencimento em *${vencFmt}*) encontra-se em atraso.\n\nPara regularizar e manter ou reativar o acesso ao painel e agendamentos:\n${pix.replace("Pagamento via PIX:\n", "")}\n\nEnvie o comprovante assim que realizar o PIX. A conferência e liberação levam em média de 10 a 15 minutos.`
+      texto: `Olá ${nomeResp}, identificamos que a assinatura da barbearia *${loja.nome}* no valor de *R$ ${valorFmt}* (vencimento em *${vencFmt}*) encontra-se em atraso.\n\nPara regularizar e manter ou reativar o sistema:\n${pix.replace("Pagamento via PIX:\n", "")}\n\nEnvie o comprovante assim que realizar o PIX.`
     };
   }
 
@@ -88,7 +133,7 @@
     if (typeof window.atualizarBarbearia === "function") {
       return await window.atualizarBarbearia(id, payload);
     }
-    return await db.from("barbearias").update(payload).eq("id", id);
+    return await db.from("barbearias").update(payload).eq("id", id).select().maybeSingle();
   }
 
   async function usuarioEhSuperAdmin(user) {
@@ -114,36 +159,9 @@
     return naLista;
   }
 
-  function garantirBoxLoginFallback() {
-    if (document.getElementById("login-master-box")) return;
-    const ancora = document.getElementById("painel-master-conteudo") || document.querySelector("main") || document.body;
-    const box = document.createElement("div");
-    box.id = "login-master-box";
-    box.className = "card";
-    box.style.cssText = "max-width:420px;margin:32px auto;padding:20px;";
-    box.innerHTML = `
-      <h2 style="margin-top:0;">Acesso Restrito — Painel Master</h2>
-      <p class="muted">Entre com a conta autorizada para gerenciar assinaturas e aprovações.</p>
-      <form id="form-login-master">
-        <div style="margin-bottom:12px;">
-          <label for="email-login-master">E-mail Master</label>
-          <input id="email-login-master" type="email" autocomplete="username" required style="width:100%;padding:8px;" />
-        </div>
-        <div style="margin-bottom:12px;">
-          <label for="senha-login-master">Senha</label>
-          <input id="senha-login-master" type="password" autocomplete="current-password" required style="width:100%;padding:8px;" />
-        </div>
-        <button class="btn" type="submit" style="width:100%;">Entrar no Painel Master</button>
-      </form>
-    `;
-    ancora.parentNode.insertBefore(box, ancora);
-    box.querySelector("#form-login-master").addEventListener("submit", processarLoginMaster);
-  }
-
   function alternarVisibilidadeMaster(autenticado) {
     masterAutorizado = Boolean(autenticado);
     const painelConteudo = document.getElementById("painel-master-conteudo") || document.querySelector("main");
-    if (!masterAutorizado) garantirBoxLoginFallback();
     const loginBox = document.getElementById("login-master-box");
 
     if (painelConteudo) painelConteudo.style.display = masterAutorizado ? "" : "none";
@@ -172,7 +190,8 @@
         alternarVisibilidadeMaster(valido);
         if (!valido) {
           barbeariasCache = [];
-          aviso.erro("Acesso restrito ao administrador Master. Faça login para gerenciar as barbearias.");
+          pagamentosCache = [];
+          aviso.erro("Acesso restrito ao administrador Master. Faça login para gerenciar a plataforma.");
         }
         return valido;
       } finally {
@@ -208,7 +227,7 @@
 
     alternarVisibilidadeMaster(true);
     aviso.ok("Login Master autenticado com sucesso.");
-    await carregarBarbearias();
+    await carregarDadosMaster();
   }
 
   async function sairMaster() {
@@ -219,6 +238,355 @@
     window.location.reload();
   }
 
+  /* ---------- Métricas e Faturamento (Mensal e Anual) ---------- */
+  function atualizarMetricasEReceita() {
+    const bsb = obterTempoBrasilia();
+    const [anoAtual, mesAtual] = bsb.isoDate.split("-");
+
+    if ($("label-mes-atual")) $("label-mes-atual").textContent = `${mesAtual}/${anoAtual}`;
+    if ($("label-ano-atual")) $("label-ano-atual").textContent = anoAtual;
+
+    let ativas = 0;
+    let pendentes = 0;
+    let atrasadas = 0;
+    let canceladas = 0;
+    let receitaRecorrenteMensal = 0;
+
+    for (const loja of barbeariasCache) {
+      const sit = situacaoAssinatura(loja);
+      const valorPlano = Number(loja.valor_mensalidade ?? PLANO.valor ?? 0);
+
+      if (sit === "ativa") {
+        ativas += 1;
+        receitaRecorrenteMensal += valorPlano;
+      } else if (sit === "pendente" || sit === "bloqueada") {
+        pendentes += 1;
+      } else if (sit === "atrasada") {
+        atrasadas += 1;
+      } else if (sit === "cancelada") {
+        canceladas += 1;
+      }
+    }
+
+    let faturamentoMensal = 0;
+    let faturamentoAnual = 0;
+
+    if (Array.isArray(pagamentosCache) && pagamentosCache.length > 0) {
+      for (const pg of pagamentosCache) {
+        if (String(pg.status_pagamento || "pago").toLowerCase() !== "pago") continue;
+        const dt = String(pg.data_pagamento || pg.criado_em || "").slice(0, 10);
+        const valor = Number(pg.valor_pago ?? 0);
+        if (dt.startsWith(`${anoAtual}-`)) {
+          faturamentoAnual += valor;
+          if (dt.startsWith(`${anoAtual}-${mesAtual}-`)) {
+            faturamentoMensal += valor;
+          }
+        }
+      }
+    } else {
+      // Fallback caso a tabela de pagamentos ainda não tenha registros lançados:
+      // considera assinaturas ativas/em dia com pagamento registrado no mês/ano atual
+      for (const loja of barbeariasCache) {
+        const sit = situacaoAssinatura(loja);
+        if (sit === "ativa") {
+          const valor = Number(loja.valor_mensalidade ?? PLANO.valor ?? 0);
+          const refData = String(loja.ultimo_pagamento_em || loja.ativado_em || loja.criado_em || "").slice(0, 10);
+          if (refData.startsWith(`${anoAtual}-`)) {
+            faturamentoAnual += valor;
+            if (refData.startsWith(`${anoAtual}-${mesAtual}-`)) {
+              faturamentoMensal += valor;
+            }
+          }
+        }
+      }
+    }
+
+    if ($("metric-total-lojas")) $("metric-total-lojas").textContent = String(barbeariasCache.length);
+    if ($("metric-ativas")) $("metric-ativas").textContent = String(ativas);
+    if ($("metric-pendentes")) $("metric-pendentes").textContent = String(pendentes);
+    if ($("metric-atrasadas")) $("metric-atrasadas").textContent = String(atrasadas);
+    if ($("metric-canceladas")) $("metric-canceladas").textContent = String(canceladas);
+    if ($("metric-receita-recorrente")) $("metric-receita-recorrente").textContent = `R$ ${formatarMoeda(receitaRecorrenteMensal)}`;
+    if ($("metric-faturamento-mensal")) $("metric-faturamento-mensal").textContent = `R$ ${formatarMoeda(faturamentoMensal)}`;
+    if ($("metric-faturamento-anual")) $("metric-faturamento-anual").textContent = `R$ ${formatarMoeda(faturamentoAnual)}`;
+  }
+
+  /* ---------- Ações de Status: Ativar / Bloquear / Cancelar ---------- */
+  async function alterarSituacaoRapida(id, novaSituacao) {
+    if (!(await verificarSessaoMaster())) return;
+    aviso.limpar();
+
+    const lojaAtual = lojaPorId(id);
+    if (!lojaAtual) return;
+
+    const ativar = novaSituacao === "ativa";
+    const cancelar = novaSituacao === "cancelada";
+    const bloquear = novaSituacao === "bloqueada";
+
+    const senhaProvisoriaGerada = ativar && !lojaAtual.senha_hash ? gerarSenhaProvisoria(10) : null;
+    const vencimentoAtual = vencimentoDaLoja(lojaAtual);
+    const novoVencimento = ativar
+      ? (vencimentoAtual || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10))
+      : vencimentoAtual;
+
+    const payload = {
+      status_assinatura: ativar ? "ativo" : cancelar ? "cancelado" : "suspenso",
+      status: ativar ? "ativa" : cancelar ? "cancelada" : "bloqueada",
+      agendamento_ativo: ativar,
+      aprovado_master: ativar
+    };
+
+    if (ativar) {
+      payload.status_mensalidade = "em_dia";
+      payload.ativado_em = lojaAtual.ativado_em || new Date().toISOString();
+      payload.cancelado_em = null;
+      if (novoVencimento) {
+        payload.data_vencimento = novoVencimento;
+        payload.vencimento_mensalidade = novoVencimento;
+      }
+      if (senhaProvisoriaGerada) {
+        payload.precisa_trocar_senha = true;
+        payload.senha_provisoria = senhaProvisoriaGerada;
+      }
+    } else if (cancelar) {
+      payload.cancelado_em = new Date().toISOString();
+    } else if (bloquear) {
+      payload.status_mensalidade = "atrasado";
+    }
+
+    const { error } = await salvarBarbeariaDireto(id, payload);
+    if (error) {
+      return aviso.erro("Erro ao atualizar assinatura: " + error.message);
+    }
+
+    await carregarDadosMaster();
+
+    if (ativar && senhaProvisoriaGerada) {
+      const emailResp = emailDaLoja(lojaAtual);
+      aviso.ok(
+        `Barbearia "${lojaAtual.nome}" ativada! E-mail: ${emailResp || "-"} • Senha provisória: ${senhaProvisoriaGerada}.`
+      );
+      if (normalizarTelefone(lojaAtual.whatsapp || lojaAtual.telefone)) {
+        window.open(
+          `https://wa.me/${normalizarTelefone(lojaAtual.whatsapp || lojaAtual.telefone)}?text=${encodeURIComponent(montarMensagemAcesso(lojaAtual, senhaProvisoriaGerada))}`,
+          "_blank",
+          "noopener,noreferrer"
+        );
+      }
+    } else if (cancelar) {
+      aviso.ok(`Assinatura da barbearia "${lojaAtual.nome}" cancelada.`);
+    } else if (bloquear) {
+      aviso.ok(`Barbearia "${lojaAtual.nome}" bloqueada.`);
+    } else {
+      aviso.ok(`Situação da barbearia "${lojaAtual.nome}" atualizada.`);
+    }
+  }
+
+  /* ---------- Modal Editar Cadastro, Plano e Vencimento ---------- */
+  function abrirModalEdicao(id) {
+    const loja = lojaPorId(id);
+    if (!loja) return;
+
+    lojaEditandoId = loja.id;
+    $("erro-modal-loja").textContent = "";
+    $("titulo-modal-editar-loja").textContent = `Editar — ${loja.nome}`;
+    $("subtitulo-modal-editar-loja").textContent = `ID: ${loja.id}`;
+
+    $("edit-loja-nome").value = loja.nome || "";
+    $("edit-loja-slug").value = loja.slug || "";
+    $("edit-loja-responsavel").value = loja.responsavel_nome || "";
+    $("edit-loja-cpf").value = loja.cpf || loja.cpf_responsavel || "";
+    $("edit-loja-telefone").value = loja.whatsapp || loja.telefone || "";
+    $("edit-loja-email").value = emailDaLoja(loja);
+    $("edit-loja-plano").value = loja.plano_nome || "Plano Mensal";
+    $("edit-loja-ciclo").value = loja.ciclo_cobranca || "mensal";
+    $("edit-loja-valor").value = String(loja.valor_mensalidade ?? PLANO.valor ?? 99.90);
+
+    const venc = vencimentoDaLoja(loja);
+    $("edit-loja-vencimento").value = venc ? String(venc).slice(0, 10) : "";
+    $("edit-loja-situacao").value = situacaoAssinatura(loja);
+
+    $("modal-editar-loja").classList.add("aberto");
+  }
+
+  function fecharModalEdicao() {
+    lojaEditandoId = null;
+    $("modal-editar-loja").classList.remove("aberto");
+  }
+
+  async function salvarEdicaoLoja() {
+    if (!lojaEditandoId || !(await verificarSessaoMaster())) return;
+    $("erro-modal-loja").textContent = "";
+
+    const nome = $("edit-loja-nome").value.trim();
+    const slug = gerarSlugBase($("edit-loja-slug").value || nome);
+    const responsavel = $("edit-loja-responsavel").value.trim();
+    const cpfLimpo = String($("edit-loja-cpf").value || "").replace(/\D/g, "").slice(0, 11);
+    const telRaw = $("edit-loja-telefone").value.trim();
+    const telLimpo = limparTelefone(telRaw);
+    const email = $("edit-loja-email").value.trim().toLowerCase();
+    const planoNome = $("edit-loja-plano").value;
+    const cicloCobranca = $("edit-loja-ciclo").value;
+    const valorMensalidade = Number(String($("edit-loja-valor").value || PLANO.valor).replace(",", "."));
+    const vencimento = $("edit-loja-vencimento").value || null;
+    const situacao = $("edit-loja-situacao").value;
+
+    if (!nome) {
+      $("erro-modal-loja").textContent = "Informe o nome da barbearia.";
+      return;
+    }
+    if (!slug) {
+      $("erro-modal-loja").textContent = "Informe um identificador (slug) válido.";
+      return;
+    }
+    if (Number.isNaN(valorMensalidade) || valorMensalidade < 0) {
+      $("erro-modal-loja").textContent = "Informe um valor de mensalidade válido.";
+      return;
+    }
+
+    const ativa = situacao === "ativa";
+    const cancelada = situacao === "cancelada";
+    const bloqueada = situacao === "bloqueada";
+    const atrasada = situacao === "atrasada";
+
+    const payload = {
+      nome,
+      slug,
+      responsavel_nome: responsavel || null,
+      cpf: cpfLimpo || null,
+      cpf_responsavel: cpfLimpo || null,
+      telefone: telLimpo || null,
+      whatsapp: telLimpo ? normalizarTelefone(telLimpo) : null,
+      email: email || null,
+      email_responsavel: email || null,
+      dono_email: email || null,
+      plano_nome: planoNome,
+      ciclo_cobranca: cicloCobranca,
+      valor_mensalidade: Number(valorMensalidade.toFixed(2)),
+      data_vencimento: vencimento,
+      vencimento_mensalidade: vencimento,
+      status_assinatura: cancelada ? "cancelado" : bloqueada ? "suspenso" : (ativa || atrasada) ? "ativo" : "pendente",
+      status: cancelada ? "cancelada" : bloqueada ? "bloqueada" : ativa ? "ativa" : "pendente",
+      status_mensalidade: (bloqueada || atrasada) ? "atrasado" : ativa ? "em_dia" : "pendente",
+      agendamento_ativo: ativa,
+      aprovado_master: ativa || atrasada,
+      ...(cancelada ? { cancelado_em: new Date().toISOString() } : { cancelado_em: null })
+    };
+
+    const { error } = await salvarBarbeariaDireto(lojaEditandoId, payload);
+    if (error) {
+      $("erro-modal-loja").textContent = "Erro ao salvar cadastro: " + error.message;
+      return;
+    }
+
+    fecharModalEdicao();
+    aviso.ok(`Cadastro e assinatura de "${nome}" salvos com sucesso.`);
+    await carregarDadosMaster();
+  }
+
+  /* ---------- Modal Registrar Pagamento ---------- */
+  function abrirModalPagamento(preSelecionarLojaId = "") {
+    if (!barbeariasCache.length) {
+      return aviso.erro("Nenhuma barbearia disponível para registrar pagamento.");
+    }
+
+    $("erro-modal-pagamento").textContent = "";
+    const select = $("pag-barbearia-id");
+    select.innerHTML = barbeariasCache
+      .map((l) => `<option value="${escaparAttr(l.id)}">${escaparHtml(l.nome)} (${escaparHtml(l.slug)})</option>`)
+      .join("");
+
+    const alvoId = preSelecionarLojaId || barbeariasCache[0].id;
+    select.value = alvoId;
+
+    const loja = lojaPorId(alvoId);
+    const bsb = obterTempoBrasilia();
+    $("pag-valor").value = String(Number(loja?.valor_mensalidade ?? PLANO.valor ?? 99.90).toFixed(2));
+    $("pag-data").value = bsb.isoDate;
+
+    const baseVenc = vencimentoDaLoja(loja) && String(vencimentoDaLoja(loja)) >= bsb.isoDate
+      ? new Date(`${String(vencimentoDaLoja(loja)).slice(0, 10)}T12:00:00Z`)
+      : new Date(`${bsb.isoDate}T12:00:00Z`);
+    baseVenc.setUTCDate(baseVenc.getUTCDate() + 30);
+    $("pag-novo-vencimento").value = baseVenc.toISOString().slice(0, 10);
+    $("pag-observacao").value = "";
+
+    $("modal-registrar-pagamento").classList.add("aberto");
+  }
+
+  function fecharModalPagamento() {
+    $("modal-registrar-pagamento").classList.remove("aberto");
+  }
+
+  async function confirmarPagamentoAssinatura() {
+    if (!(await verificarSessaoMaster())) return;
+    $("erro-modal-pagamento").textContent = "";
+
+    const lojaId = $("pag-barbearia-id").value;
+    const loja = lojaPorId(lojaId);
+    const valorPago = Number(String($("pag-valor").value || "").replace(",", "."));
+    const dataPagamento = $("pag-data").value;
+    const metodo = $("pag-metodo").value;
+    const novoVencimento = $("pag-novo-vencimento").value || null;
+    const observacao = $("pag-observacao").value.trim();
+
+    if (!loja) {
+      $("erro-modal-pagamento").textContent = "Selecione uma barbearia válida.";
+      return;
+    }
+    if (Number.isNaN(valorPago) || valorPago <= 0) {
+      $("erro-modal-pagamento").textContent = "Informe um valor pago maior que zero.";
+      return;
+    }
+    if (!dataPagamento) {
+      $("erro-modal-pagamento").textContent = "Informe a data do pagamento.";
+      return;
+    }
+
+    const { error: errPg } = await registrarPagamentoAssinatura({
+      barbearia_id: loja.id,
+      plano_nome: loja.plano_nome || "Plano Mensal",
+      ciclo_cobranca: loja.ciclo_cobranca || "mensal",
+      valor_pago: Number(valorPago.toFixed(2)),
+      metodo_pagamento: metodo,
+      status_pagamento: "pago",
+      data_pagamento: dataPagamento,
+      referencia_vencimento: novoVencimento,
+      observacao: observacao || null
+    });
+
+    if (errPg) {
+      $("erro-modal-pagamento").textContent = "Erro ao registrar pagamento: " + errPg.message;
+      return;
+    }
+
+    const patchLoja = {
+      status_assinatura: "ativo",
+      status: "ativa",
+      status_mensalidade: "em_dia",
+      agendamento_ativo: true,
+      aprovado_master: true,
+      cancelado_em: null,
+      ultimo_pagamento_em: new Date().toISOString(),
+      ultimo_valor_pago: Number(valorPago.toFixed(2))
+    };
+    if (novoVencimento) {
+      patchLoja.data_vencimento = novoVencimento;
+      patchLoja.vencimento_mensalidade = novoVencimento;
+    }
+
+    const { error: errLoja } = await salvarBarbeariaDireto(loja.id, patchLoja);
+    if (errLoja) {
+      $("erro-modal-pagamento").textContent = "Pagamento salvo, mas houve erro ao atualizar a barbearia: " + errLoja.message;
+      return;
+    }
+
+    fecharModalPagamento();
+    aviso.ok(`Pagamento de R$ ${formatarMoeda(valorPago)} registrado para "${loja.nome}" e assinatura ativada.`);
+    await carregarDadosMaster();
+  }
+
+  /* ---------- Cobrança WhatsApp / E-mail ---------- */
   function enviarWhatsAppCobranca(id, tipo) {
     if (!masterAutorizado) return;
     const loja = lojaPorId(id);
@@ -238,149 +606,90 @@
     window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto.replace(/\*/g, ""))}`;
   }
 
-  function enviarWhatsAppAcesso(id, senhaProvisoria) {
-    if (!masterAutorizado) return;
-    const loja = lojaPorId(id);
-    if (!loja) return;
-    const fone = normalizarTelefone(loja.whatsapp || loja.telefone);
-    if (!fone) return;
-    window.open(`https://wa.me/${fone}?text=${encodeURIComponent(montarMensagemAcesso(loja, senhaProvisoria))}`, "_blank", "noopener,noreferrer");
-  }
-
-  async function alterarStatusAssinatura(id, novoStatusAssinatura, statusLoja) {
-    if (!(await verificarSessaoMaster())) return;
-    aviso.limpar();
-
-    const lojaAtual = lojaPorId(id);
-    const ativar = novoStatusAssinatura === "ativo";
-    const senhaProvisoriaGerada = ativar ? gerarSenhaProvisoria(10) : "";
-    const novoVencimento = ativar
-      ? new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
-      : lojaAtual?.vencimento_mensalidade || null;
-
-    if (typeof window.masterAprovarBarbeariaRpc === "function") {
-      const rpcRes = await window.masterAprovarBarbeariaRpc(id, {
-        aprovado: ativar,
-        senhaProvisoria: ativar ? senhaProvisoriaGerada : null,
-        statusAssinatura: novoStatusAssinatura,
-        agendamentoAtivo: ativar
-      });
-
-      if (!rpcRes || rpcRes.ok === false) {
-        return aviso.erro("Erro ao atualizar assinatura via RPC: " + (rpcRes?.erro || "Falha desconhecida."));
-      }
-    }
-
-    const payload = {
-      status_assinatura: novoStatusAssinatura,
-      status: statusLoja,
-      agendamento_ativo: ativar
-    };
-
-    if (ativar) {
-      payload.status_mensalidade = "em_dia";
-      payload.ativado_em = new Date().toISOString();
-      payload.vencimento_mensalidade = novoVencimento;
-      payload.aprovado_master = true;
-      payload.precisa_trocar_senha = true;
-      payload.senha_provisoria = senhaProvisoriaGerada;
-    } else if (novoStatusAssinatura === "suspenso") {
-      payload.status_mensalidade = "atrasado";
-      payload.aprovado_master = false;
-    }
-
-    const { error } = await salvarBarbeariaDireto(id, payload);
-    if (error && typeof window.masterAprovarBarbeariaRpc !== "function") {
-      return aviso.erro("Erro ao atualizar assinatura: " + error.message);
-    }
-
-    await carregarBarbearias();
-
-    if (ativar && senhaProvisoriaGerada) {
-      const alvo = lojaAtual || lojaPorId(id);
-      const emailResp = alvo ? emailDaLoja(alvo) : "";
-      aviso.ok(
-        `Barbearia autorizada e ativada! E-mail: ${emailResp || "-"} • Senha provisória: ${senhaProvisoriaGerada} (disponível para alteração no login).`
-      );
-      if (alvo && normalizarTelefone(alvo.whatsapp || alvo.telefone)) {
-        enviarWhatsAppAcesso(id, senhaProvisoriaGerada);
-      }
-    } else {
-      aviso.ok("Status da barbearia atualizado com sucesso.");
-    }
-  }
-
-  function badgeAssinatura(loja, dias) {
-    const ativa = loja.status_assinatura === "ativo";
-    if (ativa && dias !== null && dias < 0) return `<span class="badge badge-err">Atrasada</span>`;
-    if (ativa) return `<span class="badge badge-ok">Ativa</span>`;
-    if (loja.status_assinatura === "suspenso") return `<span class="badge badge-err">Suspensa</span>`;
+  /* ---------- Filtros e Renderização ---------- */
+  function badgeSituacao(sit) {
+    if (sit === "ativa") return `<span class="badge badge-ok">Ativa</span>`;
+    if (sit === "atrasada") return `<span class="badge badge-err">Pagamento Atrasado</span>`;
+    if (sit === "cancelada") return `<span class="badge badge-err">Cancelada</span>`;
+    if (sit === "bloqueada") return `<span class="badge badge-err">Bloqueada</span>`;
     return `<span class="badge badge-warn">Pendente</span>`;
   }
 
   function filtrarLojas() {
-    const busca = $("filtro-busca").value.trim().toLowerCase();
-    const filtroVenc = $("filtro-vencimento").value;
+    const busca = String($("filtro-busca")?.value || "").trim().toLowerCase();
+    const filtroSit = $("filtro-status-assinatura")?.value || "todos";
+    const filtroVenc = $("filtro-vencimento")?.value || "todos";
 
     return barbeariasCache.filter((loja) => {
       const email = emailDaLoja(loja);
-      const textoAlvo = `${loja.nome || ""} ${loja.slug || ""} ${loja.responsavel_nome || ""} ${email}`.toLowerCase();
+      const cpf = loja.cpf || loja.cpf_responsavel || "";
+      const textoAlvo = `${loja.nome || ""} ${loja.slug || ""} ${loja.responsavel_nome || ""} ${email} ${cpf}`.toLowerCase();
       if (busca && !textoAlvo.includes(busca)) return false;
 
-      const dias = diasAteVencimento(loja.vencimento_mensalidade);
-      const ativa = loja.status_assinatura === "ativo";
-      if (filtroVenc === "em_5_dias") return dias !== null && dias >= 0 && dias <= 5;
-      if (filtroVenc === "vencidos") return (dias !== null && dias < 0) || loja.status_mensalidade === "atrasado";
-      if (filtroVenc === "pendentes") return !ativa && loja.status_assinatura !== "suspenso";
-      if (filtroVenc === "ativos") return ativa && loja.status_mensalidade !== "atrasado";
+      const sit = situacaoAssinatura(loja);
+      if (filtroSit !== "todos" && sit !== filtroSit) return false;
+
+      const dias = diasAteVencimento(vencimentoDaLoja(loja));
+      if (filtroVenc === "em_5_dias" && !(dias !== null && dias >= 0 && dias <= 5)) return false;
+      if (filtroVenc === "vencidos" && !(dias !== null && dias < 0)) return false;
+
       return true;
     });
   }
 
-  function renderizarTabela() {
+  function renderizarTabelaLojas() {
     const tbody = $("corpo-tabela-lojas");
     const filtradas = filtrarLojas();
     $("contador-lojas").textContent = String(filtradas.length);
 
     if (!filtradas.length) {
-      tbody.innerHTML = `<tr><td colspan="6" class="muted">Nenhuma barbearia encontrada para o filtro selecionado.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="muted">Nenhuma barbearia encontrada para os filtros selecionados.</td></tr>`;
       return;
     }
 
     tbody.innerHTML = filtradas.map((loja) => {
-      const dias = diasAteVencimento(loja.vencimento_mensalidade);
+      const sit = situacaoAssinatura(loja);
+      const venc = vencimentoDaLoja(loja);
+      const dias = diasAteVencimento(venc);
       const id = escaparAttr(loja.id);
       const email = emailDaLoja(loja);
+      const planoNome = loja.plano_nome || "Plano Mensal";
+      const ciclo = loja.ciclo_cobranca || "mensal";
+      const valor = Number(loja.valor_mensalidade ?? PLANO.valor ?? 99.90);
 
       const infoDias = dias === null
-        ? ""
+        ? `<div class="muted">Sem vencimento definido</div>`
         : dias < 0
-          ? `<div class="muted" style="color:var(--err); font-weight:600;">${Math.abs(dias)} dia(s) em atraso</div>`
+          ? `<div class="muted" style="color:var(--err); font-weight:700;">${Math.abs(dias)} dia(s) em atraso</div>`
           : `<div class="muted">${dias} dia(s) restante(s)</div>`;
-
-      const infoSenha = loja.precisa_trocar_senha && loja.senha_provisoria
-        ? `<div class="muted">Senha prov.: <strong>${escaparHtml(loja.senha_provisoria)}</strong> (troca pendente)</div>`
-        : "";
 
       return `
         <tr>
           <td>
             <strong>${escaparHtml(loja.nome || "-")}</strong>
             <div class="muted">Slug: ${escaparHtml(loja.slug || "-")}</div>
-            <div class="muted">Valor: R$ ${formatarMoeda(loja.valor_mensalidade || PLANO.valor)}</div>
-            ${infoSenha}
+            <div class="muted">Plano: <strong>${escaparHtml(planoNome)}</strong> (${escaparHtml(ciclo)})</div>
+            <div class="muted">Valor: <strong>R$ ${formatarMoeda(valor)}</strong></div>
           </td>
           <td>
             <div>${escaparHtml(loja.responsavel_nome || "-")}</div>
             <div class="muted">${escaparHtml(loja.whatsapp || loja.telefone || "-")}</div>
             <div class="muted">${escaparHtml(email || "-")}</div>
           </td>
-          <td>${badgeAssinatura(loja, dias)}</td>
-          <td><div>${escaparHtml(formatarDataBr(loja.vencimento_mensalidade))}</div>${infoDias}</td>
+          <td>${badgeSituacao(sit)}</td>
           <td>
+            <div><strong>${escaparHtml(formatarDataBr(venc))}</strong></div>
+            ${infoDias}
+          </td>
+          <td>
+            <div class="actions" style="margin-bottom:6px;">
+              <button class="btn btn-sm btn-ok" type="button" data-acao="ativar" data-id="${id}">Ativar</button>
+              <button class="btn btn-sm btn-warn" type="button" data-acao="bloquear" data-id="${id}">Bloquear</button>
+              <button class="btn btn-sm btn-err" type="button" data-acao="cancelar" data-id="${id}">Cancelar</button>
+            </div>
             <div class="actions">
-              <button class="btn btn-sm btn-ok" type="button" data-acao="ativar" data-id="${id}">Autorizar / Ativar</button>
-              <button class="btn btn-sm btn-err" type="button" data-acao="suspender" data-id="${id}">Suspender</button>
+              <button class="btn btn-sm btn-sec" type="button" data-acao="editar" data-id="${id}">Editar / Plano</button>
+              <button class="btn btn-sm btn-sec" type="button" data-acao="pagar" data-id="${id}">+ Pagamento</button>
             </div>
           </td>
           <td>
@@ -397,7 +706,54 @@
     }).join("");
   }
 
-  async function carregarBarbearias() {
+  function renderizarTabelaPagamentos() {
+    const tbody = $("corpo-tabela-pagamentos");
+    if (!tbody) return;
+
+    const mesFiltro = String($("filtro-mes-pagamento")?.value || "").trim();
+    const buscaFiltro = String($("filtro-busca-pagamento")?.value || "").trim().toLowerCase();
+
+    const mapaLojas = new Map(barbeariasCache.map((l) => [String(l.id), l]));
+
+    const lista = (pagamentosCache || []).filter((pg) => {
+      const dt = String(pg.data_pagamento || pg.criado_em || "").slice(0, 10);
+      if (mesFiltro && !dt.startsWith(mesFiltro)) return false;
+      const loja = mapaLojas.get(String(pg.barbearia_id));
+      const nomeLoja = loja?.nome || "";
+      const alvo = `${nomeLoja} ${pg.metodo_pagamento || ""} ${pg.plano_nome || ""} ${pg.observacao || ""}`.toLowerCase();
+      if (buscaFiltro && !alvo.includes(buscaFiltro)) return false;
+      return true;
+    });
+
+    if ($("contador-pagamentos")) $("contador-pagamentos").textContent = String(lista.length);
+
+    if (!lista.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="muted">Nenhum pagamento encontrado para o filtro selecionado.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = lista.map((pg) => {
+      const loja = mapaLojas.get(String(pg.barbearia_id));
+      const nomeLoja = loja?.nome || `Barbearia (${pg.barbearia_id})`;
+      const dt = String(pg.data_pagamento || pg.criado_em || "").slice(0, 10);
+      const stPg = String(pg.status_pagamento || "pago").toLowerCase();
+      const badgePg = stPg === "pago"
+        ? `<span class="badge badge-ok">Pago</span>`
+        : `<span class="badge badge-warn">${escaparHtml(stPg)}</span>`;
+
+      return `
+        <tr>
+          <td><strong>${escaparHtml(formatarDataBr(dt))}</strong></td>
+          <td><strong>${escaparHtml(nomeLoja)}</strong></td>
+          <td>${escaparHtml(pg.plano_nome || "Plano Mensal")} <span class="muted">(${escaparHtml(pg.ciclo_cobranca || "mensal")})</span></td>
+          <td>${escaparHtml(pg.metodo_pagamento || "PIX")}</td>
+          <td><strong>R$ ${formatarMoeda(pg.valor_pago)}</strong></td>
+          <td>${badgePg}</td>
+        </tr>`;
+    }).join("");
+  }
+
+  async function carregarDadosMaster() {
     if (!(await verificarSessaoMaster())) return;
     if ($("erro-master")) $("erro-master").textContent = "";
 
@@ -407,33 +763,64 @@
     }
 
     try {
-      const resultado = await listarBarbearias("criado_em", false);
-      if (resultado.error) {
+      const [resLojas, resPagamentos] = await Promise.all([
+        listarBarbearias("criado_em", false),
+        typeof window.listarPagamentosAssinaturas === "function"
+          ? window.listarPagamentosAssinaturas()
+          : Promise.resolve({ data: [], error: null })
+      ]);
+
+      if (resLojas.error) {
         if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="muted">Erro ao carregar barbearias.</td></tr>`;
-        return aviso.erro("Erro ao carregar barbearias: " + resultado.error.message);
+        return aviso.erro("Erro ao carregar barbearias: " + resLojas.error.message);
       }
 
-      barbeariasCache = Array.isArray(resultado.data) ? resultado.data : [];
-      renderizarTabela();
+      barbeariasCache = Array.isArray(resLojas.data) ? resLojas.data : [];
+      pagamentosCache = !resPagamentos.error && Array.isArray(resPagamentos.data) ? resPagamentos.data : [];
+
+      atualizarMetricasEReceita();
+      renderizarTabelaLojas();
+      renderizarTabelaPagamentos();
     } catch (err) {
-      if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="muted">Falha ao carregar barbearias.</td></tr>`;
-      aviso.erro("Exceção ao carregar barbearias: " + (err?.message || String(err)));
+      if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="muted">Falha ao carregar dados do Painel Master.</td></tr>`;
+      aviso.erro("Exceção ao carregar dados: " + (err?.message || String(err)));
     }
   }
 
+  /* ---------- Eventos ---------- */
   $("corpo-tabela-lojas").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-acao]");
     if (!btn) return;
     const { acao, id, tipo } = btn.dataset;
-    if (acao === "ativar") alterarStatusAssinatura(id, "ativo", "ativa");
-    else if (acao === "suspender") alterarStatusAssinatura(id, "suspenso", "suspensa");
+    if (acao === "ativar") alterarSituacaoRapida(id, "ativa");
+    else if (acao === "bloquear") alterarSituacaoRapida(id, "bloqueada");
+    else if (acao === "cancelar") alterarSituacaoRapida(id, "cancelada");
+    else if (acao === "editar") abrirModalEdicao(id);
+    else if (acao === "pagar") abrirModalPagamento(id);
     else if (acao === "whats") enviarWhatsAppCobranca(id, tipo);
     else if (acao === "email") enviarEmailCobranca(id, tipo);
   });
 
-  $("filtro-busca").addEventListener("input", renderizarTabela);
-  $("filtro-vencimento").addEventListener("change", renderizarTabela);
-  $("btn-atualizar-lista").addEventListener("click", carregarBarbearias);
+  $("filtro-busca")?.addEventListener("input", renderizarTabelaLojas);
+  $("filtro-status-assinatura")?.addEventListener("change", renderizarTabelaLojas);
+  $("filtro-vencimento")?.addEventListener("change", renderizarTabelaLojas);
+  $("btn-atualizar-lista")?.addEventListener("click", carregarDadosMaster);
+  $("btn-abrir-registrar-pagamento")?.addEventListener("click", () => abrirModalPagamento(""));
+
+  $("filtro-mes-pagamento")?.addEventListener("change", renderizarTabelaPagamentos);
+  $("filtro-busca-pagamento")?.addEventListener("input", renderizarTabelaPagamentos);
+
+  $("btn-fechar-modal-loja")?.addEventListener("click", fecharModalEdicao);
+  $("btn-salvar-modal-loja")?.addEventListener("click", salvarEdicaoLoja);
+
+  $("btn-fechar-modal-pagamento")?.addEventListener("click", fecharModalPagamento);
+  $("btn-confirmar-pagamento")?.addEventListener("click", confirmarPagamentoAssinatura);
+  $("pag-barbearia-id")?.addEventListener("change", (e) => {
+    const loja = lojaPorId(e.target.value);
+    if (loja) {
+      $("pag-valor").value = String(Number(loja.valor_mensalidade ?? PLANO.valor ?? 99.90).toFixed(2));
+    }
+  });
 
   if ($("form-login-master")) $("form-login-master").addEventListener("submit", processarLoginMaster);
   if ($("btn-sair-master")) $("btn-sair-master").addEventListener("click", sairMaster);
@@ -454,5 +841,5 @@
   $("plano-pix").textContent = `${PLANO.pixRecebedor} (${PLANO.pixChave})`;
 
   alternarVisibilidadeMaster(false);
-  carregarBarbearias();
+  carregarDadosMaster();
 })();
