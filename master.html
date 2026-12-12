@@ -40,7 +40,7 @@
 
     <section class="card" id="login-master-box" style="max-width:440px; margin:24px auto;">
       <h2>Acesso Restrito — Proprietário Master</h2>
-      <p class="muted">Entre com sua conta Master autorizada para gerenciar barbearias, planos, assinaturas e pagamentos.</p>
+      <p class="muted" id="descricao-login-master">Entre com sua conta Master autorizada para gerenciar barbearias, planos, assinaturas e pagamentos.</p>
       <form id="form-login-master">
         <div style="margin-bottom:12px;">
           <label for="email-login-master">E-mail Master</label>
@@ -50,7 +50,40 @@
           <label for="senha-login-master">Senha</label>
           <input id="senha-login-master" type="password" autocomplete="current-password" placeholder="Digite sua senha" required />
         </div>
-        <button class="btn" type="submit" style="width:100%;">Entrar no Painel Master</button>
+        <div class="row-acoes" style="flex-direction:column; gap:8px;">
+          <button class="btn" type="submit" id="btn-entrar-master" style="width:100%;">Entrar no Painel Master</button>
+          <button class="btn btn-sec" type="button" id="btn-esqueci-senha-master" style="width:100%;">Esqueci minha senha</button>
+        </div>
+      </form>
+
+      <form id="box-recuperar-senha-master" class="hidden" novalidate style="margin-top:8px;">
+        <div style="margin-bottom:14px;">
+          <label for="email-recuperar-master">E-mail da Conta Master</label>
+          <input id="email-recuperar-master" type="email" autocomplete="email" placeholder="seu-email@exemplo.com" required />
+        </div>
+        <div class="row-acoes" style="flex-direction:column; gap:8px;">
+          <button class="btn" type="submit" id="btn-enviar-recuperacao-master" style="width:100%;">Enviar link de recuperação</button>
+          <button class="btn btn-sec" type="button" id="btn-voltar-login-master" style="width:100%;">Voltar ao Login</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card hidden" id="secao-nova-senha-master" style="max-width:440px; margin:24px auto;">
+      <h2>Definir Nova Senha Master</h2>
+      <p class="muted" style="margin-bottom:14px;">Digite e confirme a nova senha para acessar o Painel Master.</p>
+      <form id="form-nova-senha-master" novalidate>
+        <div style="margin-bottom:12px;">
+          <label for="nova-senha-master">Nova Senha</label>
+          <input id="nova-senha-master" type="password" autocomplete="new-password" minlength="6" placeholder="Mínimo de 6 caracteres" required />
+        </div>
+        <div style="margin-bottom:16px;">
+          <label for="confirmar-nova-senha-master">Confirmar Nova Senha</label>
+          <input id="confirmar-nova-senha-master" type="password" autocomplete="new-password" minlength="6" placeholder="Repita a nova senha" required />
+        </div>
+        <div class="row-acoes" style="flex-direction:column; gap:8px;">
+          <button class="btn btn-ok" type="submit" id="btn-salvar-nova-senha-master" style="width:100%;">Salvar Nova Senha</button>
+          <button class="btn btn-sec" type="button" id="btn-cancelar-nova-senha-master" style="width:100%;">Voltar ao Login</button>
+        </div>
       </form>
     </section>
 
