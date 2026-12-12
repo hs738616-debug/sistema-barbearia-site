@@ -70,11 +70,43 @@
     $("btn-sair-admin").classList.toggle("hidden", !autenticado);
     $("btn-abrir-troca-senha").classList.toggle("hidden", !autenticado || trocarSenha);
     $("btn-cancelar-troca-senha").classList.toggle("hidden", obrigatoria);
+    if (!autenticado) {
+      alternarBoxEsqueciSenhaAdmin(false);
+    }
 
     if (autenticado && trocarSenha) {
       $("descricao-troca-senha").textContent = obrigatoria
         ? "Você entrou com a senha provisória autorizada pelo Master. Defina sua nova senha para liberar o painel."
         : "Altere a senha de acesso desta barbearia quando desejar.";
+    }
+  }
+
+  function alternarBoxEsqueciSenhaAdmin(ativo) {
+    const mostrar = Boolean(ativo);
+    $("form-login-barbeiro")?.classList.toggle("hidden", mostrar);
+    $("box-esqueci-senha-admin")?.classList.toggle("hidden", !mostrar);
+
+    const titulo = $("titulo-login-admin");
+    const desc = $("descricao-login-barbearia");
+    const slugParam = lerSlugDaUrl();
+
+    if (titulo) {
+      titulo.textContent = mostrar ? "Recuperar Senha da Barbearia" : "Acesso Restrito da Barbearia";
+    }
+    if (desc) {
+      desc.textContent = mostrar
+        ? "Informe o e-mail cadastrado da barbearia para enviar uma solicitação de nova senha provisória ao administrador Master."
+        : slugParam
+          ? `Entre com o e-mail cadastrado e a senha da barbearia vinculada ao identificador "${slugParam}".`
+          : "Entre com o e-mail cadastrado e a senha (ou senha provisória autorizada pelo Master) da barbearia vinculada a este link.";
+    }
+
+    if (mostrar) {
+      const emailDigitado = normalizarEmail($("login-email-barbeiro")?.value);
+      if ($("recuperar-email-barbeiro") && emailDigitado) {
+        $("recuperar-email-barbeiro").value = emailDigitado;
+      }
+      $("recuperar-email-barbeiro")?.focus();
     }
   }
 
@@ -1182,25 +1214,28 @@
     }
   }
 
-  async function solicitarNovaSenhaAdmin() {
+  async function solicitarNovaSenhaAdmin(event) {
+    if (event) event.preventDefault();
     if (operacaoEmAndamento) return;
     aviso.limpar();
 
-    const email = normalizarEmail($("login-email-barbeiro").value);
+    const emailRecuperar = normalizarEmail($("recuperar-email-barbeiro")?.value || $("login-email-barbeiro")?.value);
     const slugParam = lerSlugDaUrl();
-    if (!email || !emailValido(email)) {
-      return aviso.erro("Digite o e-mail cadastrado da barbearia no campo acima antes de solicitar nova senha.");
+    if (!emailRecuperar || !emailValido(emailRecuperar)) {
+      return aviso.erro("Informe um e-mail cadastrado válido da barbearia para solicitar nova senha.");
     }
 
-    const btn = $("btn-esqueci-senha-admin");
+    const btn = $("btn-enviar-esqueci-senha-admin") || $("btn-esqueci-senha-admin");
     operacaoEmAndamento = true;
     if (btn) btn.disabled = true;
 
     try {
-      const res = await solicitarRedefinicaoSenhaBarbeariaRpc(slugParam, email);
+      const res = await solicitarRedefinicaoSenhaBarbeariaRpc(slugParam, emailRecuperar);
       if (!res?.ok) {
         return aviso.erro(res?.erro || "Não foi possível enviar a solicitação agora.");
       }
+      if ($("login-email-barbeiro")) $("login-email-barbeiro").value = emailRecuperar;
+      alternarBoxEsqueciSenhaAdmin(false);
       aviso.ok(res.mensagem || "Solicitação enviada ao administrador Master.");
     } catch (err) {
       aviso.erro("Falha de conexão ao solicitar redefinição de senha.");
@@ -1211,7 +1246,15 @@
   }
 
   $("form-login-barbeiro").addEventListener("submit", realizarLoginBarbeiro);
-  $("btn-esqueci-senha-admin")?.addEventListener("click", solicitarNovaSenhaAdmin);
+  $("btn-esqueci-senha-admin")?.addEventListener("click", () => {
+    aviso.limpar();
+    alternarBoxEsqueciSenhaAdmin(true);
+  });
+  $("btn-voltar-login-admin")?.addEventListener("click", () => {
+    aviso.limpar();
+    alternarBoxEsqueciSenhaAdmin(false);
+  });
+  $("box-esqueci-senha-admin")?.addEventListener("submit", solicitarNovaSenhaAdmin);
   $("form-troca-senha-barbeiro").addEventListener("submit", salvarNovaSenha);
   $("btn-sair-admin").addEventListener("click", sairDoPainel);
 
