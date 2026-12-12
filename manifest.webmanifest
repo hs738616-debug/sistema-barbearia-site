@@ -1,0 +1,33 @@
+{
+  "id": "./index.html",
+  "name": "Barbearia — Agendamento e Gestão",
+  "short_name": "Barbearia",
+  "description": "Agende horários na barbearia, acompanhe histórico e gerencie equipe e faturamento.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#123B70",
+  "background_color": "#DCE6F2",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./icons/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
