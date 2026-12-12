@@ -6,10 +6,10 @@
   "use strict";
 
   const COLUNAS_LOJA_PUBLICA =
-    "id, nome, slug, telefone, whatsapp, aprovado_master, agendamento_ativo, status_assinatura, status_mensalidade, created_at";
+    "id, nome, slug, telefone, whatsapp, aprovado_master, agendamento_ativo, status_assinatura, status_mensalidade, horarios_funcionamento, created_at";
 
   const COLUNAS_LOJA =
-    "id, nome, slug, status, status_mensalidade, status_assinatura, agendamento_ativo, aprovado_master";
+    "id, nome, slug, status, status_mensalidade, status_assinatura, agendamento_ativo, aprovado_master, horarios_funcionamento, comissao_padrao_percentual";
 
   function normalizarLoja(row) {
     if (!row) return null;
@@ -20,6 +20,8 @@
       slug: row.slug || row.id,
       status: row.status || null,
       servicos: row.servicos || null,
+      horarios_funcionamento: row.horarios_funcionamento || null,
+      comissao_padrao_percentual: row.comissao_padrao_percentual ?? 50,
       aprovado_master: row.aprovado_master,
       status_assinatura: row.status_assinatura,
       status_mensalidade: row.status_mensalidade,
@@ -91,6 +93,33 @@
 
   const atualizarBarbearia = (id, patch) =>
     db.from("barbearias").update(patch).eq("id", id).select().maybeSingle();
+
+  /* ---------- Barbeiros da barbearia ---------- */
+  async function listarBarbeiros(barbeariaId) {
+    if (!window.db || !barbeariaId) return { data: [], error: null };
+    const res = await db
+      .from("barbeiros")
+      .select("*")
+      .eq("barbearia_id", barbeariaId)
+      .order("nome", { ascending: true });
+    if (!res.error) return res;
+    return { data: [], error: res.error };
+  }
+
+  async function inserirBarbeiro(payload) {
+    if (!window.db) return { data: null, error: new Error("Cliente Supabase não inicializado.") };
+    return await db.from("barbeiros").insert([payload]).select().single();
+  }
+
+  async function atualizarBarbeiro(id, patch) {
+    if (!window.db) return { data: null, error: new Error("Cliente Supabase não inicializado.") };
+    return await db.from("barbeiros").update(patch).eq("id", id).select().maybeSingle();
+  }
+
+  async function excluirBarbeiro(id) {
+    if (!window.db) return { error: new Error("Cliente Supabase não inicializado.") };
+    return await db.from("barbeiros").delete().eq("id", id);
+  }
 
   async function listarPagamentosAssinaturas() {
     if (!window.db) return { data: [], error: null };
@@ -385,6 +414,10 @@
     buscarLojaPublica,
     listarBarbearias,
     atualizarBarbearia,
+    listarBarbeiros,
+    inserirBarbeiro,
+    atualizarBarbeiro,
+    excluirBarbeiro,
     listarPagamentosAssinaturas,
     registrarPagamentoAssinatura,
     slugJaExiste,
