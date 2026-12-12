@@ -18,7 +18,6 @@
 
   const aviso = criarFeedback("feedback-admin", "erro-admin");
 
-  /* ---------- Helpers de autenticação e vínculo ---------- */
   function normalizarEmail(email) {
     return String(email || "").trim().toLowerCase();
   }
@@ -32,12 +31,7 @@
   }
 
   function obterClienteSupabase() {
-    if (window.sb && window.sb.auth) return window.sb;
-    if (typeof supabase !== "undefined" && typeof SUPABASE_URL !== "undefined" && typeof SUPABASE_ANON_KEY !== "undefined") {
-      window.sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      return window.sb;
-    }
-    return null;
+    return window.db || window.sb || null;
   }
 
   function lerSessaoSalva() {
@@ -52,17 +46,13 @@
   function salvarSessao(dados) {
     try {
       sessionStorage.setItem(CHAVE_SESSAO_BARBEIRO, JSON.stringify(dados));
-    } catch (_) {
-      // ignora erro de storage
-    }
+    } catch (_) {}
   }
 
   function limparSessaoSalva() {
     try {
       sessionStorage.removeItem(CHAVE_SESSAO_BARBEIRO);
-    } catch (_) {
-      // ignora erro de storage
-    }
+    } catch (_) {}
   }
 
   function hashSimples(str) {
@@ -91,7 +81,6 @@
     }
   }
 
-  /* ---------- Modais (abrir / fechar) ---------- */
   const abrirModal = (id) => $(id).classList.add("aberto");
   const fecharModal = (id) => $(id).classList.remove("aberto");
 
@@ -99,7 +88,6 @@
   function fecharHistoricoModal() { fecharModal("modal-historico"); }
   function fecharModalServico() { servicoEmEdicao = null; fecharModal("modal-servico"); }
 
-  /* ---------- Desconto ---------- */
   function calcularValoresDesconto(valorServico, tipo, entrada) {
     const base = Math.max(0, Number(valorServico || 0));
     const qtd = Math.max(0, Number(entrada || 0));
@@ -141,7 +129,6 @@
     await carregarAgendamentosEClientes();
   }
 
-  /* ---------- Status do agendamento ---------- */
   async function alterarStatusAgendamento(agendamentoId, novoStatus) {
     aviso.limpar();
     const patch = { status: novoStatus };
@@ -155,7 +142,6 @@
     await carregarAgendamentosEClientes();
   }
 
-  /* ---------- Histórico do cliente (modal) ---------- */
   function abrirHistoricoModal(telLimpo) {
     const filtroStatus = $("filtro-status-historico").value || "todos";
     const agsCliente = agendamentosLista.filter((ag) =>
@@ -181,7 +167,6 @@
     abrirModal("modal-historico");
   }
 
-  /* ---------- Histórico de clientes ---------- */
   function renderizarTabelaClientes() {
     const tbody = $("corpo-tabela-clientes");
     const busca = String($("filtro-cliente-admin").value || "").trim().toLowerCase();
@@ -223,7 +208,6 @@
       : `<tr><td colspan="4" class="muted">Nenhum cliente encontrado com o filtro atual.</td></tr>`;
   }
 
-  /* ---------- Serviços (cortes) ---------- */
   async function carregarServicos() {
     const tbody = $("corpo-tabela-servicos");
     if (!barbeariaAtual?.slug) {
@@ -310,7 +294,6 @@
     await carregarServicos();
   }
 
-  /* ---------- Assinatura ---------- */
   function verificarLiberacaoBarbearia(loja) {
     const boxAviso = $("aviso-assinatura");
     const areaOp = $("area-operacional-admin");
@@ -331,7 +314,6 @@
     return liberado;
   }
 
-  /* ---------- Agendamentos ---------- */
   async function carregarAgendamentosEClientes() {
     const tbody = $("corpo-tabela-agendamentos");
     if (!barbeariaAtual?.id) {
@@ -379,7 +361,6 @@
     renderizarTabelaClientes();
   }
 
-  /* ---------- Barbearia vinculada e autenticação ---------- */
   async function carregarDadosBarbeariaAtual() {
     if (!barbeariaAtual) return;
     $("link-agendamento").href = linkPagina("index.html", barbeariaAtual.slug);
@@ -401,18 +382,12 @@
 
     if (slugParam) {
       const lojaSlug = barbeariasLista.find((l) => String(l.slug || "").toLowerCase() === String(slugParam).toLowerCase());
-      if (!lojaSlug) {
-        return { error: "Barbearia do link não encontrada." };
-      }
-      if (emailDaBarbearia(lojaSlug) !== emailNorm) {
-        return { error: "Este e-mail não está vinculado à barbearia deste link." };
-      }
+      if (!lojaSlug) return { error: "Barbearia do link não encontrada." };
+      if (emailDaBarbearia(lojaSlug) !== emailNorm) return { error: "Este e-mail não está vinculado à barbearia deste link." };
       return { loja: lojaSlug };
     }
 
-    if (!porEmail.length) {
-      return { error: "Nenhuma barbearia vinculada a este e-mail." };
-    }
+    if (!porEmail.length) return { error: "Nenhuma barbearia vinculada a este e-mail." };
     return { loja: porEmail[0] };
   }
 
@@ -423,15 +398,12 @@
     if (loja.precisa_trocar_senha && loja.senha_provisoria) {
       return senhaDigitada === String(loja.senha_provisoria);
     }
-
     if (hashSenhaDefinitiva) {
       return hashSimples(senhaDigitada) === String(hashSenhaDefinitiva);
     }
-
     if (loja.senha_provisoria) {
       return senhaDigitada === String(loja.senha_provisoria);
     }
-
     return false;
   }
 
@@ -441,19 +413,13 @@
 
     const email = normalizarEmail($("login-email-barbeiro").value);
     const senha = $("login-senha-barbeiro").value;
-    const slugParam = new URLSearchParams(window.location.search).get("loja");
+    const slugParam = lerSlugDaUrl();
 
-    if (!email || !emailValido(email)) {
-      return aviso.erro("Informe um e-mail válido.");
-    }
-    if (!senha) {
-      return aviso.erro("Informe sua senha ou senha provisória.");
-    }
+    if (!email || !emailValido(email)) return aviso.erro("Informe um e-mail válido.");
+    if (!senha) return aviso.erro("Informe sua senha ou senha provisória.");
 
     const { data, error } = await listarBarbearias("nome", true);
-    if (error) {
-      return aviso.erro("Erro ao verificar cadastro da barbearia: " + error.message);
-    }
+    if (error) return aviso.erro("Erro ao verificar cadastro da barbearia: " + error.message);
 
     barbeariasLista = data || [];
     const vinculo = encontrarLojaVinculada({ email, slugParam });
@@ -465,13 +431,12 @@
     if (!loja.aprovado_master && loja.status_assinatura !== "ativo") {
       return aviso.erro("Este cadastro ainda aguarda autorização do Painel Master.");
     }
-
     if (!validarSenhaDaLoja(loja, senha)) {
       return aviso.erro("E-mail ou senha inválidos para esta barbearia.");
     }
 
     const sbClient = obterClienteSupabase();
-    if (sbClient && sbClient.auth && typeof sbClient.auth.signInWithPassword === "function") {
+    if (sbClient?.auth && typeof sbClient.auth.signInWithPassword === "function") {
       await sbClient.auth.signInWithPassword({ email, password: senha }).catch(() => {});
     }
 
@@ -480,20 +445,11 @@
     const hashes = sessaoAnterior.senhaHashPorLoja || {};
     hashes[String(loja.id)] = loja.senha_hash || hashSimples(senha);
 
-    salvarSessao({
-      email,
-      lojaId: loja.id,
-      slug: loja.slug,
-      senhaHashPorLoja: hashes
-    });
+    salvarSessao({ email, lojaId: loja.id, slug: loja.slug, senhaHashPorLoja: hashes });
 
     preencherSeletorApenasVinculada(loja);
     const precisaTrocar = Boolean(loja.precisa_trocar_senha);
-    alternarVisibilidadeSecoes({
-      autenticado: true,
-      trocarSenha: precisaTrocar,
-      obrigatoria: precisaTrocar
-    });
+    alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: precisaTrocar, obrigatoria: precisaTrocar });
 
     if (!precisaTrocar) {
       await carregarDadosBarbeariaAtual();
@@ -513,15 +469,11 @@
     const novaSenha = $("nova-senha-barbeiro").value;
     const confirmarSenha = $("confirmar-nova-senha-barbeiro").value;
 
-    if (!novaSenha || novaSenha.length < 6) {
-      return aviso.erro("A nova senha deve ter pelo menos 6 caracteres.");
-    }
-    if (novaSenha !== confirmarSenha) {
-      return aviso.erro("A confirmação da nova senha não confere.");
-    }
+    if (!novaSenha || novaSenha.length < 6) return aviso.erro("A nova senha deve ter pelo menos 6 caracteres.");
+    if (novaSenha !== confirmarSenha) return aviso.erro("A confirmação da nova senha não confere.");
 
     const sbClient = obterClienteSupabase();
-    if (sbClient && sbClient.auth && typeof sbClient.auth.updateUser === "function") {
+    if (sbClient?.auth && typeof sbClient.auth.updateUser === "function") {
       await sbClient.auth.updateUser({ password: novaSenha }).catch(() => {});
     }
 
@@ -554,7 +506,7 @@
   async function sairDoPainel() {
     aviso.limpar();
     const sbClient = obterClienteSupabase();
-    if (sbClient && sbClient.auth && typeof sbClient.auth.signOut === "function") {
+    if (sbClient?.auth && typeof sbClient.auth.signOut === "function") {
       await sbClient.auth.signOut().catch(() => {});
     }
     limparSessaoSalva();
@@ -568,7 +520,7 @@
   }
 
   async function restaurarSessaoSeValida() {
-    const slugParam = new URLSearchParams(window.location.search).get("loja");
+    const slugParam = lerSlugDaUrl();
     if (slugParam) {
       $("descricao-login-barbearia").textContent =
         `Entre com o e-mail cadastrado e a senha da barbearia vinculada ao identificador "${slugParam}".`;
@@ -591,9 +543,7 @@
     if (vinculo.error || !vinculo.loja) {
       limparSessaoSalva();
       alternarVisibilidadeSecoes({ autenticado: false });
-      if (slugParam && vinculo.error) {
-        aviso.erro(vinculo.error);
-      }
+      if (slugParam && vinculo.error) aviso.erro(vinculo.error);
       return;
     }
 
@@ -608,11 +558,7 @@
     barbeariaAtual = loja;
     preencherSeletorApenasVinculada(loja);
     const precisaTrocar = Boolean(loja.precisa_trocar_senha);
-    alternarVisibilidadeSecoes({
-      autenticado: true,
-      trocarSenha: precisaTrocar,
-      obrigatoria: precisaTrocar
-    });
+    alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: precisaTrocar, obrigatoria: precisaTrocar });
 
     if (!precisaTrocar) {
       await carregarDadosBarbeariaAtual();
@@ -621,7 +567,6 @@
     }
   }
 
-  /* ---------- Eventos ---------- */
   $("form-login-barbeiro").addEventListener("submit", realizarLoginBarbeiro);
   $("form-troca-senha-barbeiro").addEventListener("submit", salvarNovaSenha);
   $("btn-sair-admin").addEventListener("click", sairDoPainel);
