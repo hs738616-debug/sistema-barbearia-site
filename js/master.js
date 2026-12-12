@@ -31,6 +31,7 @@
   let usuarioMasterAtual = null;
   let verificacaoEmAndamento = null;
   let lojaEditandoId = null;
+  let emModoRecuperacaoMaster = false;
 
   let modoVisualizacaoIndividual = false;
   let lojaInspecionada = null;
@@ -172,13 +173,49 @@
     }
   }
 
+  function urlIndicaRecuperacaoSenha() {
+    const hash = String(window.location.hash || "").toLowerCase();
+    const search = String(window.location.search || "").toLowerCase();
+    return hash.includes("type=recovery") || search.includes("type=recovery");
+  }
+
+  function alternarModoRecuperarSenhaMaster(ativo) {
+    const mostrar = Boolean(ativo);
+    $("form-login-master")?.classList.toggle("hidden", mostrar);
+    $("box-recuperar-senha-master")?.classList.toggle("hidden", !mostrar);
+
+    const desc = $("descricao-login-master");
+    if (desc) {
+      desc.textContent = mostrar
+        ? "Informe o e-mail da sua conta Master para receber o link de redefinição de senha."
+        : "Entre com sua conta Master autorizada para gerenciar barbearias, planos, assinaturas e pagamentos.";
+    }
+
+    if (mostrar) {
+      const emailAtual = String($("email-login-master")?.value || "").trim();
+      if ($("email-recuperar-master") && emailAtual) {
+        $("email-recuperar-master").value = emailAtual;
+      }
+      $("email-recuperar-master")?.focus();
+    }
+  }
+
+  function abrirSecaoNovaSenhaMaster() {
+    emModoRecuperacaoMaster = true;
+    alternarVisibilidadeMaster(false);
+    aviso.ok("Link de recuperação validado. Defina abaixo sua nova senha Master.");
+    $("nova-senha-master")?.focus();
+  }
+
   function alternarVisibilidadeMaster(autenticado) {
     masterAutorizado = Boolean(autenticado);
     const painelConteudo = document.getElementById("painel-master-conteudo") || document.querySelector("main");
     const loginBox = document.getElementById("login-master-box");
+    const novaSenhaBox = document.getElementById("secao-nova-senha-master");
 
     if (painelConteudo) painelConteudo.style.display = masterAutorizado ? "" : "none";
-    if (loginBox) loginBox.style.display = masterAutorizado ? "none" : "";
+    if (loginBox) loginBox.style.display = (masterAutorizado || emModoRecuperacaoMaster) ? "none" : "";
+    if (novaSenhaBox) novaSenhaBox.classList.toggle("hidden", !emModoRecuperacaoMaster || masterAutorizado);
     if (!masterAutorizado) {
       modoVisualizacaoIndividual = false;
       lojaInspecionada = null;
@@ -201,6 +238,11 @@
           usuarioMasterAtual = null;
           alternarVisibilidadeMaster(false);
           aviso.erro("Cliente de autenticação do Supabase não encontrado.");
+          return false;
+        }
+
+        if (emModoRecuperacaoMaster || urlIndicaRecuperacaoSenha()) {
+          abrirSecaoNovaSenhaMaster();
           return false;
         }
 
@@ -271,7 +313,85 @@
     }
   }
 
+  async function solicitarRecuperacaoSenhaMaster(e) {
+    e.preventDefault();
+    aviso.limpar();
+
+    const email = String($("email-recuperar-master")?.value || "").trim().toLowerCase();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return aviso.erro("Informe um e-mail Master válido para receber o link de recuperação.");
+    }
+
+    const btn = $("btn-enviar-recuperacao-master");
+    if (btn) btn.disabled = true;
+
+    try {
+      const redirectTo = window.location.origin + window.location.pathname;
+      const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) {
+        return aviso.erro("Não foi possível enviar o e-mail de recuperação: " + error.message);
+      }
+
+      if ($("email-login-master")) $("email-login-master").value = email;
+      alternarModoRecuperarSenhaMaster(false);
+      aviso.ok("Se este e-mail estiver cadastrado como Master, enviamos um link de redefinição para sua caixa de entrada (verifique também o Spam).");
+    } catch (err) {
+      aviso.erro("Falha de conexão ao solicitar recuperação: " + (err?.message || "tente novamente."));
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function salvarNovaSenhaMaster(e) {
+    e.preventDefault();
+    aviso.limpar();
+
+    const novaSenha = String($("nova-senha-master")?.value || "");
+    const confirmarSenha = String($("confirmar-nova-senha-master")?.value || "");
+
+    if (novaSenha.length < 6) {
+      return aviso.erro("A nova senha deve ter pelo menos 6 caracteres.");
+    }
+    if (novaSenha !== confirmarSenha) {
+      return aviso.erro("A confirmação da nova senha não confere.");
+    }
+
+    const btn = $("btn-salvar-nova-senha-master");
+    if (btn) btn.disabled = true;
+
+    try {
+      const { data, error } = await db.auth.updateUser({ password: novaSenha });
+      if (error) {
+        return aviso.erro("Erro ao atualizar senha Master: " + error.message);
+      }
+
+      emModoRecuperacaoMaster = false;
+      $("form-nova-senha-master")?.reset();
+      try {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      } catch (_) {}
+
+      const autorizado = await usuarioEhSuperAdmin(data?.user);
+      if (autorizado) {
+        usuarioMasterAtual = data.user;
+        alternarVisibilidadeMaster(true);
+        aviso.ok("Nova senha Master definida com sucesso.");
+        await carregarDadosMaster();
+      } else {
+        await db.auth.signOut().catch(() => {});
+        usuarioMasterAtual = null;
+        alternarVisibilidadeMaster(false);
+        aviso.erro("Senha atualizada, mas este e-mail não está autorizado na tabela super_admins.");
+      }
+    } catch (err) {
+      aviso.erro("Falha de rede ao salvar nova senha Master: " + (err?.message || "tente novamente."));
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   async function sairMaster() {
+    emModoRecuperacaoMaster = false;
     if (window.db?.auth) {
       await db.auth.signOut();
     }
@@ -1612,10 +1732,32 @@
   });
 
   if ($("form-login-master")) $("form-login-master").addEventListener("submit", processarLoginMaster);
+  $("btn-esqueci-senha-master")?.addEventListener("click", () => {
+    aviso.limpar();
+    alternarModoRecuperarSenhaMaster(true);
+  });
+  $("btn-voltar-login-master")?.addEventListener("click", () => {
+    aviso.limpar();
+    alternarModoRecuperarSenhaMaster(false);
+  });
+  $("box-recuperar-senha-master")?.addEventListener("submit", solicitarRecuperacaoSenhaMaster);
+  $("form-nova-senha-master")?.addEventListener("submit", salvarNovaSenhaMaster);
+  $("btn-cancelar-nova-senha-master")?.addEventListener("click", async () => {
+    emModoRecuperacaoMaster = false;
+    try {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    } catch (_) {}
+    await db.auth?.signOut().catch(() => {});
+    alternarVisibilidadeMaster(false);
+  });
   if ($("btn-sair-master")) $("btn-sair-master").addEventListener("click", sairMaster);
 
   if (window.db?.auth?.onAuthStateChange) {
-    db.auth.onAuthStateChange((_event, session) => {
+    db.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY" || emModoRecuperacaoMaster || urlIndicaRecuperacaoSenha()) {
+        abrirSecaoNovaSenhaMaster();
+        return;
+      }
       if (!session?.user) {
         usuarioMasterAtual = null;
         alternarVisibilidadeMaster(false);
@@ -1631,6 +1773,9 @@
   $("plano-valor").textContent = `R$ ${formatarMoeda(PLANO.valor)}`;
   $("plano-pix").textContent = `${PLANO.pixRecebedor} (${PLANO.pixChave})`;
 
+  if (urlIndicaRecuperacaoSenha()) {
+    emModoRecuperacaoMaster = true;
+  }
   alternarVisibilidadeMaster(false);
   carregarDadosMaster();
 })();
