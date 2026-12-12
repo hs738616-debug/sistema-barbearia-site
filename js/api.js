@@ -90,7 +90,23 @@
   }
 
   const atualizarBarbearia = (id, patch) =>
-    db.from("barbearias").update(patch).eq("id", id);
+    db.from("barbearias").update(patch).eq("id", id).select().maybeSingle();
+
+  async function listarPagamentosAssinaturas() {
+    if (!window.db) return { data: [], error: null };
+    const res = await db
+      .from("pagamentos_assinaturas")
+      .select("*")
+      .order("data_pagamento", { ascending: false })
+      .order("criado_em", { ascending: false });
+    if (!res.error) return res;
+    return { data: [], error: res.error };
+  }
+
+  async function registrarPagamentoAssinatura(payload) {
+    if (!window.db) return { data: null, error: new Error("Cliente Supabase não inicializado.") };
+    return await db.from("pagamentos_assinaturas").insert([payload]).select().single();
+  }
 
   async function slugJaExiste(slug) {
     const viewRes = await db.from("barbearias_publicas").select("id").eq("slug", slug).maybeSingle();
@@ -369,6 +385,8 @@
     buscarLojaPublica,
     listarBarbearias,
     atualizarBarbearia,
+    listarPagamentosAssinaturas,
+    registrarPagamentoAssinatura,
     slugJaExiste,
     gerarSlugUnico,
     verificarCadastroExistente,
