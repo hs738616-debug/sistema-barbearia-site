@@ -134,10 +134,32 @@
     renderizarTabelaPrecos(loja, itens);
   }
 
+  function obterGradeDaLoja() {
+    const cfg = lojaAtual?.horarios_funcionamento;
+    if (!cfg || !cfg.abertura || !cfg.fechamento) return GRADE_HORARIOS;
+
+    const inicioMin = horaParaMinutos(cfg.abertura);
+    const fimMin = horaParaMinutos(cfg.fechamento);
+    const passo = Math.max(15, Number(cfg.intervalo || 30));
+    const bloqueados = new Set(Array.isArray(cfg.bloqueados) ? cfg.bloqueados : []);
+
+    if (inicioMin < 0 || fimMin <= inicioMin) return GRADE_HORARIOS;
+
+    const grade = [];
+    for (let min = inicioMin; min <= fimMin; min += passo) {
+      const hh = String(Math.floor(min / 60)).padStart(2, "0");
+      const mm = String(min % 60).padStart(2, "0");
+      const slot = `${hh}:${mm}`;
+      if (!bloqueados.has(slot)) grade.push(slot);
+    }
+    return grade.length ? grade : GRADE_HORARIOS;
+  }
+
   function filtrarHorariosDisponiveis(dataStr, ocupadosSet) {
     const bsb = obterTempoBrasilia();
     const ehHoje = dataStr === bsb.isoDate;
-    return GRADE_HORARIOS.filter((hora) => {
+    const grade = obterGradeDaLoja();
+    return grade.filter((hora) => {
       if (ocupadosSet.has(hora)) return false;
       if (ehHoje && horaParaMinutos(hora) <= bsb.minutosDesdeMeiaNoite) return false;
       return true;
