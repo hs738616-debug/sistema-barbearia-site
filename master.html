@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Painel Master — Gestão de Barbearias</title>
+  <title>Painel Master — Gestão Completa da Plataforma</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -14,8 +14,8 @@
   <div class="container">
     <header class="topbar">
       <div>
-        <h1>Painel Master — Assinaturas e Cobranças</h1>
-        <p class="muted">Plano fixo: <strong id="plano-valor">R$ 99,90</strong> • Recebedor PIX: <strong id="plano-pix">-</strong></p>
+        <h1>Painel Master — Controle da Plataforma</h1>
+        <p class="muted">Plano base: <strong id="plano-valor">R$ 99,90</strong> • Recebedor PIX: <strong id="plano-pix">-</strong></p>
       </div>
       <nav class="actions" aria-label="Navegação do painel master">
         <button class="btn btn-sm btn-sec" type="button" id="btn-sair-master" style="display:none;">Sair</button>
@@ -26,8 +26,8 @@
     <div id="erro-master" class="msg-err" role="alert"></div>
 
     <section class="card" id="login-master-box" style="max-width:440px; margin:24px auto;">
-      <h2>Acesso Restrito — Painel Master</h2>
-      <p class="muted">Entre com a conta autorizada para gerenciar assinaturas, autorizações e senhas provisórias.</p>
+      <h2>Acesso Restrito — Proprietário Master</h2>
+      <p class="muted">Entre com sua conta Master autorizada para gerenciar barbearias, planos, assinaturas e pagamentos.</p>
       <form id="form-login-master">
         <div style="margin-bottom:12px;">
           <label for="email-login-master">E-mail Master</label>
@@ -42,40 +42,97 @@
     </section>
 
     <main id="painel-master-conteudo" style="display:none;">
+      <!-- Visão Geral: Quantidades e Faturamento -->
       <section class="card">
-        <h2>Filtros e Busca</h2>
-        <div class="grid-3">
-          <div>
-            <label for="filtro-busca">Buscar Barbearia / Responsável / Slug</label>
-            <input id="filtro-busca" type="text" placeholder="Digite nome, slug ou e-mail..." />
+        <h2>Resumo da Plataforma e Faturamento</h2>
+        <div class="grid-3" style="margin-bottom:14px;">
+          <div class="resumo-box" style="margin-bottom:0;">
+            <div class="muted">Total Cadastradas</div>
+            <div style="font-size:1.35rem; font-weight:800; color:var(--navy);" id="metric-total-lojas">0</div>
           </div>
-          <div>
-            <label for="filtro-vencimento">Situação de Vencimento</label>
-            <select id="filtro-vencimento">
-              <option value="todos">Todas as barbearias</option>
-              <option value="em_5_dias">Vencendo em até 5 dias</option>
-              <option value="vencidos">Atrasadas / Vencidas</option>
-              <option value="pendentes">Pendentes de ativação</option>
-              <option value="ativos">Ativas e em dia</option>
-            </select>
+          <div class="resumo-box" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
+            <div class="muted" style="color:var(--ok);">Ativas</div>
+            <div style="font-size:1.35rem; font-weight:800; color:var(--ok);" id="metric-ativas">0</div>
           </div>
-          <div>
-            <button class="btn" type="button" id="btn-atualizar-lista">Atualizar Lista</button>
+          <div class="resumo-box" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border);">
+            <div class="muted" style="color:var(--warn);">Pendentes</div>
+            <div style="font-size:1.35rem; font-weight:800; color:var(--warn);" id="metric-pendentes">0</div>
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:14px;">
+          <div class="resumo-box" style="margin-bottom:0; background:var(--err-bg); border-color:var(--err-border);">
+            <div class="muted" style="color:var(--err);">Pagamento Atrasado</div>
+            <div style="font-size:1.35rem; font-weight:800; color:var(--err);" id="metric-atrasadas">0</div>
+          </div>
+          <div class="resumo-box" style="margin-bottom:0;">
+            <div class="muted">Canceladas</div>
+            <div style="font-size:1.35rem; font-weight:800; color:var(--navy);" id="metric-canceladas">0</div>
+          </div>
+          <div class="resumo-box" style="margin-bottom:0;">
+            <div class="muted">Previsão Mensal (Ativas)</div>
+            <div style="font-size:1.15rem; font-weight:800; color:var(--navy);" id="metric-receita-recorrente">R$ 0,00</div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:0;">
+          <div class="resumo-box" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
+            <div class="muted" style="color:var(--ok);">Faturamento Mensal (<span id="label-mes-atual">Mês atual</span>)</div>
+            <div style="font-size:1.4rem; font-weight:800; color:var(--ok);" id="metric-faturamento-mensal">R$ 0,00</div>
+          </div>
+          <div class="resumo-box" style="margin-bottom:0;">
+            <div class="muted">Faturamento Anual (<span id="label-ano-atual">Ano atual</span>)</div>
+            <div style="font-size:1.4rem; font-weight:800; color:var(--navy);" id="metric-faturamento-anual">R$ 0,00</div>
           </div>
         </div>
       </section>
 
+      <!-- Filtros e Busca -->
+      <section class="card">
+        <h2>Pesquisar e Filtrar Barbearias</h2>
+        <div class="grid-3">
+          <div>
+            <label for="filtro-busca">Pesquisar (Nome, Responsável, Slug, E-mail, CPF)</label>
+            <input id="filtro-busca" type="text" placeholder="Ex.: Barbearia Central, slug, e-mail..." />
+          </div>
+          <div>
+            <label for="filtro-status-assinatura">Situação da Assinatura</label>
+            <select id="filtro-status-assinatura">
+              <option value="todos">Todas as situações</option>
+              <option value="ativa">Ativas</option>
+              <option value="pendente">Pendentes</option>
+              <option value="atrasada">Pagamento atrasado</option>
+              <option value="cancelada">Canceladas</option>
+              <option value="bloqueada">Bloqueadas / Suspensas</option>
+            </select>
+          </div>
+          <div>
+            <label for="filtro-vencimento">Janela de Vencimento</label>
+            <select id="filtro-vencimento">
+              <option value="todos">Qualquer vencimento</option>
+              <option value="em_5_dias">Vencendo em até 5 dias</option>
+              <option value="vencidos">Vencidas / Em atraso</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-acoes" style="margin-top:12px;">
+          <button class="btn" type="button" id="btn-atualizar-lista">Atualizar Dados</button>
+          <button class="btn btn-ok" type="button" id="btn-abrir-registrar-pagamento">+ Registrar Pagamento</button>
+        </div>
+      </section>
+
+      <!-- Tabela Principal de Barbearias -->
       <section class="card">
         <h2>Barbearias Cadastradas (<span id="contador-lojas">0</span>)</h2>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Barbearia</th>
-                <th>Contato</th>
-                <th>Assinatura</th>
+                <th>Barbearia &amp; Plano</th>
+                <th>Responsável &amp; Contato</th>
+                <th>Status</th>
                 <th>Vencimento</th>
-                <th>Ações de Conta</th>
+                <th>Assinatura &amp; Cadastro</th>
                 <th>Cobrança (5d / Atraso)</th>
               </tr>
             </thead>
@@ -85,7 +142,173 @@
           </table>
         </div>
       </section>
+
+      <!-- Histórico de Pagamentos -->
+      <section class="card">
+        <h2>Pagamentos Registrados (<span id="contador-pagamentos">0</span>)</h2>
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div>
+            <label for="filtro-mes-pagamento">Filtrar por Mês de Pagamento</label>
+            <input id="filtro-mes-pagamento" type="month" />
+          </div>
+          <div>
+            <label for="filtro-busca-pagamento">Buscar por Barbearia / Método</label>
+            <input id="filtro-busca-pagamento" type="text" placeholder="Ex.: PIX, nome da barbearia..." />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Barbearia</th>
+                <th>Plano / Ciclo</th>
+                <th>Método</th>
+                <th>Valor Pago</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="corpo-tabela-pagamentos">
+              <tr><td colspan="6" class="muted">Carregando pagamentos...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </main>
+  </div>
+
+  <!-- Modal: Editar Cadastro, Plano e Vencimento -->
+  <div id="modal-editar-loja" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-editar-loja">
+    <div class="modal-card">
+      <h2 id="titulo-modal-editar-loja">Editar Barbearia, Plano e Assinatura</h2>
+      <p class="muted" id="subtitulo-modal-editar-loja" style="margin-bottom:14px;"></p>
+
+      <label for="edit-loja-nome">Nome da Barbearia</label>
+      <input id="edit-loja-nome" type="text" required />
+
+      <label for="edit-loja-slug">Slug (Identificador do Link)</label>
+      <input id="edit-loja-slug" type="text" required />
+
+      <div class="grid-2">
+        <div>
+          <label for="edit-loja-responsavel">Responsável</label>
+          <input id="edit-loja-responsavel" type="text" />
+        </div>
+        <div>
+          <label for="edit-loja-cpf">CPF</label>
+          <input id="edit-loja-cpf" type="text" maxlength="14" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="edit-loja-telefone">Telefone / WhatsApp</label>
+          <input id="edit-loja-telefone" type="text" />
+        </div>
+        <div>
+          <label for="edit-loja-email">E-mail</label>
+          <input id="edit-loja-email" type="email" />
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div>
+          <label for="edit-loja-plano">Plano</label>
+          <select id="edit-loja-plano">
+            <option value="Plano Mensal">Plano Mensal</option>
+            <option value="Plano Trimestral">Plano Trimestral</option>
+            <option value="Plano Semestral">Plano Semestral</option>
+            <option value="Plano Anual">Plano Anual</option>
+            <option value="Plano Personalizado">Plano Personalizado</option>
+          </select>
+        </div>
+        <div>
+          <label for="edit-loja-ciclo">Ciclo de Cobrança</label>
+          <select id="edit-loja-ciclo">
+            <option value="mensal">Mensal</option>
+            <option value="trimestral">Trimestral</option>
+            <option value="semestral">Semestral</option>
+            <option value="anual">Anual</option>
+          </select>
+        </div>
+        <div>
+          <label for="edit-loja-valor">Valor da Mensalidade (R$)</label>
+          <input id="edit-loja-valor" type="number" step="0.01" min="0" />
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:8px;">
+        <div>
+          <label for="edit-loja-vencimento">Data de Vencimento</label>
+          <input id="edit-loja-vencimento" type="date" />
+        </div>
+        <div>
+          <label for="edit-loja-situacao">Situação da Assinatura</label>
+          <select id="edit-loja-situacao">
+            <option value="ativa">Ativa</option>
+            <option value="pendente">Pendente</option>
+            <option value="atrasada">Pagamento atrasado</option>
+            <option value="bloqueada">Bloqueada</option>
+            <option value="cancelada">Cancelada</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="erro-modal-loja" class="msg-err" role="alert"></div>
+
+      <div class="modal-actions">
+        <button class="btn btn-sec btn-sm" type="button" id="btn-fechar-modal-loja">Cancelar</button>
+        <button class="btn btn-ok btn-sm" type="button" id="btn-salvar-modal-loja">Salvar Alterações</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Registrar Pagamento de Assinatura -->
+  <div id="modal-registrar-pagamento" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-pagamento">
+    <div class="modal-card">
+      <h2 id="titulo-modal-pagamento">Registrar Pagamento de Assinatura</h2>
+      <p class="muted" style="margin-bottom:14px;">Ao confirmar o pagamento, ele entra no faturamento mensal/anual e atualiza o vencimento da assinatura.</p>
+
+      <label for="pag-barbearia-id">Barbearia</label>
+      <select id="pag-barbearia-id"></select>
+
+      <div class="grid-2">
+        <div>
+          <label for="pag-valor">Valor Pago (R$)</label>
+          <input id="pag-valor" type="number" step="0.01" min="0" required />
+        </div>
+        <div>
+          <label for="pag-data">Data do Pagamento</label>
+          <input id="pag-data" type="date" required />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="pag-metodo">Método de Pagamento</label>
+          <select id="pag-metodo">
+            <option value="PIX">PIX</option>
+            <option value="Transferência">Transferência</option>
+            <option value="Cartão">Cartão</option>
+            <option value="Dinheiro">Dinheiro</option>
+          </select>
+        </div>
+        <div>
+          <label for="pag-novo-vencimento">Novo Vencimento da Assinatura</label>
+          <input id="pag-novo-vencimento" type="date" />
+        </div>
+      </div>
+
+      <label for="pag-observacao">Observação (opcional)</label>
+      <input id="pag-observacao" type="text" placeholder="Ex.: Comprovante PIX recebido" />
+
+      <div id="erro-modal-pagamento" class="msg-err" role="alert"></div>
+
+      <div class="modal-actions">
+        <button class="btn btn-sec btn-sm" type="button" id="btn-fechar-modal-pagamento">Cancelar</button>
+        <button class="btn btn-ok btn-sm" type="button" id="btn-confirmar-pagamento">Confirmar Pagamento</button>
+      </div>
+    </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
