@@ -1,6 +1,7 @@
 /* ==========================================================================
-   admin.js — Painel do Barbeiro com login, vínculo ao link (?loja=slug)
-   e alteração de senha provisória
+   admin.js — Painel exclusivo de cada barbearia (isolamento por loja,
+   faturamento, comissões, desempenho dos barbeiros, horários, serviços,
+   agendamentos, clientes, histórico e relatórios)
    ========================================================================== */
 (function () {
   "use strict";
@@ -9,11 +10,13 @@
 
   let barbeariasLista = [];
   let barbeariaAtual = null;
+  let barbeirosLista = [];
   let servicosLista = [];
   let agendamentosLista = [];
   let clientesLista = [];
   let agendamentoEmEdicao = null;
   let servicoEmEdicao = null;
+  let barbeiroEmEdicao = null;
   let trocaSenhaObrigatoria = false;
 
   const aviso = criarFeedback("feedback-admin", "erro-admin");
@@ -87,29 +90,406 @@
   function fecharModalDesconto() { agendamentoEmEdicao = null; fecharModal("modal-desconto"); }
   function fecharHistoricoModal() { fecharModal("modal-historico"); }
   function fecharModalServico() { servicoEmEdicao = null; fecharModal("modal-servico"); }
+  function fecharModalBarbeiro() { barbeiroEmEdicao = null; fecharModal("modal-barbeiro"); }
 
+  function barbeiroPorId(id) {
+    return barbeirosLista.find((b) => String(b.id) === String(id)) || null;
+  }
+
+  function percentualComissaoAgendamento(ag) {
+    if (ag?.comissao_percentual !== undefined && ag?.comissao_percentual !== null && !Number.isNaN(Number(ag.comissao_percentual))) {
+      return Number(ag.comissao_percentual);
+    }
+    const barb = barbeiroPorId(ag?.barbeiro_id);
+    if (barb && barb.comissao_percentual !== undefined && barb.comissao_percentual !== null) {
+      return Number(barb.comissao_percentual);
+    }
+    return Number(barbeariaAtual?.comissao_padrao_percentual ?? 50);
+  }
+
+  function valorComissaoAgendamento(ag, valorFinalCalc = null) {
+    const baseFinal = valorFinalCalc !== null ? Number(valorFinalCalc) : agValorFinal(ag);
+    if (normalizarStatus(ag?.status) !== "finalizado") return 0;
+    if (ag?.valor_comissao !== undefined && ag?.valor_comissao !== null && Number(ag.valor_comissao) > 0) {
+      return Number(ag.valor_comissao);
+    }
+    const pct = percentualComissaoAgendamento(ag);
+    return Number(((baseFinal * pct) / 100).toFixed(2));
+  }
+
+  function nomeBarbeiroAgendamento(ag) {
+    if (ag?.barbeiro_nome) return ag.barbeiro_nome;
+    const barb = barbeiroPorId(ag?.barbeiro_id);
+    return barb?.nome || "Não atribuído";
+  }
+
+  /* ---------- Período e Relatórios / Faturamento / Comissões ---------- */
+  function dentroDoPeriodo(dataStr, periodo) {
+    const iso = String(dataStr || "").slice(0, 10);
+    if (!periodo || periodo === "todos") return true;
+    const bsb = obterTempoBrasilia();
+    const [anoAtual, mesAtual] = bsb.isoDate.split("-");
+    if (periodo === "hoje") return iso === bsb.isoDate;
+    if (periodo === "mes_atual") return iso.startsWith(`${anoAtual}-${mesAtual}-`);
+    if (periodo === "ano_atual") return iso.startsWith(`${anoAtual}-`);
+    return true;
+  }
+
+  function obterAgendamentosFiltradosRelatorio() {
+    const periodo = $("filtro-periodo-relatorio")?.value || "todos";
+    const barbeiroFiltro = $("filtro-barbeiro-relatorio")?.value || "todos";
+
+    return agendamentosLista.filter((ag) => {
+      if (!dentroDoPeriodo(agData(ag), periodo)) return false;
+      if (barbeiroFiltro !== "todos") {
+        if (barbeiroFiltro === "sem_barbeiro") {
+          if (ag.barbeiro_id) return false;
+        } else if (String(ag.barbeiro_id || "") !== String(barbeiroFiltro)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }
+
+  function atualizarRelatoriosEComissoes() {
+    const lista = obterAgendamentosFiltradosRelatorio();
+
+    let faturamento = 0;
+    let totalComissoes = 0;
+    let qtdFinalizados = 0;
+    let qtdPendentes = 0;
+    let qtdCancelados = 0;
+
+    const statsPorBarbeiro = new Map();
+    for (const b of barbeirosLista) {
+      statsPorBarbeiro.set(String(b.id), {
+        id: b.id,
+        nome: b.nome,
+        telefone: b.telefone || "-",
+        especialidade: b.especialidade || "-",
+        comissaoPct: Number(b.comissao_percentual ?? 50),
+        ativo: b.ativo !== false,
+        atendimentos: 0,
+        faturamento: 0,
+        comissao: 0
+      });
+    }
+
+    for (const ag of lista) {
+      const st = normalizarStatus(ag.status);
+      const valorFinal = agValorFinal(ag);
+
+      if (st === "finalizado") {
+        qtdFinalizados += 1;
+        faturamento += valorFinal;
+        const com = valorComissaoAgendamento(ag, valorFinal);
+        totalComissoes += com;
+
+        const bId = ag.barbeiro_id ? String(ag.barbeiro_id) : "";
+        if (bId && statsPorBarbeiro.has(bId)) {
+          const item = statsPorBarbeiro.get(bId);
+          item.atendimentos += 1;
+          item.faturamento += valorFinal;
+          item.comissao += com;
+        }
+      } else if (st === "cancelado") {
+        qtdCancelados += 1;
+      } else {
+        qtdPendentes += 1;
+      }
+    }
+
+    const receitaLiquida = Math.max(0, faturamento - totalComissoes);
+
+    if ($("metric-faturamento-barbearia")) $("metric-faturamento-barbearia").textContent = `R$ ${formatarMoeda(faturamento)}`;
+    if ($("metric-qtd-atendimentos")) $("metric-qtd-atendimentos").textContent = String(qtdFinalizados);
+    if ($("metric-total-comissoes")) $("metric-total-comissoes").textContent = `R$ ${formatarMoeda(totalComissoes)}`;
+    if ($("metric-receita-liquida")) $("metric-receita-liquida").textContent = `R$ ${formatarMoeda(receitaLiquida)}`;
+    if ($("metric-status-resumo")) {
+      $("metric-status-resumo").textContent = `${qtdPendentes} pendente(s) • ${qtdCancelados} cancelado(s)`;
+    }
+
+    renderizarTabelaBarbeiros(Array.from(statsPorBarbeiro.values()));
+  }
+
+  function renderizarTabelaBarbeiros(statsLista) {
+    const tbody = $("corpo-tabela-barbeiros");
+    if (!tbody) return;
+
+    if (!statsLista.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="muted">Nenhum barbeiro cadastrado nesta barbearia ainda.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = statsLista.map((st) => {
+      const id = escaparAttr(st.id);
+      const badgeAtivo = st.ativo
+        ? `<span class="badge-status badge-finalizado">Ativo</span>`
+        : `<span class="badge-status badge-cancelado">Inativo</span>`;
+
+      return `
+        <tr>
+          <td>
+            <strong>${escaparHtml(st.nome)}</strong> ${badgeAtivo}
+            <div class="muted">${escaparHtml(st.especialidade)} • ${escaparHtml(st.telefone)}</div>
+          </td>
+          <td><strong>${formatarMoeda(st.comissaoPct)}%</strong></td>
+          <td><strong>${st.atendimentos}</strong></td>
+          <td><strong>R$ ${formatarMoeda(st.faturamento)}</strong></td>
+          <td><strong style="color:var(--warn);">R$ ${formatarMoeda(st.comissao)}</strong></td>
+          <td>
+            <div class="row-acoes">
+              <button class="btn btn-sm" type="button" data-acao="editar-barbeiro" data-id="${id}">Editar</button>
+              <button class="btn btn-del btn-sm" type="button" data-acao="excluir-barbeiro" data-id="${id}">Excluir</button>
+            </div>
+          </td>
+        </tr>`;
+    }).join("");
+  }
+
+  function preencherSelectsBarbeiros() {
+    const filtroSel = $("filtro-barbeiro-relatorio");
+    const modalSel = $("select-barbeiro-agendamento");
+    const valorFiltroAtual = filtroSel?.value || "todos";
+
+    if (filtroSel) {
+      filtroSel.innerHTML =
+        `<option value="todos">Todos os barbeiros</option>` +
+        `<option value="sem_barbeiro">Sem barbeiro atribuído</option>` +
+        barbeirosLista.map((b) => `<option value="${escaparAttr(b.id)}">${escaparHtml(b.nome)}</option>`).join("");
+      if (Array.from(filtroSel.options).some((o) => o.value === valorFiltroAtual)) {
+        filtroSel.value = valorFiltroAtual;
+      }
+    }
+
+    if (modalSel) {
+      modalSel.innerHTML =
+        `<option value="">Sem barbeiro atribuído</option>` +
+        barbeirosLista
+          .filter((b) => b.ativo !== false)
+          .map((b) => `<option value="${escaparAttr(b.id)}">${escaparHtml(b.nome)} (${Number(b.comissao_percentual ?? 50)}%)</option>`)
+          .join("");
+    }
+  }
+
+  async function adicionarBarbeiro(event) {
+    event.preventDefault();
+    aviso.limpar();
+    if (!barbeariaAtual?.id) return aviso.erro("Nenhuma barbearia selecionada.");
+
+    const nome = $("nome-barbeiro-input").value.trim();
+    const telefone = $("telefone-barbeiro-input").value.trim();
+    const especialidade = $("especialidade-barbeiro-input").value.trim();
+    const comissaoPct = Number(String($("comissao-barbeiro-input").value || "50").replace(",", "."));
+
+    if (!nome) return aviso.erro("Informe o nome do barbeiro.");
+    if (Number.isNaN(comissaoPct) || comissaoPct < 0 || comissaoPct > 100) {
+      return aviso.erro("Informe um percentual de comissão entre 0% e 100%.");
+    }
+
+    const { error } = await inserirBarbeiro({
+      barbearia_id: barbeariaAtual.id,
+      nome,
+      telefone: telefone || null,
+      especialidade: especialidade || null,
+      comissao_percentual: comissaoPct,
+      ativo: true
+    });
+
+    if (error) return aviso.erro("Erro ao adicionar barbeiro: " + error.message);
+
+    $("form-novo-barbeiro").reset();
+    $("comissao-barbeiro-input").value = "50";
+    aviso.ok(`Barbeiro "${nome}" adicionado à equipe.`);
+    await carregarBarbeiros();
+  }
+
+  function abrirModalBarbeiro(id) {
+    const b = barbeiroPorId(id);
+    if (!b) return;
+    barbeiroEmEdicao = b;
+    $("erro-modal-barbeiro").textContent = "";
+    $("edit-barbeiro-nome").value = b.nome || "";
+    $("edit-barbeiro-telefone").value = b.telefone || "";
+    $("edit-barbeiro-especialidade").value = b.especialidade || "";
+    $("edit-barbeiro-comissao").value = String(b.comissao_percentual ?? 50);
+    $("edit-barbeiro-ativo").value = String(b.ativo !== false);
+    abrirModal("modal-barbeiro");
+  }
+
+  async function salvarBarbeiroEditado() {
+    if (!barbeiroEmEdicao) return;
+    $("erro-modal-barbeiro").textContent = "";
+
+    const nome = $("edit-barbeiro-nome").value.trim();
+    const telefone = $("edit-barbeiro-telefone").value.trim();
+    const especialidade = $("edit-barbeiro-especialidade").value.trim();
+    const comissaoPct = Number(String($("edit-barbeiro-comissao").value || "0").replace(",", "."));
+    const ativo = $("edit-barbeiro-ativo").value === "true";
+
+    if (!nome) {
+      $("erro-modal-barbeiro").textContent = "Informe o nome do barbeiro.";
+      return;
+    }
+    if (Number.isNaN(comissaoPct) || comissaoPct < 0 || comissaoPct > 100) {
+      $("erro-modal-barbeiro").textContent = "Comissão deve estar entre 0% e 100%.";
+      return;
+    }
+
+    const { error } = await atualizarBarbeiro(barbeiroEmEdicao.id, {
+      nome,
+      telefone: telefone || null,
+      especialidade: especialidade || null,
+      comissao_percentual: comissaoPct,
+      ativo
+    });
+
+    if (error) {
+      $("erro-modal-barbeiro").textContent = "Erro ao atualizar barbeiro: " + error.message;
+      return;
+    }
+
+    fecharModalBarbeiro();
+    aviso.ok(`Dados de "${nome}" atualizados.`);
+    await carregarBarbeiros();
+  }
+
+  async function removerBarbeiro(id) {
+    if (!window.confirm("Deseja remover este barbeiro da equipe?")) return;
+    aviso.limpar();
+    const { error } = await excluirBarbeiro(id);
+    if (error) return aviso.erro("Erro ao excluir barbeiro: " + error.message);
+    aviso.ok("Barbeiro removido.");
+    await carregarBarbeiros();
+  }
+
+  async function carregarBarbeiros() {
+    if (!barbeariaAtual?.id) return;
+    const { data, error } = await listarBarbeiros(barbeariaAtual.id);
+    if (!error) {
+      barbeirosLista = Array.isArray(data) ? data : [];
+    }
+    preencherSelectsBarbeiros();
+    atualizarRelatoriosEComissoes();
+  }
+
+  /* ---------- Horários de Funcionamento ---------- */
+  function carregarCamposHorarios() {
+    const cfg = barbeariaAtual?.horarios_funcionamento || {};
+    $("hora-abertura-input").value = cfg.abertura || "08:00";
+    $("hora-fechamento-input").value = cfg.fechamento || "19:30";
+    $("intervalo-minutos-select").value = String(cfg.intervalo || 30);
+    $("horarios-bloqueados-input").value = Array.isArray(cfg.bloqueados) ? cfg.bloqueados.join(", ") : "";
+  }
+
+  async function salvarHorariosBarbearia(event) {
+    event.preventDefault();
+    aviso.limpar();
+    if (!barbeariaAtual?.id) return aviso.erro("Nenhuma barbearia selecionada.");
+
+    const abertura = $("hora-abertura-input").value;
+    const fechamento = $("hora-fechamento-input").value;
+    const intervalo = Number($("intervalo-minutos-select").value || 30);
+    const bloqueados = String($("horarios-bloqueados-input").value || "")
+      .split(",")
+      .map((h) => h.trim())
+      .filter((h) => /^\d{2}:\d{2}$/.test(h));
+
+    if (!abertura || !fechamento || horaParaMinutos(fechamento) <= horaParaMinutos(abertura)) {
+      return aviso.erro("O horário de fechamento deve ser posterior ao de abertura.");
+    }
+
+    const horariosConfig = {
+      abertura,
+      fechamento,
+      intervalo,
+      bloqueados
+    };
+
+    const { error } = await atualizarBarbearia(barbeariaAtual.id, {
+      horarios_funcionamento: horariosConfig
+    });
+
+    if (error) return aviso.erro("Erro ao salvar horários: " + error.message);
+
+    barbeariaAtual.horarios_funcionamento = horariosConfig;
+    aviso.ok("Horários de funcionamento salvos para esta barbearia.");
+  }
+
+  /* ---------- Exportação CSV e Impressão de Relatório ---------- */
+  function exportarRelatorioCsv() {
+    const lista = obterAgendamentosFiltradosRelatorio();
+    const linhas = [
+      ["Data", "Hora", "Cliente", "Telefone", "Servico", "Barbeiro", "Valor Final (R$)", "Comissao (R$)", "Status"].join(";")
+    ];
+
+    for (const ag of lista) {
+      const valorFinal = agValorFinal(ag);
+      const com = valorComissaoAgendamento(ag, valorFinal);
+      const cols = [
+        agData(ag),
+        agHora(ag),
+        agNome(ag),
+        agTelefone(ag),
+        agServico(ag),
+        nomeBarbeiroAgendamento(ag),
+        formatarMoeda(valorFinal),
+        formatarMoeda(com),
+        normalizarStatus(ag.status)
+      ].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`);
+      linhas.push(cols.join(";"));
+    }
+
+    const blob = new Blob(["\uFEFF" + linhas.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const slug = barbeariaAtual?.slug || "barbearia";
+    a.href = url;
+    a.download = `relatorio-${slug}-${obterTempoBrasilia().isoDate}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  /* ---------- Desconto, Barbeiro e Status dos Agendamentos ---------- */
   function calcularValoresDesconto(valorServico, tipo, entrada) {
     const base = Math.max(0, Number(valorServico || 0));
     const qtd = Math.max(0, Number(entrada || 0));
     const descontoReais = Number((tipo === "percentual" ? (base * Math.min(100, qtd)) / 100 : Math.min(base, qtd)).toFixed(2));
-    return { base, descontoReais, valorFinal: Number(Math.max(0, base - descontoReais).toFixed(2)) };
+    const valorFinal = Number(Math.max(0, base - descontoReais).toFixed(2));
+    const barbId = $("select-barbeiro-agendamento")?.value || "";
+    const barb = barbeiroPorId(barbId);
+    const comissaoPct = barb ? Number(barb.comissao_percentual ?? 50) : Number(barbeariaAtual?.comissao_padrao_percentual ?? 50);
+    const valorComissao = Number(((valorFinal * comissaoPct) / 100).toFixed(2));
+    return { base, descontoReais, valorFinal, comissaoPct, valorComissao };
   }
 
   function atualizarResumoModal() {
     if (!agendamentoEmEdicao) return;
     const tipo = $("tipo-desconto").value;
     $("label-entrada-desconto").textContent = tipo === "percentual" ? "Percentual de Desconto (%)" : "Valor do Desconto (R$)";
-    const { base, descontoReais, valorFinal } = calcularValoresDesconto(agendamentoEmEdicao.valorBase, tipo, $("valor-entrada-desconto").value);
+    const { base, descontoReais, valorFinal, comissaoPct, valorComissao } = calcularValoresDesconto(
+      agendamentoEmEdicao.valorBase,
+      tipo,
+      $("valor-entrada-desconto").value
+    );
     $("resumo-valor-servico").textContent = formatarMoeda(base);
     $("resumo-valor-desconto").textContent = formatarMoeda(descontoReais);
     $("resumo-valor-final").textContent = formatarMoeda(valorFinal);
+    if ($("resumo-comissao-pct")) $("resumo-comissao-pct").textContent = formatarMoeda(comissaoPct);
+    if ($("resumo-valor-comissao")) $("resumo-valor-comissao").textContent = formatarMoeda(valorComissao);
   }
 
   function abrirModalDesconto(agendamentoId) {
     const ag = agendamentosLista.find((item) => String(item.id) === String(agendamentoId));
     if (!ag) return;
-    agendamentoEmEdicao = { id: ag.id, valorBase: agValorBase(ag) };
+    agendamentoEmEdicao = { id: ag.id, valorBase: agValorBase(ag), status: ag.status };
     $("cliente-modal-desconto").textContent = `Cliente: ${agNome(ag)} — Serviço: ${agServico(ag)}`;
+    if ($("select-barbeiro-agendamento")) {
+      $("select-barbeiro-agendamento").value = ag.barbeiro_id ? String(ag.barbeiro_id) : "";
+    }
     $("tipo-desconto").value = "valor";
     $("valor-entrada-desconto").value = String(Number(ag.desconto ?? 0));
     atualizarResumoModal();
@@ -119,26 +499,51 @@
   async function salvarDescontoNoBanco() {
     if (!agendamentoEmEdicao) return;
     aviso.limpar();
-    const { base, descontoReais, valorFinal } = calcularValoresDesconto(
-      agendamentoEmEdicao.valorBase, $("tipo-desconto").value, $("valor-entrada-desconto").value
+
+    const { base, descontoReais, valorFinal, comissaoPct, valorComissao } = calcularValoresDesconto(
+      agendamentoEmEdicao.valorBase,
+      $("tipo-desconto").value,
+      $("valor-entrada-desconto").value
     );
-    const { error } = await atualizarAgendamento(agendamentoEmEdicao.id, { valor_servico: base, desconto: descontoReais, valor_final: valorFinal });
-    if (error) return aviso.erro("Erro ao salvar desconto: " + error.message);
-    aviso.ok(`Desconto de R$ ${formatarMoeda(descontoReais)} aplicado. Valor final: R$ ${formatarMoeda(valorFinal)}.`);
+
+    const barbId = $("select-barbeiro-agendamento")?.value || null;
+    const barb = barbId ? barbeiroPorId(barbId) : null;
+
+    const { error } = await atualizarAgendamento(agendamentoEmEdicao.id, {
+      valor_servico: base,
+      desconto: descontoReais,
+      valor_final: valorFinal,
+      barbeiro_id: barb ? barb.id : null,
+      barbeiro_nome: barb ? barb.nome : null,
+      comissao_percentual: comissaoPct,
+      valor_comissao: normalizarStatus(agendamentoEmEdicao.status) === "finalizado" ? valorComissao : 0
+    });
+
+    if (error) return aviso.erro("Erro ao salvar alterações: " + error.message);
+    aviso.ok(`Agendamento atualizado (Valor final: R$ ${formatarMoeda(valorFinal)}).`);
     fecharModalDesconto();
     await carregarAgendamentosEClientes();
   }
 
   async function alterarStatusAgendamento(agendamentoId, novoStatus) {
     aviso.limpar();
-    const patch = { status: novoStatus };
+    const ag = agendamentosLista.find((item) => String(item.id) === String(agendamentoId));
+    const valorFinal = ag ? agValorFinal(ag) : 0;
+    const pct = ag ? percentualComissaoAgendamento(ag) : Number(barbeariaAtual?.comissao_padrao_percentual ?? 50);
+
+    const patch = {
+      status: novoStatus,
+      comissao_percentual: pct,
+      valor_comissao: novoStatus === "finalizado" ? Number(((valorFinal * pct) / 100).toFixed(2)) : 0
+    };
     if (novoStatus === "finalizado") patch.finalizado_em = new Date().toISOString();
     if (novoStatus === "cancelado") patch.cancelado_em = new Date().toISOString();
+
     const { error } = await atualizarAgendamento(agendamentoId, patch);
     if (error) return aviso.erro("Erro ao atualizar status: " + error.message);
     aviso.ok(novoStatus === "cancelado"
       ? "Agendamento cancelado — o horário voltou a ficar disponível e consta no histórico do cliente."
-      : "Serviço marcado como finalizado no histórico do cliente.");
+      : "Serviço marcado como finalizado no histórico, faturamento e comissões.");
     await carregarAgendamentosEClientes();
   }
 
@@ -156,9 +561,10 @@
     $("corpo-modal-historico").innerHTML = agsCliente.length
       ? agsCliente.map((ag) => {
           const hr = agHora(ag);
+          const barbNome = nomeBarbeiroAgendamento(ag);
           return `<tr>
             <td><strong>${escaparHtml(agData(ag))}</strong> ${hr ? `• ${escaparHtml(hr)}` : ""}</td>
-            <td>${escaparHtml(agServico(ag))}</td>
+            <td><div>${escaparHtml(agServico(ag))}</div><div class="muted">Barbeiro: ${escaparHtml(barbNome)}</div></td>
             <td><strong>R$ ${formatarMoeda(agValorFinal(ag))}</strong></td>
             <td>${badgeStatusHtml(ag.status)}</td>
           </tr>`;
@@ -216,7 +622,7 @@
     }
     const { data, error } = await listarServicos(barbeariaAtual.slug);
     if (error) {
-      tbody.innerHTML = `<tr><td colspan="3" class="msg-err">Erro ao carregar cortes: ${escaparHtml(error.message)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="3" class="msg-err">Erro ao carregar serviços: ${escaparHtml(error.message)}</td></tr>`;
       return;
     }
 
@@ -233,24 +639,24 @@
               </div>
             </td>
           </tr>`).join("")
-      : `<tr><td colspan="3" class="muted">Nenhum corte cadastrado ainda. Adicione acima para aparecer no início do agendamento.</td></tr>`;
+      : `<tr><td colspan="3" class="muted">Nenhum serviço cadastrado ainda. Adicione acima para aparecer no agendamento.</td></tr>`;
   }
 
   async function adicionarServico(event) {
     event.preventDefault();
     aviso.limpar();
-    if (!barbeariaAtual?.slug) return aviso.erro("Selecione uma barbearia antes de adicionar um corte.");
+    if (!barbeariaAtual?.slug) return aviso.erro("Selecione uma barbearia antes de adicionar um serviço.");
 
     const nome = $("nome-servico-input").value.trim();
     const valor = Number(String($("valor-servico-input").value).replace(",", "."));
     if (!nome || Number.isNaN(valor) || valor < 0) return aviso.erro("Informe um nome válido e um valor maior ou igual a zero.");
 
     const { error } = await inserirServico(barbeariaAtual.slug, nome, Number(valor.toFixed(2)));
-    if (error) return aviso.erro("Erro ao salvar corte: " + error.message);
+    if (error) return aviso.erro("Erro ao salvar serviço: " + error.message);
 
     $("nome-servico-input").value = "";
     $("valor-servico-input").value = "";
-    aviso.ok(`Corte "${nome}" (R$ ${formatarMoeda(valor)}) adicionado ao início do agendamento.`);
+    aviso.ok(`Serviço "${nome}" (R$ ${formatarMoeda(valor)}) adicionado.`);
     await carregarServicos();
   }
 
@@ -277,20 +683,20 @@
     aviso.limpar();
     const { error } = await atualizarServico(servicoEmEdicao.id, { nome, valor: Number(valor.toFixed(2)) });
     if (error) {
-      $("erro-modal-servico").textContent = "Erro ao atualizar corte: " + error.message;
+      $("erro-modal-servico").textContent = "Erro ao atualizar serviço: " + error.message;
       return;
     }
     fecharModalServico();
-    aviso.ok(`Corte "${nome}" atualizado para R$ ${formatarMoeda(valor)}.`);
+    aviso.ok(`Serviço "${nome}" atualizado para R$ ${formatarMoeda(valor)}.`);
     await carregarServicos();
   }
 
   async function removerServico(id) {
-    if (!window.confirm("Deseja remover este corte do agendamento?")) return;
+    if (!window.confirm("Deseja remover este serviço do agendamento?")) return;
     aviso.limpar();
     const { error } = await excluirServico(id);
-    if (error) return aviso.erro("Erro ao excluir corte: " + error.message);
-    aviso.ok("Corte removido com sucesso.");
+    if (error) return aviso.erro("Erro ao excluir serviço: " + error.message);
+    aviso.ok("Serviço removido com sucesso.");
     await carregarServicos();
   }
 
@@ -317,7 +723,7 @@
   async function carregarAgendamentosEClientes() {
     const tbody = $("corpo-tabela-agendamentos");
     if (!barbeariaAtual?.id) {
-      tbody.innerHTML = `<tr><td colspan="5" class="muted">Nenhuma barbearia selecionada.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="muted">Nenhuma barbearia selecionada.</td></tr>`;
       return;
     }
 
@@ -328,8 +734,9 @@
 
     clientesLista = clis || [];
     if (error) {
-      tbody.innerHTML = `<tr><td colspan="5" class="msg-err">Erro ao carregar agendamentos: ${escaparHtml(error.message)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="msg-err">Erro ao carregar agendamentos: ${escaparHtml(error.message)}</td></tr>`;
       renderizarTabelaClientes();
+      atualizarRelatoriosEComissoes();
       return;
     }
 
@@ -340,33 +747,42 @@
           const valorFinal = Number(ag.valor_final ?? Math.max(0, valorServico - Number(ag.desconto ?? 0)));
           const st = normalizarStatus(ag.status);
           const dtHora = [agData(ag), agHora(ag)].filter(Boolean).join(" • ");
+          const barbNome = nomeBarbeiroAgendamento(ag);
+          const comissaoVal = valorComissaoAgendamento(ag, valorFinal);
           const id = escaparAttr(ag.id);
+
           return `
             <tr>
               <td><strong>${escaparHtml(agNome(ag))}</strong><div class="muted">${escaparHtml(agTelefone(ag))}</div></td>
               <td><div>${escaparHtml(agServico(ag))}</div><div class="muted">${escaparHtml(dtHora)}</div></td>
+              <td>
+                <div><strong>${escaparHtml(barbNome)}</strong></div>
+                <div class="muted">Comissão: R$ ${formatarMoeda(comissaoVal)}</div>
+              </td>
               <td><strong>R$ ${formatarMoeda(valorFinal)}</strong></td>
               <td>${badgeStatusHtml(st)}</td>
               <td>
                 <div class="row-acoes">
                   ${st !== "finalizado" ? `<button class="btn btn-ok btn-sm" type="button" data-acao="finalizar" data-id="${id}">Finalizar</button>` : ""}
                   ${st !== "cancelado" ? `<button class="btn btn-del btn-sm" type="button" data-acao="cancelar" data-id="${id}">Cancelar</button>` : ""}
-                  <button class="btn btn-sec btn-sm" type="button" data-acao="desconto" data-id="${id}">Desconto</button>
+                  <button class="btn btn-sec btn-sm" type="button" data-acao="desconto" data-id="${id}">Editar / Desconto</button>
                 </div>
               </td>
             </tr>`;
         }).join("")
-      : `<tr><td colspan="5" class="muted">Nenhum agendamento encontrado para esta barbearia.</td></tr>`;
+      : `<tr><td colspan="6" class="muted">Nenhum agendamento encontrado para esta barbearia.</td></tr>`;
 
     renderizarTabelaClientes();
+    atualizarRelatoriosEComissoes();
   }
 
   async function carregarDadosBarbeariaAtual() {
     if (!barbeariaAtual) return;
     $("link-agendamento").href = linkPagina("index.html", barbeariaAtual.slug);
     $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • Mensalidade: ${barbeariaAtual.status_mensalidade || "pendente"}`;
+    carregarCamposHorarios();
     if (verificarLiberacaoBarbearia(barbeariaAtual)) {
-      await Promise.all([carregarServicos(), carregarAgendamentosEClientes()]);
+      await Promise.all([carregarBarbeiros(), carregarServicos(), carregarAgendamentosEClientes()]);
     }
   }
 
@@ -511,11 +927,12 @@
     }
     limparSessaoSalva();
     barbeariaAtual = null;
+    barbeirosLista = [];
     servicosLista = [];
     agendamentosLista = [];
     clientesLista = [];
     $("form-login-barbeiro").reset();
-    $("subtitulo-barbearia").textContent = "Faça login com seu e-mail cadastrado e senha para acessar sua barbearia";
+    $("subtitulo-barbearia").textContent = "Faça login com seu e-mail cadastrado e senha para administrar sua barbearia";
     alternarVisibilidadeSecoes({ autenticado: false, trocarSenha: false, obrigatoria: false });
   }
 
@@ -589,11 +1006,23 @@
     await carregarDadosBarbeariaAtual();
   });
 
+  $("filtro-periodo-relatorio")?.addEventListener("change", atualizarRelatoriosEComissoes);
+  $("filtro-barbeiro-relatorio")?.addEventListener("change", atualizarRelatoriosEComissoes);
+  $("btn-exportar-relatorio")?.addEventListener("click", exportarRelatorioCsv);
+  $("btn-imprimir-relatorio")?.addEventListener("click", () => window.print());
+
+  $("form-novo-barbeiro")?.addEventListener("submit", adicionarBarbeiro);
+  $("btn-fechar-barbeiro")?.addEventListener("click", fecharModalBarbeiro);
+  $("btn-salvar-barbeiro")?.addEventListener("click", salvarBarbeiroEditado);
+
+  $("form-horarios-barbearia")?.addEventListener("submit", salvarHorariosBarbearia);
+
   $("form-novo-servico").addEventListener("submit", adicionarServico);
   $("filtro-cliente-admin").addEventListener("input", renderizarTabelaClientes);
   $("filtro-status-historico").addEventListener("change", renderizarTabelaClientes);
   $("btn-recarregar-admin").addEventListener("click", carregarDadosBarbeariaAtual);
 
+  $("select-barbeiro-agendamento")?.addEventListener("change", atualizarResumoModal);
   $("tipo-desconto").addEventListener("change", atualizarResumoModal);
   $("valor-entrada-desconto").addEventListener("input", atualizarResumoModal);
   $("btn-fechar-modal").addEventListener("click", fecharModalDesconto);
@@ -601,6 +1030,13 @@
   $("btn-fechar-historico").addEventListener("click", fecharHistoricoModal);
   $("btn-fechar-servico").addEventListener("click", fecharModalServico);
   $("btn-salvar-servico").addEventListener("click", salvarServicoEditado);
+
+  $("corpo-tabela-barbeiros")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-acao]");
+    if (!btn) return;
+    if (btn.dataset.acao === "editar-barbeiro") abrirModalBarbeiro(btn.dataset.id);
+    else if (btn.dataset.acao === "excluir-barbeiro") removerBarbeiro(btn.dataset.id);
+  });
 
   $("corpo-tabela-agendamentos").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-acao]");
@@ -623,10 +1059,22 @@
     if (btn) abrirHistoricoModal(btn.dataset.tel);
   });
 
-  [["modal-desconto", fecharModalDesconto], ["modal-historico", fecharHistoricoModal], ["modal-servico", fecharModalServico]]
-    .forEach(([id, fechar]) => $(id).addEventListener("click", (e) => { if (e.target.id === id) fechar(); }));
+  [
+    ["modal-desconto", fecharModalDesconto],
+    ["modal-historico", fecharHistoricoModal],
+    ["modal-servico", fecharModalServico],
+    ["modal-barbeiro", fecharModalBarbeiro]
+  ].forEach(([id, fechar]) => {
+    $(id)?.addEventListener("click", (e) => { if (e.target.id === id) fechar(); });
+  });
+
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { fecharModalDesconto(); fecharHistoricoModal(); fecharModalServico(); }
+    if (e.key === "Escape") {
+      fecharModalDesconto();
+      fecharHistoricoModal();
+      fecharModalServico();
+      fecharModalBarbeiro();
+    }
   });
 
   restaurarSessaoSeValida();
