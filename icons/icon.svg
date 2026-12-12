@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Agenda Barbearia">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#123B70" />
+      <stop offset="100%" stop-color="#1769AA" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bgGrad)" />
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#DBEAFE" stroke-width="14" opacity="0.28" />
+  <g fill="none" stroke="#F8FAFC" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="182" cy="336" r="40" />
+    <circle cx="330" cy="336" r="40" />
+    <path d="M210 304 L322 146" />
+    <path d="M302 304 L190 146" />
+    <circle cx="256" cy="238" r="10" fill="#F8FAFC" stroke="none" />
+  </g>
+</svg>
