@@ -98,8 +98,7 @@
   async function registrarAuditoriaVisualizacaoMaster(payload) {
     if (!window.db || !payload?.barbearia_id) return { data: null, error: null };
     try {
-      const res = await db.from("auditoria_acessos_master").insert([payload]).select().maybeSingle();
-      return res;
+      return await db.from("auditoria_acessos_master").insert([payload]).select().maybeSingle();
     } catch (err) {
       return { data: null, error: err };
     }
@@ -113,6 +112,38 @@
         .select("*")
         .order("acessado_em", { ascending: false })
         .limit(limite);
+      if (!res.error) return res;
+      return { data: [], error: res.error };
+    } catch (err) {
+      return { data: [], error: err };
+    }
+  }
+
+  /* ---------- Histórico de Atividades (Registro no Servidor + Consulta Master) ---------- */
+  async function registrarAcessoBarbearia(barbeariaId, usuarioEmail, acao = "Login e acesso ao painel da barbearia") {
+    if (!window.db || !barbeariaId) return;
+    try {
+      await db.rpc("registrar_acesso_barbearia", {
+        p_barbearia_id: barbeariaId,
+        p_usuario_email: usuarioEmail || null,
+        p_acao: acao
+      });
+    } catch (_) {}
+  }
+
+  async function listarHistoricoAtividades({ barbeariaId = null, tipoOperacao = null, limite = 300 } = {}) {
+    if (!window.db) return { data: [], error: new Error("Cliente Supabase não inicializado.") };
+    try {
+      let q = db
+        .from("historico_atividades")
+        .select("*")
+        .order("ocorrido_em", { ascending: false })
+        .limit(limite);
+
+      if (barbeariaId && barbeariaId !== "todas") q = q.eq("barbearia_id", barbeariaId);
+      if (tipoOperacao && tipoOperacao !== "todos") q = q.eq("tipo_operacao", tipoOperacao);
+
+      const res = await q;
       if (!res.error) return res;
       return { data: [], error: res.error };
     } catch (err) {
@@ -264,21 +295,6 @@
   async function buscarServicosCadastrados(slug) {
     if (!slug) return [];
     try {
-      const barbeariaId = await resolverBarbeariaIdPorSlug(slug);
-      if (barbeariaId) {
-        const { data, error } = await db
-          .from("servicos")
-          .select("id, barbearia_id, nome, descricao, preco, duracao_minutos, ativo")
-          .eq("barbearia_id", barbeariaId)
-          .order("nome", { ascending: true });
-
-        if (!error && Array.isArray(data) && data.length > 0) {
-          return data
-            .filter((i) => i.ativo !== false)
-            .map((i) => ({ nome: i.nome, preco: Number(i.preco ?? 0) }));
-        }
-      }
-
       const { data: legData, error: legErr } = await db
         .from("servicos_barbearia")
         .select("nome, valor, ativo")
@@ -297,49 +313,24 @@
   }
 
   async function listarServicos(slug) {
-    const barbeariaId = await resolverBarbeariaIdPorSlug(slug);
-    if (barbeariaId) {
-      const res = await db
-        .from("servicos")
-        .select("*")
-        .eq("barbearia_id", barbeariaId)
-        .order("nome", { ascending: true });
-      if (!res.error) {
-        return { ...res, data: (res.data || []).map(normalizarServicoRow) };
-      }
+    const res = await db
+      .from("servicos_barbearia")
+      .select("*")
+      .eq("barbearia_slug", slug)
+      .order("criado_em", { ascending: true });
+    if (!res.error) {
+      return { ...res, data: (res.data || []).map(normalizarServicoRow) };
     }
-    return db.from("servicos_barbearia").select("*").eq("barbearia_slug", slug).order("criado_em", { ascending: true });
+    return res;
   }
 
   async function inserirServico(slug, nome, valor) {
     const precoNum = Number(valor || 0);
-    const barbeariaId = await resolverBarbeariaIdPorSlug(slug);
-    if (barbeariaId) {
-      return db.from("servicos").insert([{
-        barbearia_id: barbeariaId,
-        nome,
-        preco: precoNum,
-        ativo: true
-      }]);
-    }
     return db.from("servicos_barbearia").insert([{ barbearia_slug: slug, nome, valor: precoNum, ativo: true }]);
   }
 
   async function inserirServicos(slug, lista) {
     if (!Array.isArray(lista) || lista.length === 0) return { data: [], error: null };
-    const barbeariaId = await resolverBarbeariaIdPorSlug(slug);
-    if (barbeariaId) {
-      return db.from("servicos").insert(
-        lista.map((s) => ({
-          barbearia_id: barbeariaId,
-          nome: s.nome,
-          descricao: s.descricao || "",
-          preco: Number(s.preco ?? s.valor ?? 0),
-          duracao_minutos: Number(s.duracao_minutos || 30),
-          ativo: s.ativo !== false
-        }))
-      );
-    }
     return db.from("servicos_barbearia").insert(
       lista.map((s) => ({
         barbearia_slug: slug,
@@ -352,18 +343,14 @@
 
   async function atualizarServico(id, patch) {
     const payload = { ...patch };
-    if (payload.valor !== undefined && payload.preco === undefined) {
-      payload.preco = Number(payload.valor);
-      delete payload.valor;
+    if (payload.preco !== undefined && payload.valor === undefined) {
+      payload.valor = Number(payload.preco);
+      delete payload.preco;
     }
-    const res = await db.from("servicos").update(payload).eq("id", id);
-    if (!res.error) return res;
-    return db.from("servicos_barbearia").update(patch).eq("id", id);
+    return db.from("servicos_barbearia").update(payload).eq("id", id);
   }
 
   async function excluirServico(id) {
-    const res = await db.from("servicos").delete().eq("id", id);
-    if (!res.error) return res;
     return db.from("servicos_barbearia").delete().eq("id", id);
   }
 
@@ -442,6 +429,8 @@
     atualizarBarbearia,
     registrarAuditoriaVisualizacaoMaster,
     listarAuditoriaVisualizacaoMaster,
+    registrarAcessoBarbearia,
+    listarHistoricoAtividades,
     listarBarbeiros,
     inserirBarbeiro,
     atualizarBarbeiro,
