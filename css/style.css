@@ -307,6 +307,58 @@ a.link-pill:hover { background: var(--primary); border-color: rgba(255, 255, 255
 .notif-status-pill.nao-lida { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
 .notif-status-pill.lida { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-border); }
 
+/* 5.2 MELHORIAS: DIAS DA SEMANA, WHATSAPP, PIX DINÂMICO E PWA --------------- */
+.dias-semana-grid {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;
+}
+.dia-check {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
+  border-radius: 10px; background: var(--bg-surface); border: 1px solid var(--border-blue);
+  font-size: 0.82rem; font-weight: 700; color: var(--navy); cursor: pointer; text-transform: none;
+  letter-spacing: 0; margin-bottom: 0;
+}
+.dia-check input[type="checkbox"] {
+  width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0; accent-color: var(--primary);
+}
+.btn-whats {
+  background: #16A34A; color: #FFFFFF !important; border-color: #15803D;
+}
+.btn-whats:hover:not(:disabled) { background: #15803D; }
+
+.pix-qr-box {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid var(--border-blue);
+  margin: 12px 0; text-align: center;
+}
+.pix-qr-box img { width: 180px; height: 180px; border-radius: 8px; border: 1px solid var(--border); }
+.pix-copia-cola {
+  width: 100%; font-family: monospace; font-size: 0.78rem; padding: 8px 10px;
+  border-radius: 8px; border: 1px solid var(--border); background: var(--bg-surface);
+  color: var(--navy); word-break: break-all; max-height: 82px; overflow-y: auto; text-align: left;
+}
+
+.btn-pwa-install {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 38px; padding: 7px 14px; border-radius: 10px;
+  background: var(--primary); color: #F8FAFC; border: 1px solid var(--primary);
+  font-size: 0.82rem; font-weight: 800; cursor: pointer; transition: background 0.16s ease;
+}
+.btn-pwa-install:hover { background: var(--primary-hover); }
+.page-panel .btn-pwa-install {
+  background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.32); min-height: 40px;
+}
+.page-panel .btn-pwa-install:hover { background: var(--primary); }
+
+.offline-banner {
+  position: fixed; bottom: 16px; left: 16px; z-index: 90;
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px;
+  border-radius: 10px; background: #B45309; color: #FFFFFF; font-size: 0.82rem;
+  font-weight: 700; box-shadow: var(--shadow-md);
+}
+.offline-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: #FEF3C7;
+}
+
 /* 6. RESPONSIVO ------------------------------------------------------------ */
 @media (max-width: 768px) {
   body { padding: 14px 12px 44px; }
