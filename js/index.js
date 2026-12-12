@@ -15,7 +15,6 @@
   let seguindoDiaAtual = true;
   let ultimaAssinaturaGrade = "";
 
-  /* ---------- Utilidades de tela ---------- */
   function atualizarRelogioBrasilia() {
     const bsb = obterTempoBrasilia();
     const [ano, mes, dia] = bsb.isoDate.split("-");
@@ -55,7 +54,6 @@
     $("motivo-bloqueio").textContent = motivo;
   }
 
-  /* ---------- Serviços e tabela de preços ---------- */
   function normalizarItensServico(lista) {
     return (lista || []).map((srv) => {
       const nome = typeof srv === "string" ? srv.trim() : String(srv?.nome || srv?.titulo || "").trim();
@@ -136,7 +134,6 @@
     renderizarTabelaPrecos(loja, itens);
   }
 
-  /* ---------- Horários ---------- */
   function filtrarHorariosDisponiveis(dataStr, ocupadosSet) {
     const bsb = obterTempoBrasilia();
     const ehHoje = dataStr === bsb.isoDate;
@@ -221,7 +218,6 @@
     }
   }
 
-  /* ---------- Histórico do cliente ---------- */
   async function carregarHistoricoCliente(telefoneRaw, exibirCard = false) {
     const telLimpo = limparTelefone(telefoneRaw);
     const boxStatus = $("box-status-cliente");
@@ -233,8 +229,6 @@
       return;
     }
 
-    // ATENÇÃO (privacidade): hoje isto baixa TODOS os agendamentos da loja e filtra aqui no navegador.
-    // Ideal: trocar por uma função RPC no Supabase que já devolva só o histórico deste telefone.
     const [{ data: cli }, { data: ags }] = await Promise.all([
       buscarClientePorTelefone(lojaAtual.id, telLimpo),
       listarAgendamentos(lojaAtual.id)
@@ -276,7 +270,6 @@
       : `<tr><td colspan="4" class="muted">Nenhum serviço anterior registrado para este telefone.</td></tr>`;
   }
 
-  /* ---------- Carregamento da barbearia ---------- */
   async function carregarLoja(apenasDados = false) {
     if (carregandoLoja) return;
     carregandoLoja = true;
@@ -333,7 +326,6 @@
     }
   }
 
-  /* ---------- Atualização em tempo real (relógio + virada de dia) ---------- */
   async function cicloTempoRealBrasilia() {
     const bsb = atualizarRelogioBrasilia();
     if (linkInvalido) return;
@@ -352,7 +344,6 @@
     carregarTabelaHorarios(true);
   }
 
-  /* ---------- Envio do agendamento ---------- */
   async function enviarAgendamento(e) {
     e.preventDefault();
     if (!lojaAtual && !linkInvalido) await carregarLoja(true);
@@ -381,23 +372,29 @@
     btn.disabled = true;
 
     try {
-      // Confere de novo se o horário continua livre (reduz conflito entre dois clientes).
-      // A garantia total exige um índice único no banco — veja o README.md.
       try {
         const ocupados = await buscarHorariosOcupados(lojaAtual.id, dataEscolhida);
         if (ocupados.has(horaEscolhida)) {
           mostrarStatus("Que pena, esse horário acabou de ser reservado. Escolha outro horário.", "err");
           return carregarTabelaHorarios(true);
         }
-      } catch (_) { /* se a checagem falhar, segue para o insert */ }
+      } catch (_) {}
 
       const clienteCadastrado = await garantirCadastroCliente(lojaAtual.id, nomeCliente, telCliente);
 
       const { error } = await inserirAgendamento({
-        loja_id: lojaAtual.id, barbearia_id: lojaAtual.id, cliente_id: clienteCadastrado?.id || null,
-        cliente_nome: nomeCliente, cliente_telefone: telCliente, servico: select.value,
-        data: dataEscolhida, hora: horaEscolhida, valor_servico: valorServico,
-        desconto: 0, valor_final: valorServico, status: "pendente"
+        loja_id: lojaAtual.id,
+        barbearia_id: lojaAtual.id,
+        cliente_id: clienteCadastrado?.id || null,
+        cliente_nome: nomeCliente,
+        cliente_telefone: telCliente,
+        servico: select.value,
+        data: dataEscolhida,
+        hora: horaEscolhida,
+        valor_servico: valorServico,
+        desconto: 0,
+        valor_final: valorServico,
+        status: "pendente"
       });
       if (error) return mostrarStatus("Erro ao gravar agendamento: " + error.message, "err");
 
@@ -414,7 +411,6 @@
     }
   }
 
-  /* ---------- Eventos ---------- */
   $("btn-copiar-link").addEventListener("click", async () => {
     const link = $("texto-link-individual").textContent;
     if (!link || link === "-") return;
@@ -433,7 +429,6 @@
   $("servico").addEventListener("change", atualizarDestaqueTabelaPrecos);
   ["change", "input", "blur"].forEach((ev) => $("data").addEventListener(ev, aoAlterarData));
 
-  // Delegação de eventos: um único listener por tabela (sem onclick inline)
   $("tabela-horarios-body").addEventListener("click", (e) => {
     const btn = e.target.closest(".hora-btn[data-hora]");
     if (btn) selecionarHora(btn.dataset.hora);
