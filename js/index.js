@@ -1,5 +1,7 @@
 /* ==========================================================================
    index.js — página pública de agendamento
+   (com escolha de barbeiro, duração de serviço, dias/feriados, WhatsApp e
+   autoatendimento de cancelamento pelo cliente)
    ========================================================================== */
 (function () {
   "use strict";
@@ -8,6 +10,7 @@
 
   let lojaAtual = null;
   let servicosCarregadosDaLoja = [];
+  let barbeirosPublicos = [];
   let linkInvalido = false;
   let carregandoLoja = false;
   let sincronizandoHorarios = false;
@@ -28,6 +31,13 @@
     if (!el) return;
     el.textContent = texto;
     el.className = "status " + tipo;
+  }
+
+  function mostrarStatusCancelamento(texto, tipo) {
+    const el = $("status-cancelamento-cliente");
+    if (!el) return;
+    el.textContent = texto;
+    el.className = tipo ? "status " + tipo : "status";
   }
 
   function montarLinkIndividual(slug) {
@@ -62,8 +72,20 @@
       if (!nome) return null;
       const rawPreco = typeof srv === "object" && srv !== null ? (srv.preco ?? srv.valor) : null;
       const temPreco = rawPreco != null && rawPreco !== "" && !Number.isNaN(Number(rawPreco));
-      return { nome, preco: temPreco ? Number(rawPreco) : null };
+      const duracao = typeof srv === "object" && srv !== null
+        ? Math.max(15, Number(srv.duracao_minutos ?? 30))
+        : 30;
+      return { nome, preco: temPreco ? Number(rawPreco) : null, duracao_minutos: duracao };
     }).filter(Boolean);
+  }
+
+  function duracaoServicoSelecionado() {
+    const select = $("servico");
+    const opt = select?.options?.[select.selectedIndex];
+    const attrDur = Number(opt?.getAttribute("data-duracao") || 0);
+    if (attrDur >= 15) return attrDur;
+    const item = servicosCarregadosDaLoja.find((i) => i.nome === select?.value);
+    return item?.duracao_minutos || 30;
   }
 
   function atualizarDestaqueTabelaPrecos() {
@@ -78,7 +100,7 @@
     boxTabela.classList.remove("hidden");
     const item = servicosCarregadosDaLoja.find((i) => i.nome === nomeSelecionado) || null;
     $("valor-servico-selecionado-texto").textContent = item
-      ? `${item.nome}: ${item.preco != null ? `R$ ${formatarMoeda(item.preco)}` : "A combinar"}`
+      ? `${item.nome} (${item.duracao_minutos || 30} min): ${item.preco != null ? `R$ ${formatarMoeda(item.preco)}` : "A combinar"}`
       : "-";
 
     document.querySelectorAll("#tabela-precos-body tr[data-servico]").forEach((tr) => {
@@ -106,10 +128,11 @@
 
     tbody.innerHTML = itens.map((item) => {
       const precoFmt = item.preco != null ? `R$ ${formatarMoeda(item.preco)}` : "Consultar na barbearia";
+      const durFmt = `${item.duracao_minutos || 30} min`;
       const attrNome = escaparAttr(item.nome);
       return `
         <tr data-servico="${attrNome}">
-          <td><strong>${escaparHtml(item.nome)}</strong></td>
+          <td><strong>${escaparHtml(item.nome)}</strong><div class="muted">${escaparHtml(durFmt)}</div></td>
           <td><span class="preco-valor">${precoFmt}</span></td>
           <td><button type="button" class="hora-btn" data-servico="${attrNome}">Selecionar</button></td>
         </tr>`;
@@ -128,12 +151,59 @@
 
     select.innerHTML = `<option value="">Selecione um serviço</option>` + itens.map((srv) => {
       const precoTexto = srv.preco != null ? ` — R$ ${formatarMoeda(srv.preco)}` : "";
+      const durTexto = srv.duracao_minutos ? ` (${srv.duracao_minutos} min)` : "";
       const dataPreco = srv.preco != null ? ` data-preco="${srv.preco}"` : "";
-      return `<option value="${escaparAttr(srv.nome)}"${dataPreco}>${escaparHtml(srv.nome)}${precoTexto}</option>`;
+      const dataDur = ` data-duracao="${srv.duracao_minutos || 30}"`;
+      return `<option value="${escaparAttr(srv.nome)}"${dataPreco}${dataDur}>${escaparHtml(srv.nome)}${durTexto}${precoTexto}</option>`;
     }).join("");
 
     if (valorAtual && Array.from(select.options).some((opt) => opt.value === valorAtual)) select.value = valorAtual;
     renderizarTabelaPrecos(loja, itens);
+  }
+
+  function preencherBarbeirosPublicos(lista) {
+    barbeirosPublicos = Array.isArray(lista) ? lista : [];
+    const box = $("box-barbeiro-agendamento");
+    const sel = $("barbeiro-agendamento");
+    if (!box || !sel) return;
+
+    const atual = sel.value || "";
+    if (!barbeirosPublicos.length) {
+      sel.innerHTML = `<option value="">Qualquer barbeiro disponível</option>`;
+      box.classList.add("hidden");
+      return;
+    }
+
+    sel.innerHTML =
+      `<option value="">Qualquer barbeiro disponível</option>` +
+      barbeirosPublicos.map((b) => {
+        const esp = b.especialidade ? ` — ${b.especialidade}` : "";
+        return `<option value="${escaparAttr(b.id)}">${escaparHtml(b.nome)}${escaparHtml(esp)}</option>`;
+      }).join("");
+
+    if (atual && Array.from(sel.options).some((o) => o.value === atual)) {
+      sel.value = atual;
+    }
+    box.classList.remove("hidden");
+  }
+
+  function verificarDiaAberto(dataStr) {
+    const cfg = lojaAtual?.horarios_funcionamento;
+    if (!cfg || !dataStr) return { aberto: true };
+
+    if (Array.isArray(cfg.datas_bloqueadas) && cfg.datas_bloqueadas.includes(dataStr)) {
+      return { aberto: false, motivo: "A barbearia estará fechada nesta data. Escolha outro dia." };
+    }
+
+    if (Array.isArray(cfg.dias_semana) && cfg.dias_semana.length > 0) {
+      const [a, m, d] = dataStr.split("-").map(Number);
+      const dow = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+      if (!cfg.dias_semana.map(Number).includes(dow)) {
+        return { aberto: false, motivo: "A barbearia não funciona neste dia da semana. Escolha outra data." };
+      }
+    }
+
+    return { aberto: true };
   }
 
   function obterGradeDaLoja() {
@@ -178,13 +248,15 @@
   function renderizarTabelaHorarios(disponiveis, forcarReset = false) {
     const tbody = $("tabela-horarios-body");
     const inputHora = $("hora");
-    const assinatura = `${$("data").value}|${disponiveis.join(",")}`;
+    const barbId = $("barbeiro-agendamento")?.value || "";
+    const duracao = duracaoServicoSelecionado();
+    const assinatura = `${$("data").value}|${barbId}|${duracao}|${disponiveis.join(",")}`;
     if (!forcarReset && assinatura === ultimaAssinaturaGrade) return;
     ultimaAssinaturaGrade = assinatura;
 
     if (forcarReset || !disponiveis.includes(inputHora.value)) inputHora.value = "";
     if (!disponiveis.length) {
-      tbody.innerHTML = `<tr><td colspan="3" class="muted">Sem horários disponíveis nesta data. Escolha outro dia.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="3" class="muted">Sem horários disponíveis nesta data. Escolha outro dia ou outro profissional.</td></tr>`;
       return;
     }
 
@@ -220,13 +292,21 @@
       if (!lojaAtual && !carregandoLoja) await carregarLoja(true);
       if (!lojaAtual?.id) return mensagemNaGrade("Acesse um link válido da barbearia para ver os horários.");
 
+      const diaCheck = verificarDiaAberto(dataStr);
+      if (!diaCheck.aberto) {
+        return mensagemNaGrade(diaCheck.motivo);
+      }
+
       if (!ultimaAssinaturaGrade) {
         $("tabela-horarios-body").innerHTML = `<tr><td colspan="3" class="muted">Verificando disponibilidade...</td></tr>`;
       }
 
+      const barbeiroId = $("barbeiro-agendamento")?.value || null;
+      const duracao = duracaoServicoSelecionado();
+
       let ocupados;
       try {
-        ocupados = await buscarHorariosOcupados(lojaAtual.id, dataStr);
+        ocupados = await buscarHorariosOcupados(lojaAtual.id, dataStr, barbeiroId, duracao);
       } catch (e) {
         console.warn("Falha ao consultar horários ocupados:", e);
         return mensagemNaGrade("Não foi possível verificar a disponibilidade agora. Tente novamente em instantes.");
@@ -240,6 +320,18 @@
     } finally {
       sincronizandoHorarios = false;
     }
+  }
+
+  function podeCancelarPeloCliente(ag) {
+    if (normalizarStatus(ag?.status) !== "pendente") return false;
+    const dataAg = agData(ag);
+    const horaAg = agHora(ag);
+    if (!dataAg || !horaAg) return false;
+
+    const bsb = obterTempoBrasilia();
+    if (dataAg < bsb.isoDate) return false;
+    if (dataAg === bsb.isoDate && horaParaMinutos(horaAg) <= bsb.minutosDesdeMeiaNoite) return false;
+    return true;
   }
 
   async function carregarHistoricoCliente(telefoneRaw, exibirCard = false) {
@@ -279,11 +371,15 @@
       $("tabela-historico-body").innerHTML = historico.length
         ? historico.map((ag) => {
             const hr = agHora(ag);
+            const barbTxt = ag.barbeiro_nome ? `Barbeiro: ${ag.barbeiro_nome}` : "";
+            const btnCancelar = podeCancelarPeloCliente(ag)
+              ? `<div style="margin-top:6px;"><button type="button" class="btn btn-del btn-sm" data-acao="cancelar-cliente" data-id="${escaparAttr(ag.id)}">Cancelar</button></div>`
+              : "";
             return `<tr>
-              <td><strong>${escaparHtml(agData(ag))}</strong> ${hr ? `• ${escaparHtml(hr)}` : ""}</td>
-              <td>${escaparHtml(agServico(ag))}</td>
+              <td><strong>${escaparHtml(formatarDataBr(agData(ag)))}</strong> ${hr ? `• ${escaparHtml(hr)}` : ""}</td>
+              <td><div>${escaparHtml(agServico(ag))}</div>${barbTxt ? `<div class="muted">${escaparHtml(barbTxt)}</div>` : ""}</td>
               <td><strong>R$ ${formatarMoeda(agValorFinal(ag))}</strong></td>
-              <td>${badgeStatusHtml(ag.status)}</td>
+              <td>${badgeStatusHtml(ag.status)}${btnCancelar}</td>
             </tr>`;
           }).join("")
         : `<tr><td colspan="4" class="muted">Nenhum serviço anterior registrado para este telefone.</td></tr>`;
@@ -294,6 +390,46 @@
         boxHist.classList.remove("hidden");
         $("tabela-historico-body").innerHTML =
           `<tr><td colspan="4" class="muted">Não foi possível consultar o histórico no momento. Tente novamente em instantes.</td></tr>`;
+      }
+    }
+  }
+
+  async function tratarCancelamentoCliente(btn) {
+    if (!lojaAtual?.id || !btn) return;
+    if (btn.dataset.confirmando !== "1") {
+      btn.dataset.confirmando = "1";
+      btn.textContent = "Confirmar?";
+      setTimeout(() => {
+        if (btn.isConnected && btn.dataset.confirmando === "1") {
+          btn.dataset.confirmando = "";
+          btn.textContent = "Cancelar";
+        }
+      }, 5000);
+      return;
+    }
+
+    const agendamentoId = btn.dataset.id;
+    const telefone = $("cliente-telefone").value.trim();
+    btn.disabled = true;
+    btn.textContent = "Cancelando...";
+    mostrarStatusCancelamento("", "");
+
+    try {
+      const res = await cancelarAgendamentoPublico(lojaAtual.id, agendamentoId, telefone);
+      if (!res?.ok) {
+        mostrarStatusCancelamento(res?.erro || "Não foi possível cancelar este horário.", "err");
+        return;
+      }
+
+      mostrarStatusCancelamento(res.mensagem || "Agendamento cancelado com sucesso!", "ok");
+      await Promise.all([carregarTabelaHorarios(true), carregarHistoricoCliente(telefone, true)]);
+    } catch (err) {
+      mostrarStatusCancelamento("Falha de conexão ao cancelar agendamento. Tente novamente.", "err");
+    } finally {
+      if (btn.isConnected) {
+        btn.disabled = false;
+        btn.dataset.confirmando = "";
+        btn.textContent = "Cancelar";
       }
     }
   }
@@ -312,6 +448,7 @@
       if (!data) {
         lojaAtual = null;
         servicosCarregadosDaLoja = [];
+        barbeirosPublicos = [];
         linkInvalido = Boolean(lojaSlugParam);
         document.title = "Agendamento — Barbearia";
         mostrarBloqueio(
@@ -325,7 +462,14 @@
       linkInvalido = false;
       lojaAtual = data;
       atualizarLinkIndividual(data.slug);
-      preencherServicosDaBarbearia(data, await buscarServicosCadastrados(data.slug));
+
+      const [servicosCadastrados, barbeirosAtivos] = await Promise.all([
+        buscarServicosCadastrados(data.slug),
+        typeof window.listarBarbeirosPublico === "function" ? listarBarbeirosPublico(data.id) : Promise.resolve([])
+      ]);
+
+      preencherServicosDaBarbearia(data, servicosCadastrados);
+      preencherBarbeirosPublicos(barbeirosAtivos);
 
       $("nav-inicio").href = linkPagina("index.html", data.slug);
       $("nav-admin").href = linkPagina("admin.html", data.slug);
@@ -379,6 +523,29 @@
     carregarTabelaHorarios(true);
   }
 
+  function atualizarBotaoWhatsappConfirmacao(dados) {
+    const box = $("box-confirmacao-whats");
+    const linkEl = $("btn-whats-confirmacao");
+    if (!box || !linkEl) return;
+
+    const foneLoja = normalizarWhatsappBr(lojaAtual?.whatsapp || lojaAtual?.telefone);
+    if (!foneLoja) {
+      box.classList.add("hidden");
+      return;
+    }
+
+    const barbTxt = dados.barbeiroNome ? `\n• Barbeiro: *${dados.barbeiroNome}*` : "";
+    const msg =
+      `Olá *${lojaAtual.nome}*! Acabei de confirmar meu agendamento:\n` +
+      `• Cliente: *${dados.nomeCliente}*\n` +
+      `• Serviço: *${dados.servico}* (R$ ${formatarMoeda(dados.valor)})\n` +
+      `• Data: *${formatarDataBr(dados.data)}* às *${dados.hora}*` +
+      barbTxt;
+
+    linkEl.href = `https://wa.me/${foneLoja}?text=${encodeURIComponent(msg)}`;
+    box.classList.remove("hidden");
+  }
+
   async function enviarAgendamento(e) {
     e.preventDefault();
     if (enviandoAgendamento) return;
@@ -388,9 +555,9 @@
     enviandoAgendamento = true;
     btn.disabled = true;
     btn.textContent = "Verificando e confirmando...";
+    $("box-confirmacao-whats")?.classList.add("hidden");
 
     try {
-      // Revalida dados e status da barbearia diretamente no Supabase ao clicar em confirmar
       const lojaAtualizada = await buscarLojaPublica(lojaSlugParam || lojaAtual?.slug);
       if (lojaAtualizada) {
         lojaAtual = lojaAtualizada;
@@ -423,6 +590,11 @@
       if (!dataEscolhida) {
         return mostrarStatus("Selecione uma data válida para o agendamento.", "err");
       }
+      const diaCheck = verificarDiaAberto(dataEscolhida);
+      if (!diaCheck.aberto) {
+        await carregarTabelaHorarios(true);
+        return mostrarStatus(diaCheck.motivo, "err");
+      }
       if (dataEscolhida < bsb.isoDate || (dataEscolhida === bsb.isoDate && horaParaMinutos(horaEscolhida) <= bsb.minutosDesdeMeiaNoite)) {
         mostrarStatus("Esse horário já passou no horário de Brasília. Escolha outro horário livre.", "err");
         await carregarTabelaHorarios(true);
@@ -441,9 +613,10 @@
       const select = $("servico");
       const precoAttr = select.options[select.selectedIndex]?.getAttribute("data-preco");
       const valorServico = (precoAttr != null && precoAttr !== "" && !Number.isNaN(Number(precoAttr))) ? Number(precoAttr) : 0;
+      const barbeiroEscolhidoId = $("barbeiro-agendamento")?.value || null;
+      const duracaoEscolhida = duracaoServicoSelecionado();
 
-      // Revalidação prévia em tempo real no Supabase antes da gravação atômica
-      const ocupados = await buscarHorariosOcupados(lojaAtual.id, dataEscolhida);
+      const ocupados = await buscarHorariosOcupados(lojaAtual.id, dataEscolhida, barbeiroEscolhidoId, duracaoEscolhida);
       if (ocupados.has(horaEscolhida)) {
         mostrarStatus("Que pena! Outro cliente acabou de reservar esse horário. Escolha outro horário livre.", "err");
         await carregarTabelaHorarios(true);
@@ -458,11 +631,12 @@
         servico: servicoEscolhido,
         data: dataEscolhida,
         hora: horaEscolhida,
-        valor_servico: valorServico
+        valor_servico: valorServico,
+        barbeiro_id: barbeiroEscolhidoId
       });
 
       if (!resultado?.ok) {
-        if (resultado?.codigo === "HORARIO_OCUPADO") {
+        if (resultado?.codigo === "HORARIO_OCUPADO" || resultado?.codigo === "DIA_FECHADO" || resultado?.codigo === "DIA_BLOQUEADO") {
           mostrarStatus(
             resultado.erro || "Que pena! Outro cliente acabou de reservar esse horário. Escolha outro horário livre.",
             "err"
@@ -473,13 +647,34 @@
         return mostrarStatus(resultado?.erro || "Erro ao gravar agendamento. Tente novamente.", "err");
       }
 
+      const barbNomeFinal = resultado.barbeiro_nome || ($("barbeiro-agendamento")?.selectedOptions?.[0]?.textContent?.split(" — ")[0] || "");
+      const valorFinalServidor = resultado.valor_servico != null ? Number(resultado.valor_servico) : valorServico;
+
       const dataMantida = $("data").value;
       e.target.reset();
       $("data").value = dataMantida;
       $("cliente-telefone").value = telCliente;
       $("cliente-nome").value = nomeCliente;
+      if (barbeiroEscolhidoId && $("barbeiro-agendamento")) {
+        $("barbeiro-agendamento").value = barbeiroEscolhidoId;
+      }
       atualizarDestaqueTabelaPrecos();
-      mostrarStatus(`Cadastro e agendamento confirmados na ${lojaAtual.nome} para ${formatarDataBr(dataEscolhida)} às ${horaEscolhida}!`, "ok");
+
+      const infoBarb = barbNomeFinal && barbNomeFinal !== "Qualquer barbeiro disponível" ? ` com ${barbNomeFinal}` : "";
+      mostrarStatus(
+        `Cadastro e agendamento confirmados na ${lojaAtual.nome}${infoBarb} para ${formatarDataBr(dataEscolhida)} às ${horaEscolhida}!`,
+        "ok"
+      );
+
+      atualizarBotaoWhatsappConfirmacao({
+        nomeCliente,
+        servico: servicoEscolhido,
+        valor: valorFinalServidor,
+        data: dataEscolhida,
+        hora: horaEscolhida,
+        barbeiroNome: barbNomeFinal !== "Qualquer barbeiro disponível" ? barbNomeFinal : ""
+      });
+
       await Promise.all([carregarTabelaHorarios(true), carregarHistoricoCliente(telCliente, true)]);
     } catch (err) {
       console.error("Erro ao enviar agendamento:", err);
@@ -506,7 +701,11 @@
 
   $("cliente-telefone").addEventListener("blur", (e) => carregarHistoricoCliente(e.target.value, false));
   $("btn-ver-historico-cliente").addEventListener("click", () => carregarHistoricoCliente($("cliente-telefone").value, true));
-  $("servico").addEventListener("change", atualizarDestaqueTabelaPrecos);
+  $("servico").addEventListener("change", () => {
+    atualizarDestaqueTabelaPrecos();
+    carregarTabelaHorarios(true);
+  });
+  $("barbeiro-agendamento")?.addEventListener("change", () => carregarTabelaHorarios(true));
   ["change", "input", "blur"].forEach((ev) => $("data").addEventListener(ev, aoAlterarData));
 
   $("tabela-horarios-body").addEventListener("click", (e) => {
@@ -520,6 +719,11 @@
     const select = $("servico");
     select.value = btn.dataset.servico;
     select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  $("tabela-historico-body")?.addEventListener("click", (e) => {
+    const btn = e.target.closest('button[data-acao="cancelar-cliente"]');
+    if (btn) tratarCancelamentoCliente(btn);
   });
 
   $("form-agendamento").addEventListener("submit", enviarAgendamento);
