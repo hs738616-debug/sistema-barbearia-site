@@ -1,12 +1,12 @@
 /* ==========================================================================
    Estilos compartilhados — Sistema de Agendamento para Barbearias
    Seções:
-   1. Tokens (cores, sombras)
-   2. Base (reset, tipografia, formulários)
-   3. Componentes compartilhados (cards, botões, badges, tabelas, mensagens)
-   4. Páginas públicas  (body.page-public : index.html, cadastro.html)
-   5. Painéis           (body.page-panel  : admin.html, master.html)
-   6. Responsivo
+1. Tokens (cores, sombras)
+2. Base (reset, tipografia, formulários)
+3. Componentes compartilhados (cards, botões, badges, tabelas, mensagens)
+4. Páginas públicas  (body.page-public : index.html, cadastro.html)
+5. Painéis           (body.page-panel  : admin.html, master.html)
+6. Responsivo
    ========================================================================== */
 
 /* 1. TOKENS ---------------------------------------------------------------- */
@@ -64,7 +64,6 @@ input[readonly] { color: var(--navy); font-weight: 800; background: var(--primar
   border-radius: 14px; padding: 22px; margin-bottom: 20px; box-shadow: var(--shadow-sm);
 }
 
-/* Botões */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border: 1px solid transparent; background: var(--primary); color: #F8FAFC;
@@ -74,7 +73,9 @@ input[readonly] { color: var(--navy); font-weight: 800; background: var(--primar
 .btn:hover:not(:disabled) { background: var(--primary-hover); }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
-.btn:focus-visible, .hora-btn:focus-visible, .btn-copiar-link:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.btn:focus-visible, .hora-btn:focus-visible, .btn-copiar-link:focus-visible {
+  outline: 3px solid var(--focus-ring); outline-offset: 2px;
+}
 .btn-sec { background: var(--bg-surface); color: var(--navy); border-color: var(--border-blue); box-shadow: none !important; }
 .btn-sec:hover:not(:disabled) { background: var(--primary-soft); border-color: var(--primary); }
 .btn-ok { background: var(--ok); }
@@ -87,7 +88,6 @@ input[readonly] { color: var(--navy); font-weight: 800; background: var(--primar
 .btn-err:hover:not(:disabled) { background: #991B1B; }
 .btn-sm { min-height: 34px; padding: 6px 10px; font-size: 0.78rem; border-radius: 8px; }
 
-/* Badges */
 .badge-status, .badge {
   display: inline-block; padding: 4px 10px; border-radius: 999px;
   font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em;
@@ -97,7 +97,6 @@ input[readonly] { color: var(--navy); font-weight: 800; background: var(--primar
 .badge-cancelado, .badge-err { background: var(--err-bg); color: var(--err); border: 1px solid var(--err-border); }
 .badge-pendente, .badge-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
 
-/* Tabelas */
 .table-wrap {
   width: 100%; overflow-x: auto; border: 1px solid var(--border);
   border-radius: 12px; background: var(--bg-surface);
@@ -109,13 +108,11 @@ th { color: var(--navy); font-size: 0.75rem; font-weight: 800; text-transform: u
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover { background: var(--primary-soft); }
 
-/* Mensagens de feedback */
 .msg-ok, .msg-err { border-radius: 10px; padding: 10px 14px; font-size: 0.88rem; font-weight: 600; margin-top: 10px; }
 .msg-ok { color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok-border); }
 .msg-err { color: var(--err); background: var(--err-bg); border: 1px solid var(--err-border); }
 .msg-ok:empty, .msg-err:empty { display: none; }
 
-/* Grids */
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 
 /* 4. PÁGINAS PÚBLICAS ------------------------------------------------------ */
@@ -142,6 +139,7 @@ tbody tr:hover { background: var(--primary-soft); }
   font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.92rem;
   box-shadow: 0 8px 20px -8px rgba(23, 105, 170, 0.45);
 }
+.page-public .btn-sm { width: auto; min-height: 34px; padding: 6px 12px; text-transform: none; letter-spacing: 0.02em; font-size: 0.8rem; box-shadow: none; }
 
 .info-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .relogio-bsb { margin-top: 6px; font-size: 0.84rem; color: var(--primary); font-weight: 700; }
@@ -207,7 +205,6 @@ tbody tr:hover { background: var(--primary-soft); }
 .nav-links a.btn-filiacao { background: var(--navy); color: #F8FAFC; border-color: var(--navy); font-weight: 800; }
 .nav-links a.btn-filiacao:hover { background: var(--primary); border-color: var(--primary); color: #F8FAFC; }
 
-/* Cadastro (filiação) */
 .box-resultado { margin-top: 16px; padding: 16px; border-radius: 12px; background: var(--ok-bg); border: 1px solid var(--ok-border); }
 .box-erro { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--err-bg); border: 1px solid var(--err-border); color: var(--err); font-weight: 600; font-size: 0.9rem; }
 .box-aviso { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn); font-weight: 600; font-size: 0.86rem; }
@@ -265,7 +262,6 @@ a.link-pill:hover { background: var(--primary); border-color: rgba(255, 255, 255
 .bloqueio-box { padding: 16px 18px; border-radius: 12px; background: var(--err-bg); border: 1px solid var(--err-border); color: var(--err); margin: 4px 0 12px; }
 .bloqueio-box .muted { color: #7F1D1D; }
 
-/* Modais */
 .modal-backdrop {
   position: fixed; inset: 0; background: rgba(18, 59, 112, 0.48); backdrop-filter: blur(2px);
   display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
