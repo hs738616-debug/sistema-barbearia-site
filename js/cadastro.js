@@ -1,7 +1,7 @@
 /* ==========================================================================
-   cadastro.js — filiação / cadastro de nova barbearia com CPF,
-   autenticação OTP de e-mail, verificação OTP de telefone e exibição
-   condicional dos links após aprovação
+   cadastro.js — filiação / cadastro de nova barbearia com CPF/CNPJ,
+   validação de telefone e e-mail, OTP, bloqueio de duplo envio e
+   encaminhamento para etapa de pagamento/aprovação
    ========================================================================== */
 (function () {
   "use strict";
@@ -11,6 +11,7 @@
   let telefoneVerificado = false;
   let telefoneVerificadoValor = "";
   let ownerIdAutenticado = null;
+  let cadastrando = false;
 
   function normalizarEmail(email) {
     return String(email || "").trim().toLowerCase();
@@ -20,22 +21,24 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizarEmail(email));
   }
 
-  function limparCpf(cpf) {
-    return String(cpf || "").replace(/\D/g, "").slice(0, 11);
+  function limparDocumento(doc) {
+    return String(doc || "").replace(/\D/g, "").slice(0, 14);
   }
 
-  function formatarCpf(cpf) {
-    const d = limparCpf(cpf);
-    if (d.length <= 3) return d;
-    if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
-    if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
-    return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9, 11)}`;
+  function formatarCpfOuCnpj(doc) {
+    const d = limparDocumento(doc);
+    if (d.length <= 11) {
+      if (d.length <= 3) return d;
+      if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+      if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+      return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9, 11)}`;
+    }
+    if (d.length <= 12) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8)}`;
+    return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12, 14)}`;
   }
 
-  function cpfValido(cpf) {
-    const d = limparCpf(cpf);
-    if (d.length !== 11) return false;
-    if (/^(\d)\1{10}$/.test(d)) return false;
+  function cpfValido(d) {
+    if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
 
     let soma = 0;
     for (let i = 0; i < 9; i++) soma += Number(d[i]) * (10 - i);
@@ -50,6 +53,42 @@
     return resto === Number(d[10]);
   }
 
+  function cnpjValido(d) {
+    if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+
+    const pesos1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const pesos2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+
+    let soma = 0;
+    for (let i = 0; i < 12; i++) soma += Number(d[i]) * pesos1[i];
+    let resto = soma % 11;
+    const dv1 = resto < 2 ? 0 : 11 - resto;
+    if (dv1 !== Number(d[12])) return false;
+
+    soma = 0;
+    for (let i = 0; i < 13; i++) soma += Number(d[i]) * pesos2[i];
+    resto = soma % 11;
+    const dv2 = resto < 2 ? 0 : 11 - resto;
+    return dv2 === Number(d[13]);
+  }
+
+  function cpfOuCnpjValido(doc) {
+    const d = limparDocumento(doc);
+    if (d.length === 11) return cpfValido(d);
+    if (d.length === 14) return cnpjValido(d);
+    return false;
+  }
+
+  function formatarTelefoneBr(tel) {
+    let d = limparTelefone(tel);
+    if (d.startsWith("55") && d.length > 11) d = d.slice(2);
+    d = d.slice(0, 11);
+    if (d.length <= 2) return d;
+    if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+    if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+    return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7, 11)}`;
+  }
+
   function normalizarTelefoneBr(tel) {
     const digitos = limparTelefone(tel);
     if (!digitos) return "";
@@ -62,7 +101,8 @@
   }
 
   function telefoneValido(tel) {
-    const digitos = limparTelefone(tel);
+    let digitos = limparTelefone(tel);
+    if (digitos.startsWith("55") && digitos.length >= 12) digitos = digitos.slice(2);
     if (digitos.length < 10 || digitos.length > 11) return false;
     const ddd = Number(digitos.slice(0, 2));
     if (ddd < 11 || ddd > 99) return false;
@@ -108,9 +148,9 @@
     }
   }
 
-  async function verificarDuplicidadeCpfEmail(cpf, email) {
+  async function verificarDuplicidadeCpfEmail(doc, email) {
     if (typeof window.verificarCadastroExistente === "function") {
-      return await window.verificarCadastroExistente(cpf, email);
+      return await window.verificarCadastroExistente(doc, email);
     }
     return { duplicado: false };
   }
@@ -120,7 +160,7 @@
     const lower = texto.toLowerCase();
     if (lower.includes("23505") || lower.includes("duplicate key") || lower.includes("unique constraint")) {
       if (lower.includes("cpf")) {
-        return "Este CPF já está vinculado a uma barbearia cadastrada. Exclua a barbearia anterior para reutilizar o CPF.";
+        return "Este CPF/CNPJ já está vinculado a uma barbearia cadastrada. Exclua a barbearia anterior para reutilizar o documento.";
       }
       if (lower.includes("email")) {
         return "Este e-mail já está vinculado a uma barbearia cadastrada. Exclua a barbearia anterior para reutilizar o e-mail.";
@@ -145,23 +185,31 @@
       return mostrarErro("Cliente de autenticação do Supabase indisponível.");
     }
 
-    const nome = $("nome-barbearia").value.trim();
-    const slug = gerarSlugBase($("slug-barbearia").value || nome);
-    const linkAdmin = linkPagina("admin.html", slug, true);
+    const btn = $("btn-enviar-otp-email");
+    btn.disabled = true;
+    try {
+      const nome = $("nome-barbearia").value.trim();
+      const slug = gerarSlugBase($("slug-barbearia").value || nome);
+      const linkAdmin = linkPagina("admin.html", slug, true);
 
-    const { error } = await sbClient.auth.signInWithOtp({
-      email,
-      options: {
-        shouldCreateUser: true,
-        emailRedirectTo: linkAdmin
+      const { error } = await sbClient.auth.signInWithOtp({
+        email,
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: linkAdmin
+        }
+      });
+
+      if (error) {
+        return mostrarErro("Não foi possível enviar o código para o e-mail: " + error.message);
       }
-    });
 
-    if (error) {
-      return mostrarErro("Não foi possível enviar o código para o e-mail: " + error.message);
+      $("status-otp-email").textContent = `Código/link enviado para ${email}. Digite o código abaixo ou confirme pelo e-mail.`;
+    } catch (err) {
+      mostrarErro("Falha de rede ao enviar OTP por e-mail: " + (err?.message || "tente novamente."));
+    } finally {
+      btn.disabled = false;
     }
-
-    $("status-otp-email").textContent = `Código/link enviado para ${email}. Digite o código abaixo ou confirme pelo e-mail.`;
   }
 
   async function confirmarOtpEmail() {
@@ -177,19 +225,27 @@
       return mostrarErro("Verificação OTP indisponível no momento.");
     }
 
-    let res = await sbClient.auth.verifyOtp({ email, token, type: "email" });
-    if (res.error) {
-      res = await sbClient.auth.verifyOtp({ email, token, type: "signup" });
-    }
+    const btn = $("btn-confirmar-otp-email");
+    btn.disabled = true;
+    try {
+      let res = await sbClient.auth.verifyOtp({ email, token, type: "email" });
+      if (res.error) {
+        res = await sbClient.auth.verifyOtp({ email, token, type: "signup" });
+      }
 
-    if (res.error) {
-      return mostrarErro("Código OTP do e-mail inválido ou expirado: " + res.error.message);
-    }
+      if (res.error) {
+        return mostrarErro("Código OTP do e-mail inválido ou expirado: " + res.error.message);
+      }
 
-    emailAutenticado = true;
-    emailAutenticadoValor = email;
-    ownerIdAutenticado = res.data?.user?.id || ownerIdAutenticado;
-    $("status-otp-email").textContent = `E-mail ${email} autenticado com sucesso!`;
+      emailAutenticado = true;
+      emailAutenticadoValor = email;
+      ownerIdAutenticado = res.data?.user?.id || ownerIdAutenticado;
+      $("status-otp-email").textContent = `E-mail ${email} autenticado com sucesso!`;
+    } catch (err) {
+      mostrarErro("Falha de rede ao confirmar código do e-mail: " + (err?.message || "tente novamente."));
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   async function enviarOtpTelefone() {
@@ -201,18 +257,25 @@
 
     const sbClient = obterClienteSupabase();
     const phoneE164 = telefoneE164(telefone);
+    const btn = $("btn-enviar-otp-telefone");
+    btn.disabled = true;
 
-    if (sbClient?.auth && typeof sbClient.auth.signInWithOtp === "function") {
-      const { error } = await sbClient.auth.signInWithOtp({ phone: phoneE164 });
-      if (!error) {
-        $("status-otp-telefone").textContent = `Código OTP enviado para ${telefone}. Digite abaixo para confirmar.`;
-        return;
+    try {
+      if (sbClient?.auth && typeof sbClient.auth.signInWithOtp === "function") {
+        const { error } = await sbClient.auth.signInWithOtp({ phone: phoneE164 });
+        if (!error) {
+          $("status-otp-telefone").textContent = `Código OTP enviado para ${telefone}. Digite abaixo para confirmar.`;
+          return;
+        }
       }
-    }
 
-    telefoneVerificado = true;
-    telefoneVerificadoValor = limparTelefone(telefone);
-    $("status-otp-telefone").textContent = `Telefone ${telefone} validado com DDD (SMS/OTP não ativo no projeto).`;
+      telefoneVerificado = false;
+      $("status-otp-telefone").textContent = `Telefone ${telefone} validado no formato DDD (SMS OTP não ativo no projeto).`;
+    } catch (err) {
+      mostrarErro("Falha de rede ao validar telefone: " + (err?.message || "tente novamente."));
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   async function confirmarOtpTelefone() {
@@ -221,12 +284,18 @@
     const token = String($("codigo-otp-telefone").value || "").trim();
 
     if (!telefoneValido(telefone)) return mostrarErro("Informe um telefone / WhatsApp válido com DDD.");
-    if (!token) return mostrarErro("Digite o código OTP do telefone ou clique em 'Enviar Código OTP do Telefone'.");
+    if (!token) return mostrarErro("Digite o código OTP recebido via SMS no telefone informado.");
 
     const sbClient = obterClienteSupabase();
     const phoneE164 = telefoneE164(telefone);
+    const btn = $("btn-confirmar-otp-telefone");
+    btn.disabled = true;
 
-    if (sbClient?.auth && typeof sbClient.auth.verifyOtp === "function") {
+    try {
+      if (!sbClient?.auth || typeof sbClient.auth.verifyOtp !== "function") {
+        return mostrarErro("Verificação SMS OTP indisponível no momento.");
+      }
+
       const { data, error } = await sbClient.auth.verifyOtp({
         phone: phoneE164,
         token,
@@ -235,12 +304,16 @@
       if (error) {
         return mostrarErro("Código OTP do telefone inválido ou expirado: " + error.message);
       }
-      ownerIdAutenticado = data?.user?.id || ownerIdAutenticado;
-    }
 
-    telefoneVerificado = true;
-    telefoneVerificadoValor = limparTelefone(telefone);
-    $("status-otp-telefone").textContent = `Telefone ${telefone} autenticado com sucesso!`;
+      ownerIdAutenticado = data?.user?.id || ownerIdAutenticado;
+      telefoneVerificado = true;
+      telefoneVerificadoValor = limparTelefone(telefone);
+      $("status-otp-telefone").textContent = `Telefone ${telefone} autenticado com sucesso!`;
+    } catch (err) {
+      mostrarErro("Falha de rede ao confirmar telefone: " + (err?.message || "tente novamente."));
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   function atualizarExibicaoPosCadastro(registro, nomePadrao, slugPadrao, emailPadrao) {
@@ -248,6 +321,7 @@
     const slugCriado = registro?.slug || slugPadrao;
     const aprovado = Boolean(registro?.aprovado_master) || registro?.status_assinatura === "ativo";
     const blocoLinks = $("bloco-links-aprovados");
+    const blocoPagamento = $("bloco-pagamento-aprovacao");
 
     $("resumo-barbearia-criada").textContent =
       `Unidade "${nomeCriado}" (${slugCriado}) registrada com e-mail "${emailPadrao}".`;
@@ -266,18 +340,25 @@
       $("url-admin-gerada").href = linkAdmin;
       $("btn-ir-agendamento").href = linkCliente;
       $("btn-ir-admin").href = linkAdmin;
+      blocoPagamento?.classList.add("hidden");
       blocoLinks?.classList.remove("hidden");
     } else {
       if (avisoMaster) {
         avisoMaster.textContent =
-          "Cadastro pendente de aprovação no painel Master. Os links individuais e a senha provisória serão liberados assim que o cadastro for autorizado.";
+          "Cadastro pendente de pagamento e aprovação no painel Master. Após a liberação, seus links individuais e senha provisória serão enviados.";
       }
+      if ($("cadastro-plano-valor")) $("cadastro-plano-valor").textContent = `R$ ${formatarMoeda(PLANO?.valor ?? 99.90)}`;
+      if ($("cadastro-pix-chave")) $("cadastro-pix-chave").textContent = PLANO?.pixChave || "-";
+      if ($("cadastro-pix-recebedor")) $("cadastro-pix-recebedor").textContent = PLANO?.pixRecebedor || "-";
+      blocoPagamento?.classList.remove("hidden");
       blocoLinks?.classList.add("hidden");
     }
   }
 
   async function cadastrarBarbearia(e) {
     e.preventDefault();
+    if (cadastrando) return;
+
     const boxErro = $("box-erro-filiacao");
     const boxOk = $("box-resultado-filiacao");
     boxErro.classList.add("hidden");
@@ -287,13 +368,13 @@
 
     const nome = $("nome-barbearia").value.trim();
     const slugEntrada = $("slug-barbearia").value.trim();
-    const cpf = limparCpf($("cpf-responsavel").value);
+    const doc = limparDocumento($("cpf-responsavel").value);
     const telefone = $("telefone-barbearia").value.trim();
     const email = normalizarEmail($("email-barbearia").value);
     const codigoEmail = String($("codigo-otp-email").value || "").trim();
 
-    if (!nome) return mostrarErro("Informe o nome da barbearia.");
-    if (!cpfValido(cpf)) return mostrarErro("Informe um CPF válido do responsável.");
+    if (!nome || nome.length < 2) return mostrarErro("Informe o nome completo da barbearia.");
+    if (!cpfOuCnpjValido(doc)) return mostrarErro("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.");
     if (!telefoneValido(telefone)) return mostrarErro("Informe um telefone / WhatsApp válido com DDD (10 ou 11 dígitos).");
     if (!email || !emailValido(email)) return mostrarErro("Informe um e-mail válido para autenticação e acesso ao painel.");
     if (codigoEmail && !emailAutenticado) {
@@ -301,10 +382,13 @@
     }
 
     const btn = $("btn-cadastrar-barbearia");
+    const textoOriginalBtn = btn.textContent || "Solicitar Cadastro da Barbearia";
+    cadastrando = true;
     btn.disabled = true;
+    btn.textContent = "Enviando solicitação...";
 
     try {
-      const checagem = await verificarDuplicidadeCpfEmail(cpf, email);
+      const checagem = await verificarDuplicidadeCpfEmail(doc, email);
       if (checagem?.duplicado) {
         return mostrarErro(checagem.mensagem);
       }
@@ -314,12 +398,13 @@
       const telefoneLimpo = limparTelefone(telefone);
       const whatsappNormalizado = normalizarTelefoneBr(telefone);
       const estadoInicial = typeof CADASTRO_ESTADO_INICIAL !== "undefined" ? CADASTRO_ESTADO_INICIAL : {};
+      const servicosIniciais = Array.isArray(window.SERVICOS_INICIAIS) ? window.SERVICOS_INICIAIS : [];
 
       const payloadBarbearia = {
         nome,
         slug: slugFinal,
-        cpf,
-        cpf_responsavel: cpf,
+        cpf: doc,
+        cpf_responsavel: doc,
         telefone: telefoneLimpo,
         whatsapp: whatsappNormalizado,
         telefone_verificado: telefoneVerificado,
@@ -330,23 +415,20 @@
         ...(ownerIdAutenticado ? { owner_id: ownerIdAutenticado } : {}),
         aprovado_master: false,
         precisa_trocar_senha: true,
+        servicos: servicosIniciais,
         ...estadoInicial
       };
 
-      const { data: criada, error } = await criarBarbearia(payloadBarbearia);
-      if (error) throw new Error(traduzirErroCadastro(error.message));
+      const resCadastro = await cadastrarBarbeariaPublica(payloadBarbearia);
+      if (!resCadastro?.ok) {
+        throw new Error(traduzirErroCadastro(resCadastro?.erro || "Falha ao registrar cadastro."));
+      }
 
-      const { error: erroServicos } = await inserirServicos(slugFinal, SERVICOS_INICIAIS);
-
+      const criada = resCadastro.barbearia || null;
       atualizarExibicaoPosCadastro(criada, nome, slugFinal, email);
 
       const avisoServicos = $("aviso-servicos-iniciais");
-      if (erroServicos) {
-        avisoServicos.textContent = "A barbearia foi criada, mas não foi possível cadastrar os cortes iniciais. Adicione-os no Painel do Barbeiro.";
-        avisoServicos.classList.remove("hidden");
-      } else {
-        avisoServicos.classList.add("hidden");
-      }
+      avisoServicos.classList.add("hidden");
 
       emailAutenticado = false;
       emailAutenticadoValor = "";
@@ -359,17 +441,23 @@
       boxOk.classList.remove("hidden");
       e.target.reset();
       atualizarPrevia();
+      boxOk.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (err) {
-      mostrarErro("Erro ao cadastrar barbearia: " + traduzirErroCadastro(err.message));
+      mostrarErro("Erro ao cadastrar barbearia: " + traduzirErroCadastro(err?.message || String(err)));
     } finally {
+      cadastrando = false;
       btn.disabled = false;
+      btn.textContent = textoOriginalBtn;
     }
   }
 
   $("cpf-responsavel").addEventListener("input", (e) => {
-    e.target.value = formatarCpf(e.target.value);
+    e.target.value = formatarCpfOuCnpj(e.target.value);
   });
-  $("telefone-barbearia").addEventListener("input", sincronizarEstadoVerificacao);
+  $("telefone-barbearia").addEventListener("input", (e) => {
+    e.target.value = formatarTelefoneBr(e.target.value);
+    sincronizarEstadoVerificacao();
+  });
   $("email-barbearia").addEventListener("input", sincronizarEstadoVerificacao);
   $("btn-enviar-otp-telefone").addEventListener("click", enviarOtpTelefone);
   $("btn-confirmar-otp-telefone").addEventListener("click", confirmarOtpTelefone);
@@ -378,5 +466,19 @@
   $("nome-barbearia").addEventListener("input", atualizarPrevia);
   $("slug-barbearia").addEventListener("input", atualizarPrevia);
   $("form-filiacao").addEventListener("submit", cadastrarBarbearia);
+
+  $("btn-copiar-pix-cadastro")?.addEventListener("click", async () => {
+    const chave = PLANO?.pixChave || $("cadastro-pix-chave")?.textContent || "";
+    if (!chave || chave === "-") return;
+    const btn = $("btn-copiar-pix-cadastro");
+    try {
+      await navigator.clipboard.writeText(chave);
+      btn.textContent = "Chave PIX copiada!";
+      setTimeout(() => { btn.textContent = "Copiar chave PIX"; }, 2000);
+    } catch (_) {
+      window.prompt("Copie a chave PIX:", chave);
+    }
+  });
+
   atualizarPrevia();
 })();
