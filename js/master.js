@@ -13,6 +13,7 @@
   const ROTULOS_OPERACAO = {
     login_acesso: "Login e acesso",
     criacao_agendamento: "Criação de agendamento",
+    conclusao_agendamento: "Conclusão de agendamento",
     cancelamento_agendamento: "Cancelamento de agendamento",
     alteracao_horarios: "Alteração de horários",
     cadastro_barbeiro: "Cadastro de barbeiro",
@@ -72,7 +73,7 @@
     const stLoja = String(loja?.status || "").toLowerCase().trim();
     const dias = diasAteVencimento(vencimentoDaLoja(loja));
 
-    if (stAssinatura === "cancelado" || stAssinatura === "cancelada" || stLoja === "cancelada" || stLoja === "cancelado") {
+    if (loja?.cancelado_em || stAssinatura === "cancelado" || stAssinatura === "cancelada" || stLoja === "cancelada" || stLoja === "cancelado") {
       return "cancelada";
     }
 
@@ -90,7 +91,7 @@
       return "atrasada";
     }
 
-    if (stAssinatura === "ativo" && loja?.aprovado_master !== false && loja?.agendamento_ativo !== false) {
+    if (assinaturaLiberada(loja)) {
       return "ativa";
     }
 
@@ -254,23 +255,32 @@
       return aviso.erro("Informe o e-mail e a senha do administrador Master.");
     }
 
-    const { data, error } = await db.auth.signInWithPassword({ email, password: senha });
-    if (error) {
-      return aviso.erro("Falha no login Master: " + error.message);
-    }
+    const btnSubmit = e.target.querySelector('button[type="submit"]');
+    if (btnSubmit) btnSubmit.disabled = true;
 
-    const autorizado = await usuarioEhSuperAdmin(data?.user);
-    if (!autorizado) {
-      await db.auth.signOut();
-      usuarioMasterAtual = null;
-      alternarVisibilidadeMaster(false);
-      return aviso.erro("Este e-mail não possui permissão de administrador Master.");
-    }
+    try {
+      const { data, error } = await db.auth.signInWithPassword({ email, password: senha });
+      if (error) {
+        return aviso.erro("Falha no login Master: " + error.message);
+      }
 
-    usuarioMasterAtual = data.user;
-    alternarVisibilidadeMaster(true);
-    aviso.ok("Login Master autenticado com sucesso.");
-    await carregarDadosMaster();
+      const autorizado = await usuarioEhSuperAdmin(data?.user);
+      if (!autorizado) {
+        await db.auth.signOut();
+        usuarioMasterAtual = null;
+        alternarVisibilidadeMaster(false);
+        return aviso.erro("Este e-mail não possui permissão de administrador Master.");
+      }
+
+      usuarioMasterAtual = data.user;
+      alternarVisibilidadeMaster(true);
+      aviso.ok("Login Master autenticado com sucesso.");
+      await carregarDadosMaster();
+    } catch (err) {
+      aviso.erro("Falha de conexão no login Master: " + (err?.message || "tente novamente."));
+    } finally {
+      if (btnSubmit) btnSubmit.disabled = false;
+    }
   }
 
   async function sairMaster() {
@@ -447,20 +457,32 @@
 
   async function handleMarcarNotificacaoLida(id) {
     if (!masterAutorizado || !id) return;
-    if (typeof window.marcarNotificacaoLida === "function") {
-      await window.marcarNotificacaoLida(id);
+    try {
+      if (typeof window.marcarNotificacaoLida === "function") {
+        await window.marcarNotificacaoLida(id);
+      }
+      notificacoesCache = notificacoesCache.map((n) => (String(n.id) === String(id) ? { ...n, lida: true } : n));
+      renderizarCentralNotificacoes();
+    } catch (err) {
+      aviso.erro("Erro ao marcar notificação como lida: " + (err?.message || "falha de rede."));
     }
-    notificacoesCache = notificacoesCache.map((n) => (String(n.id) === String(id) ? { ...n, lida: true } : n));
-    renderizarCentralNotificacoes();
   }
 
   async function handleMarcarTodasComoLidas() {
     if (!masterAutorizado) return;
-    if (typeof window.marcarTodasNotificacoesLidas === "function") {
-      await window.marcarTodasNotificacoesLidas();
+    const btn = $("btn-marcar-todas-lidas");
+    if (btn) btn.disabled = true;
+    try {
+      if (typeof window.marcarTodasNotificacoesLidas === "function") {
+        await window.marcarTodasNotificacoesLidas();
+      }
+      notificacoesCache = notificacoesCache.map((n) => ({ ...n, lida: true }));
+      renderizarCentralNotificacoes();
+    } catch (err) {
+      aviso.erro("Erro ao marcar notificações como lidas: " + (err?.message || "falha de rede."));
+    } finally {
+      if (btn) btn.disabled = false;
     }
-    notificacoesCache = notificacoesCache.map((n) => ({ ...n, lida: true }));
-    renderizarCentralNotificacoes();
   }
 
   function iniciarRealtimeNotificacoes() {
@@ -481,8 +503,8 @@
     if (!ag || !loja?.id) return false;
     const idAlvo = String(loja.id);
     const lojaIdAg = ag.loja_id != null ? String(ag.loja_id) : "";
-    const barbIdAg = ag.barbeiro_id != null ? String(ag.barbeiro_id) : "";
-    return lojaIdAg === idAlvo || barbIdAg === idAlvo;
+    const barbeariaIdAg = ag.barbearia_id != null ? String(ag.barbearia_id) : "";
+    return lojaIdAg === idAlvo || barbeariaIdAg === idAlvo;
   }
 
   function dentroDoPeriodo(dataStr, periodo) {
@@ -802,33 +824,37 @@
       });
     }
 
-    const [resBarb, resSrv, resAg, resCli, resHist] = await Promise.all([
-      typeof window.listarBarbeiros === "function" ? window.listarBarbeiros(loja.id) : Promise.resolve({ data: [] }),
-      typeof window.listarServicos === "function" ? window.listarServicos(loja.slug) : Promise.resolve({ data: [] }),
-      typeof window.listarAgendamentos === "function" ? window.listarAgendamentos(loja.id) : Promise.resolve({ data: [] }),
-      typeof window.listarClientes === "function" ? window.listarClientes(loja.id) : Promise.resolve({ data: [] }),
-      typeof window.listarHistoricoAtividades === "function"
-        ? window.listarHistoricoAtividades({ barbeariaId: loja.id, limite: 150 })
-        : Promise.resolve({ data: [] })
-    ]);
+    try {
+      const [resBarb, resSrv, resAg, resCli, resHist] = await Promise.all([
+        typeof window.listarBarbeiros === "function" ? window.listarBarbeiros(loja.id) : Promise.resolve({ data: [] }),
+        typeof window.listarServicos === "function" ? window.listarServicos(loja.slug) : Promise.resolve({ data: [] }),
+        typeof window.listarAgendamentos === "function" ? window.listarAgendamentos(loja.id) : Promise.resolve({ data: [] }),
+        typeof window.listarClientes === "function" ? window.listarClientes(loja.id) : Promise.resolve({ data: [] }),
+        typeof window.listarHistoricoAtividades === "function"
+          ? window.listarHistoricoAtividades({ barbeariaId: loja.id, limite: 150 })
+          : Promise.resolve({ data: [] })
+      ]);
 
-    inspBarbeiros = (Array.isArray(resBarb?.data) ? resBarb.data : []).filter(
-      (b) => String(b.barbearia_id) === String(loja.id)
-    );
-    inspServicos = Array.isArray(resSrv?.data) ? resSrv.data : [];
-    inspAgendamentos = (Array.isArray(resAg?.data) ? resAg.data : []).filter(
-      (ag) => pertenceALojaInspecionada(ag, loja)
-    );
-    inspClientes = (Array.isArray(resCli?.data) ? resCli.data : []).filter(
-      (c) => String(c.loja_id) === String(loja.id)
-    );
-    inspHistoricoAtividades = (Array.isArray(resHist?.data) ? resHist.data : []).filter(
-      (h) => String(h.barbearia_id) === String(loja.id)
-    );
+      inspBarbeiros = (Array.isArray(resBarb?.data) ? resBarb.data : []).filter(
+        (b) => String(b.barbearia_id) === String(loja.id)
+      );
+      inspServicos = Array.isArray(resSrv?.data) ? resSrv.data : [];
+      inspAgendamentos = (Array.isArray(resAg?.data) ? resAg.data : []).filter(
+        (ag) => pertenceALojaInspecionada(ag, loja)
+      );
+      inspClientes = (Array.isArray(resCli?.data) ? resCli.data : []).filter(
+        (c) => String(c.loja_id) === String(loja.id)
+      );
+      inspHistoricoAtividades = (Array.isArray(resHist?.data) ? resHist.data : []).filter(
+        (h) => String(h.barbearia_id) === String(loja.id)
+      );
 
-    preencherFiltroBarbeiroInspecao();
-    renderizarVisualizacaoIndividual();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+      preencherFiltroBarbeiroInspecao();
+      renderizarVisualizacaoIndividual();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      aviso.erro("Falha de rede ao inspecionar barbearia: " + (err?.message || "tente novamente."));
+    }
   }
 
   async function voltarAoPainelMaster() {
@@ -957,31 +983,35 @@
       payload.status_mensalidade = "atrasado";
     }
 
-    const { error } = await salvarBarbeariaDireto(id, payload);
-    if (error) {
-      return aviso.erro("Erro ao atualizar assinatura: " + error.message);
-    }
-
-    await carregarDadosMaster();
-
-    if (ativar && senhaProvisoriaGerada) {
-      const emailResp = emailDaLoja(lojaAtual);
-      aviso.ok(
-        `Barbearia "${lojaAtual.nome}" ativada! E-mail: ${emailResp || "-"} • Senha provisória: ${senhaProvisoriaGerada}.`
-      );
-      if (normalizarTelefone(lojaAtual.whatsapp || lojaAtual.telefone)) {
-        window.open(
-          `https://wa.me/${normalizarTelefone(lojaAtual.whatsapp || lojaAtual.telefone)}?text=${encodeURIComponent(montarMensagemAcesso(lojaAtual, senhaProvisoriaGerada))}`,
-          "_blank",
-          "noopener,noreferrer"
-        );
+    try {
+      const { error } = await salvarBarbeariaDireto(id, payload);
+      if (error) {
+        return aviso.erro("Erro ao atualizar assinatura: " + error.message);
       }
-    } else if (cancelar) {
-      aviso.ok(`Assinatura da barbearia "${lojaAtual.nome}" cancelada.`);
-    } else if (bloquear) {
-      aviso.ok(`Barbearia "${lojaAtual.nome}" bloqueada.`);
-    } else {
-      aviso.ok(`Situação da barbearia "${lojaAtual.nome}" atualizada.`);
+
+      await carregarDadosMaster();
+
+      if (ativar && senhaProvisoriaGerada) {
+        const emailResp = emailDaLoja(lojaAtual);
+        aviso.ok(
+          `Barbearia "${lojaAtual.nome}" ativada! E-mail: ${emailResp || "-"} • Senha provisória: ${senhaProvisoriaGerada}.`
+        );
+        if (normalizarTelefone(lojaAtual.whatsapp || lojaAtual.telefone)) {
+          window.open(
+            `https://wa.me/${normalizarTelefone(lojaAtual.whatsapp || lojaAtual.telefone)}?text=${encodeURIComponent(montarMensagemAcesso(lojaAtual, senhaProvisoriaGerada))}`,
+            "_blank",
+            "noopener,noreferrer"
+          );
+        }
+      } else if (cancelar) {
+        aviso.ok(`Assinatura da barbearia "${lojaAtual.nome}" cancelada.`);
+      } else if (bloquear) {
+        aviso.ok(`Barbearia "${lojaAtual.nome}" bloqueada.`);
+      } else {
+        aviso.ok(`Situação da barbearia "${lojaAtual.nome}" atualizada.`);
+      }
+    } catch (err) {
+      aviso.erro("Falha de rede ao alterar assinatura: " + (err?.message || "tente novamente."));
     }
   }
 
@@ -1025,7 +1055,7 @@
     const nome = $("edit-loja-nome").value.trim();
     const slug = gerarSlugBase($("edit-loja-slug").value || nome);
     const responsavel = $("edit-loja-responsavel").value.trim();
-    const cpfLimpo = String($("edit-loja-cpf").value || "").replace(/\D/g, "").slice(0, 11);
+    const cpfLimpo = String($("edit-loja-cpf").value || "").replace(/\D/g, "").slice(0, 14);
     const telRaw = $("edit-loja-telefone").value.trim();
     const telLimpo = limparTelefone(telRaw);
     const email = $("edit-loja-email").value.trim().toLowerCase();
@@ -1077,15 +1107,23 @@
       ...(cancelada ? { cancelado_em: new Date().toISOString() } : { cancelado_em: null })
     };
 
-    const { error } = await salvarBarbeariaDireto(lojaEditandoId, payload);
-    if (error) {
-      $("erro-modal-loja").textContent = "Erro ao salvar cadastro: " + error.message;
-      return;
-    }
+    const btnSalvar = $("btn-salvar-modal-loja");
+    if (btnSalvar) btnSalvar.disabled = true;
+    try {
+      const { error } = await salvarBarbeariaDireto(lojaEditandoId, payload);
+      if (error) {
+        $("erro-modal-loja").textContent = "Erro ao salvar cadastro: " + error.message;
+        return;
+      }
 
-    fecharModalEdicao();
-    aviso.ok(`Cadastro e assinatura de "${nome}" salvos com sucesso.`);
-    await carregarDadosMaster();
+      fecharModalEdicao();
+      aviso.ok(`Cadastro e assinatura de "${nome}" salvos com sucesso.`);
+      await carregarDadosMaster();
+    } catch (err) {
+      $("erro-modal-loja").textContent = "Falha de rede ao salvar cadastro: " + (err?.message || "tente novamente.");
+    } finally {
+      if (btnSalvar) btnSalvar.disabled = false;
+    }
   }
 
   function abrirModalPagamento(preSelecionarLojaId = "") {
@@ -1148,47 +1186,56 @@
       return;
     }
 
-    const { error: errPg } = await registrarPagamentoAssinatura({
-      barbearia_id: loja.id,
-      plano_nome: loja.plano_nome || "Plano Mensal",
-      ciclo_cobranca: loja.ciclo_cobranca || "mensal",
-      valor_pago: Number(valorPago.toFixed(2)),
-      metodo_pagamento: metodo,
-      status_pagamento: "pago",
-      data_pagamento: dataPagamento,
-      referencia_vencimento: novoVencimento,
-      observacao: observacao || null
-    });
+    const btnConfirmar = $("btn-confirmar-pagamento");
+    if (btnConfirmar) btnConfirmar.disabled = true;
 
-    if (errPg) {
-      $("erro-modal-pagamento").textContent = "Erro ao registrar pagamento: " + errPg.message;
-      return;
+    try {
+      const { error: errPg } = await registrarPagamentoAssinatura({
+        barbearia_id: loja.id,
+        plano_nome: loja.plano_nome || "Plano Mensal",
+        ciclo_cobranca: loja.ciclo_cobranca || "mensal",
+        valor_pago: Number(valorPago.toFixed(2)),
+        metodo_pagamento: metodo,
+        status_pagamento: "pago",
+        data_pagamento: dataPagamento,
+        referencia_vencimento: novoVencimento,
+        observacao: observacao || null
+      });
+
+      if (errPg) {
+        $("erro-modal-pagamento").textContent = "Erro ao registrar pagamento: " + errPg.message;
+        return;
+      }
+
+      const patchLoja = {
+        status_assinatura: "ativo",
+        status: "ativa",
+        status_mensalidade: "em_dia",
+        agendamento_ativo: true,
+        aprovado_master: true,
+        cancelado_em: null,
+        ultimo_pagamento_em: new Date().toISOString(),
+        ultimo_valor_pago: Number(valorPago.toFixed(2))
+      };
+      if (novoVencimento) {
+        patchLoja.data_vencimento = novoVencimento;
+        patchLoja.vencimento_mensalidade = novoVencimento;
+      }
+
+      const { error: errLoja } = await salvarBarbeariaDireto(loja.id, patchLoja);
+      if (errLoja) {
+        $("erro-modal-pagamento").textContent = "Pagamento salvo, mas houve erro ao atualizar a barbearia: " + errLoja.message;
+        return;
+      }
+
+      fecharModalPagamento();
+      aviso.ok(`Pagamento de R$ ${formatarMoeda(valorPago)} registrado para "${loja.nome}" e assinatura ativada.`);
+      await carregarDadosMaster();
+    } catch (err) {
+      $("erro-modal-pagamento").textContent = "Falha de rede ao registrar pagamento: " + (err?.message || "tente novamente.");
+    } finally {
+      if (btnConfirmar) btnConfirmar.disabled = false;
     }
-
-    const patchLoja = {
-      status_assinatura: "ativo",
-      status: "ativa",
-      status_mensalidade: "em_dia",
-      agendamento_ativo: true,
-      aprovado_master: true,
-      cancelado_em: null,
-      ultimo_pagamento_em: new Date().toISOString(),
-      ultimo_valor_pago: Number(valorPago.toFixed(2))
-    };
-    if (novoVencimento) {
-      patchLoja.data_vencimento = novoVencimento;
-      patchLoja.vencimento_mensalidade = novoVencimento;
-    }
-
-    const { error: errLoja } = await salvarBarbeariaDireto(loja.id, patchLoja);
-    if (errLoja) {
-      $("erro-modal-pagamento").textContent = "Pagamento salvo, mas houve erro ao atualizar a barbearia: " + errLoja.message;
-      return;
-    }
-
-    fecharModalPagamento();
-    aviso.ok(`Pagamento de R$ ${formatarMoeda(valorPago)} registrado para "${loja.nome}" e assinatura ativada.`);
-    await carregarDadosMaster();
   }
 
   function enviarWhatsAppCobranca(id, tipo) {
