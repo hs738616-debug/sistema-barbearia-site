@@ -776,8 +776,7 @@
       preencherServicosDaBarbearia(data, servicosCadastrados);
       preencherBarbeirosPublicos(barbeirosAtivos);
 
-      $("nav-inicio").href = linkPagina("index.html", data.slug);
-      $("nav-admin").href = linkPagina("admin.html", data.slug);
+      if ($("nav-inicio")) $("nav-inicio").href = linkPagina("index.html", data.slug);
       document.title = `${data.nome} — Agendamento`;
       $("loja-nome").textContent = data.nome;
       $("loja-slug").textContent = "unidade: " + data.slug;
