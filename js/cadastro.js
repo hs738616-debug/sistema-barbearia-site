@@ -12,6 +12,9 @@
   let telefoneVerificadoValor = "";
   let ownerIdAutenticado = null;
   let cadastrando = false;
+  let timerMonitoramentoPix = null;
+  let cadastroEmMonitoramento = null;
+  let tentativasMonitoramentoPix = 0;
 
   function normalizarEmail(email) {
     return String(email || "").trim().toLowerCase();
@@ -148,9 +151,35 @@
     }
   }
 
-  async function verificarDuplicidadeCpfEmail(doc, email) {
+  async function sincronizarSessaoAuthEmail() {
+    const sbClient = obterClienteSupabase();
+    if (!sbClient?.auth || typeof sbClient.auth.getSession !== "function") return;
+    try {
+      const { data } = await sbClient.auth.getSession();
+      const user = data?.session?.user;
+      const emailSessao = normalizarEmail(user?.email);
+      if (!emailSessao) return;
+
+      const inputEmail = $("email-barbearia");
+      const emailCampo = normalizarEmail(inputEmail?.value);
+      if (inputEmail && !emailCampo) {
+        inputEmail.value = emailSessao;
+      }
+
+      if (!emailCampo || emailCampo === emailSessao) {
+        emailAutenticado = true;
+        emailAutenticadoValor = emailSessao;
+        ownerIdAutenticado = user.id || ownerIdAutenticado;
+        if ($("status-otp-email")) {
+          $("status-otp-email").textContent = `E-mail ${emailSessao} autenticado com sucesso!`;
+        }
+      }
+    } catch (_) {}
+  }
+
+  async function verificarDuplicidadeCpfEmail(doc, email, telefone = "") {
     if (typeof window.verificarCadastroExistente === "function") {
-      return await window.verificarCadastroExistente(doc, email);
+      return await window.verificarCadastroExistente(doc, email, telefone);
     }
     return { duplicado: false };
   }
@@ -158,11 +187,14 @@
   function traduzirErroCadastro(mensagem) {
     const texto = String(mensagem || "");
     const lower = texto.toLowerCase();
-    if (lower.includes("23505") || lower.includes("duplicate key") || lower.includes("unique constraint")) {
+    if (lower.includes("23505") || lower.includes("duplicate key") || lower.includes("unique constraint") || lower.includes("já cadastrado")) {
       if (lower.includes("cpf")) {
         return "Este CPF/CNPJ já está vinculado a uma barbearia cadastrada. Exclua a barbearia anterior para reutilizar o documento.";
       }
-      if (lower.includes("email")) {
+      if (lower.includes("telefone") || lower.includes("whatsapp")) {
+        return "Este telefone / WhatsApp já está vinculado a uma barbearia cadastrada. Informe outro número ou exclua o cadastro anterior.";
+      }
+      if (lower.includes("email") || lower.includes("e-mail")) {
         return "Este e-mail já está vinculado a uma barbearia cadastrada. Exclua a barbearia anterior para reutilizar o e-mail.";
       }
       if (lower.includes("slug")) {
@@ -178,6 +210,11 @@
     const email = normalizarEmail($("email-barbearia").value);
     if (!email || !emailValido(email)) {
       return mostrarErro("Informe um e-mail válido antes de enviar o código OTP.");
+    }
+
+    const checagemEmail = await verificarDuplicidadeCpfEmail("", email, "");
+    if (checagemEmail?.duplicado) {
+      return mostrarErro(checagemEmail.mensagem);
     }
 
     const sbClient = obterClienteSupabase();
@@ -253,6 +290,11 @@
     const telefone = $("telefone-barbearia").value.trim();
     if (!telefoneValido(telefone)) {
       return mostrarErro("Informe um telefone / WhatsApp válido com DDD antes de enviar o código OTP.");
+    }
+
+    const checagemTel = await verificarDuplicidadeCpfEmail("", "", telefone);
+    if (checagemTel?.duplicado) {
+      return mostrarErro(checagemTel.mensagem);
     }
 
     const sbClient = obterClienteSupabase();
@@ -392,6 +434,59 @@
     }
   }
 
+  function pararMonitoramentoAprovacao() {
+    if (timerMonitoramentoPix) {
+      clearInterval(timerMonitoramentoPix);
+      timerMonitoramentoPix = null;
+    }
+    tentativasMonitoramentoPix = 0;
+  }
+
+  async function verificarAprovacaoCadastroAtual(exibirAvisoSePendente = false) {
+    const ctx = cadastroEmMonitoramento;
+    if (!ctx?.id || typeof window.consultarStatusAprovacaoCadastro !== "function") return;
+
+    const status = await window.consultarStatusAprovacaoCadastro(ctx.id);
+    if (!status?.ok) return;
+
+    const aprovado = Boolean(status.aprovado_master) || String(status.status_assinatura || "").toLowerCase() === "ativo";
+    if (aprovado) {
+      pararMonitoramentoAprovacao();
+      cadastroEmMonitoramento = null;
+      atualizarExibicaoPosCadastro(status, ctx.nome, ctx.slug, ctx.email);
+      return;
+    }
+
+    if (exibirAvisoSePendente && $("aviso-verificacao-pix-auto")) {
+      $("aviso-verificacao-pix-auto").textContent =
+        "Pagamento ainda não confirmado pelo sistema. Assim que o PIX compensar, seus links serão liberados automaticamente aqui.";
+    }
+  }
+
+  function iniciarMonitoramentoAprovacao(registro, nomePadrao, slugPadrao, emailPadrao) {
+    pararMonitoramentoAprovacao();
+    if (!registro?.id) return;
+
+    const jaAprovado = Boolean(registro.aprovado_master) || String(registro.status_assinatura || "").toLowerCase() === "ativo";
+    if (jaAprovado) return;
+
+    cadastroEmMonitoramento = {
+      id: registro.id,
+      nome: registro.nome || nomePadrao,
+      slug: registro.slug || slugPadrao,
+      email: emailPadrao
+    };
+
+    timerMonitoramentoPix = setInterval(() => {
+      tentativasMonitoramentoPix += 1;
+      if (tentativasMonitoramentoPix > 150) {
+        pararMonitoramentoAprovacao();
+        return;
+      }
+      verificarAprovacaoCadastroAtual(false);
+    }, 6000);
+  }
+
   async function cadastrarBarbearia(e) {
     e.preventDefault();
     if (cadastrando) return;
@@ -401,6 +496,7 @@
     boxErro.classList.add("hidden");
     boxOk.classList.add("hidden");
 
+    await sincronizarSessaoAuthEmail();
     sincronizarEstadoVerificacao();
 
     const nome = $("nome-barbearia").value.trim();
@@ -417,6 +513,9 @@
     if (codigoEmail && !emailAutenticado) {
       return mostrarErro("Clique em 'Confirmar E-mail' para validar o código OTP digitado antes de enviar.");
     }
+    if (!emailAutenticado || emailAutenticadoValor !== email) {
+      return mostrarErro("Confirme seu e-mail antes de concluir: clique em 'Enviar Código OTP do E-mail' e valide o código ou link enviado para sua caixa de entrada.");
+    }
 
     const btn = $("btn-cadastrar-barbearia");
     const textoOriginalBtn = btn.textContent || "Solicitar Cadastro da Barbearia";
@@ -425,7 +524,7 @@
     btn.textContent = "Enviando solicitação...";
 
     try {
-      const checagem = await verificarDuplicidadeCpfEmail(doc, email);
+      const checagem = await verificarDuplicidadeCpfEmail(doc, email, telefone);
       if (checagem?.duplicado) {
         return mostrarErro(checagem.mensagem);
       }
@@ -463,6 +562,7 @@
 
       const criada = resCadastro.barbearia || null;
       atualizarExibicaoPosCadastro(criada, nome, slugFinal, email);
+      iniciarMonitoramentoAprovacao(criada, nome, slugFinal, email);
 
       const avisoServicos = $("aviso-servicos-iniciais");
       avisoServicos.classList.add("hidden");
@@ -530,5 +630,29 @@
     }
   });
 
+  $("btn-verificar-liberacao-cadastro")?.addEventListener("click", async () => {
+    const btn = $("btn-verificar-liberacao-cadastro");
+    if (btn) btn.disabled = true;
+    try {
+      await verificarAprovacaoCadastroAtual(true);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && cadastroEmMonitoramento) {
+      verificarAprovacaoCadastroAtual(false);
+    }
+  });
+
+  const sbAuth = obterClienteSupabase();
+  if (sbAuth?.auth?.onAuthStateChange) {
+    sbAuth.auth.onAuthStateChange(() => {
+      sincronizarSessaoAuthEmail();
+    });
+  }
+
+  sincronizarSessaoAuthEmail();
   atualizarPrevia();
 })();
