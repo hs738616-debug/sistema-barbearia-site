@@ -50,7 +50,7 @@
     try {
       const res = await db
         .from("barbearias_publicas")
-        .select("*")
+        .select(COLUNAS_LOJA_PUBLICA)
         .eq("aprovado_master", true)
         .eq("agendamento_ativo", true)
         .order("nome", { ascending: true });
@@ -60,6 +60,35 @@
     } catch (_) {}
 
     return [];
+  }
+
+  async function buscarBarbeariaPropriaSupabase(email = "", slug = "") {
+    if (!window.db) return null;
+    const emailNorm = String(email || "").trim().toLowerCase();
+    const slugNorm = String(slug || "").trim().toLowerCase();
+    try {
+      const res = await db
+        .from("barbearias")
+        .select(
+          COLUNAS_LOJA +
+            ", email, dono_email, email_responsavel, responsavel_nome, telefone, whatsapp, data_vencimento, vencimento_mensalidade, valor_mensalidade, plano_nome, ciclo_cobranca, precisa_trocar_senha, criado_em"
+        )
+        .order("criado_em", { ascending: true });
+      if (res.error || !Array.isArray(res.data) || !res.data.length) return null;
+
+      if (slugNorm) {
+        return res.data.find((b) => String(b.slug || "").toLowerCase() === slugNorm) || null;
+      }
+      if (emailNorm) {
+        const porEmail = res.data.find(
+          (b) => String(b.dono_email || b.email_responsavel || b.email || "").trim().toLowerCase() === emailNorm
+        );
+        if (porEmail) return porEmail;
+      }
+      return res.data[0] || null;
+    } catch (_) {
+      return null;
+    }
   }
 
   async function buscarLojaPublica(slug) {
@@ -978,6 +1007,7 @@
   Object.assign(window, {
     normalizarLoja,
     listarBarbeariasPublicas,
+    buscarBarbeariaPropriaSupabase,
     buscarLojaPublica,
     listarBarbearias,
     atualizarBarbearia,
