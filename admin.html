@@ -27,7 +27,7 @@
       </div>
       <nav class="nav-group" aria-label="Navegação da barbearia">
         <a class="link-pill" id="link-agendamento" href="./index.html">Ver Agendamento</a>
-        <button class="btn btn-sec btn-sm hidden" type="button" id="btn-abrir-troca-senha">Alterar Senha</button>
+        <button class="btn btn-sec btn-sm hidden" type="button" id="btn-abrir-troca-senha">Alterar minha senha</button>
         <button class="btn btn-sec btn-sm hidden" type="button" id="btn-sair-admin">Sair</button>
       </nav>
     </header>
@@ -57,14 +57,14 @@
         <label for="recuperar-email-barbeiro">E-mail Cadastrado da Barbearia</label>
         <input id="recuperar-email-barbeiro" type="email" inputmode="email" autocomplete="email" required placeholder="Ex.: contato@suabarbearia.com.br" />
         <div class="row-acoes">
-          <button class="btn" type="submit" id="btn-enviar-esqueci-senha-admin">Solicitar Nova Senha</button>
+          <button class="btn" type="submit" id="btn-enviar-esqueci-senha-admin">Enviar Link de Recuperação</button>
           <button class="btn btn-sec" type="button" id="btn-voltar-login-admin">Voltar ao Login</button>
         </div>
       </form>
     </section>
 
     <section class="card hidden" id="secao-troca-senha-admin" style="max-width:480px; margin:20px auto;">
-      <h2>Alterar Senha de Acesso</h2>
+      <h2 id="titulo-troca-senha">Alterar Senha de Acesso</h2>
       <p class="muted" style="margin-bottom:14px;" id="descricao-troca-senha">
         Defina uma nova senha para substituir sua senha provisória e proteger o acesso da sua barbearia.
       </p>
@@ -472,6 +472,33 @@
 
                 <button class="btn btn-ok" type="submit" id="btn-salvar-perfil">Salvar Perfil da Barbearia</button>
               </form>
+
+              <div class="perfil-seguranca-box">
+                <div class="card-header-actions" style="margin-bottom:8px;">
+                  <div>
+                    <h3 class="perfil-seguranca-titulo">Segurança da Conta</h3>
+                    <p class="muted">Atualize a senha de acesso ao painel da sua barbearia quando desejar.</p>
+                  </div>
+                  <button class="btn btn-sec btn-sm" type="button" id="btn-toggle-alterar-senha-perfil">Alterar minha senha</button>
+                </div>
+
+                <form id="form-alterar-senha-perfil" class="hidden" novalidate style="margin-top:12px;">
+                  <div class="grid-2">
+                    <div>
+                      <label for="perfil-nova-senha">Nova Senha</label>
+                      <input id="perfil-nova-senha" type="password" autocomplete="new-password" minlength="6" required placeholder="Mínimo de 6 caracteres" />
+                    </div>
+                    <div>
+                      <label for="perfil-confirmar-nova-senha">Confirmar Nova Senha</label>
+                      <input id="perfil-confirmar-nova-senha" type="password" autocomplete="new-password" minlength="6" required placeholder="Repita a nova senha" />
+                    </div>
+                  </div>
+                  <div class="row-acoes">
+                    <button class="btn btn-ok btn-sm" type="submit" id="btn-salvar-senha-perfil">Salvar Nova Senha</button>
+                    <button class="btn btn-sec btn-sm" type="button" id="btn-cancelar-senha-perfil">Cancelar</button>
+                  </div>
+                </form>
+              </div>
             </section>
 
             <!-- Clientes e Histórico -->
