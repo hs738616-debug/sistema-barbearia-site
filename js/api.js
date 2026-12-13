@@ -6,10 +6,10 @@
   "use strict";
 
   const COLUNAS_LOJA_PUBLICA =
-    "id, nome, slug, telefone, whatsapp, status, aprovado_master, agendamento_ativo, status_assinatura, status_mensalidade, horarios_funcionamento, comissao_padrao_percentual, created_at";
+    "id, nome, slug, telefone, whatsapp, endereco, maps_url, instagram, logo_url, status, aprovado_master, agendamento_ativo, status_assinatura, status_mensalidade, horarios_funcionamento, comissao_padrao_percentual, created_at";
 
   const COLUNAS_LOJA =
-    "id, nome, slug, status, status_mensalidade, status_assinatura, agendamento_ativo, aprovado_master, horarios_funcionamento, comissao_padrao_percentual";
+    "id, nome, slug, endereco, maps_url, instagram, logo_url, status, status_mensalidade, status_assinatura, agendamento_ativo, aprovado_master, horarios_funcionamento, comissao_padrao_percentual";
 
   function normalizarLoja(row) {
     if (!row) return null;
@@ -20,6 +20,10 @@
       slug: row.slug || row.id,
       telefone: row.telefone || null,
       whatsapp: row.whatsapp || row.telefone || null,
+      endereco: row.endereco || null,
+      maps_url: row.maps_url || null,
+      instagram: row.instagram || null,
+      logo_url: row.logo_url || null,
       status: row.status || null,
       servicos: row.servicos || null,
       horarios_funcionamento: row.horarios_funcionamento || null,
@@ -29,6 +33,33 @@
       status_mensalidade: row.status_mensalidade,
       agendamento_ativo: ativo
     };
+  }
+
+  async function listarBarbeariasPublicas() {
+    if (!window.db) return [];
+    try {
+      const { data, error } = await db.rpc("listar_barbearias_publicas");
+      if (!error && Array.isArray(data)) {
+        return data.map((row) => ({
+          ...normalizarLoja({ ...row, aprovado_master: true, agendamento_ativo: true, status_assinatura: "ativo", status_mensalidade: "em_dia" }),
+          agendamento_ativo: true
+        }));
+      }
+    } catch (_) {}
+
+    try {
+      const res = await db
+        .from("barbearias_publicas")
+        .select("*")
+        .eq("aprovado_master", true)
+        .eq("agendamento_ativo", true)
+        .order("nome", { ascending: true });
+      if (!res.error && Array.isArray(res.data)) {
+        return res.data.map(normalizarLoja).filter((l) => l && l.agendamento_ativo);
+      }
+    } catch (_) {}
+
+    return [];
   }
 
   async function buscarLojaPublica(slug) {
@@ -42,7 +73,7 @@
 
       const viewSlug = await db
         .from("barbearias_publicas")
-        .select(COLUNAS_LOJA_PUBLICA)
+        .select("*")
         .eq("slug", slug)
         .maybeSingle();
       if (!viewSlug.error && viewSlug.data) return normalizarLoja(viewSlug.data);
@@ -50,7 +81,7 @@
       if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug)) {
         const viewId = await db
           .from("barbearias_publicas")
-          .select(COLUNAS_LOJA_PUBLICA)
+          .select("*")
           .eq("id", slug)
           .maybeSingle();
         if (!viewId.error && viewId.data) return normalizarLoja(viewId.data);
@@ -65,7 +96,7 @@
 
     const resView = await db
       .from("barbearias_publicas")
-      .select(COLUNAS_LOJA_PUBLICA)
+      .select("*")
       .order("nome", { ascending: true })
       .limit(1);
     if (!resView.error && resView.data?.length) return normalizarLoja(resView.data[0]);
@@ -453,7 +484,7 @@
   }
 
   async function adminSalvarBarbeiroRpc(barbeariaId, barbeiroId, dados, token) {
-    const { data, error } = await db.rpc("admin_salvar_barbeiro", {
+    let res = await db.rpc("admin_salvar_barbeiro", {
       p_barbearia_id: barbeariaId,
       p_barbeiro_id: barbeiroId || null,
       p_nome: dados.nome,
@@ -461,10 +492,59 @@
       p_especialidade: dados.especialidade || null,
       p_comissao: Number(dados.comissao_percentual ?? 50),
       p_ativo: dados.ativo !== false,
+      p_token: token || null,
+      p_horarios_config: dados.horarios_config ?? null
+    });
+    if (res.error && /could not find the function|parameters/i.test(res.error.message || "")) {
+      res = await db.rpc("admin_salvar_barbeiro", {
+        p_barbearia_id: barbeariaId,
+        p_barbeiro_id: barbeiroId || null,
+        p_nome: dados.nome,
+        p_telefone: dados.telefone || null,
+        p_especialidade: dados.especialidade || null,
+        p_comissao: Number(dados.comissao_percentual ?? 50),
+        p_ativo: dados.ativo !== false,
+        p_token: token || null
+      });
+    }
+    if (res.error) return { ok: false, erro: res.error.message };
+    return res.data || { ok: false, erro: "Erro ao salvar barbeiro." };
+  }
+
+  async function adminSalvarPerfilBarbeariaRpc(barbeariaId, dados, token) {
+    if (!window.db || !barbeariaId) return { ok: false, erro: "Barbearia inválida." };
+    const { data, error } = await db.rpc("admin_salvar_perfil_barbearia", {
+      p_barbearia_id: barbeariaId,
+      p_nome: dados.nome,
+      p_telefone: dados.telefone || "",
+      p_endereco: dados.endereco || "",
+      p_maps_url: dados.maps_url || "",
+      p_instagram: dados.instagram || "",
+      p_logo_url: dados.logo_url || "",
       p_token: token || null
     });
     if (error) return { ok: false, erro: error.message };
-    return data || { ok: false, erro: "Erro ao salvar barbeiro." };
+    return data || { ok: false, erro: "Erro ao salvar perfil da barbearia." };
+  }
+
+  async function adminCriarAgendamentoRpc(barbeariaId, dados, token) {
+    if (!window.db || !barbeariaId) return { ok: false, erro: "Barbearia inválida." };
+    const { data, error } = await db.rpc("admin_criar_agendamento", {
+      p_barbearia_id: barbeariaId,
+      p_cliente_nome: dados.cliente_nome,
+      p_cliente_telefone: dados.cliente_telefone || "",
+      p_servico: dados.servico,
+      p_data: dados.data,
+      p_hora: dados.hora,
+      p_valor_servico: Number(dados.valor_servico ?? 0),
+      p_desconto: Number(dados.desconto ?? 0),
+      p_barbeiro_id: dados.barbeiro_id || null,
+      p_permitir_encaixe: Boolean(dados.permitir_encaixe),
+      p_observacao: dados.observacao || null,
+      p_token: token || null
+    });
+    if (error) return { ok: false, erro: error.message };
+    return data || { ok: false, erro: "Erro ao criar agendamento." };
   }
 
   async function adminExcluirBarbeiroRpc(barbeariaId, barbeiroId, token) {
@@ -781,6 +861,24 @@
     }
   }
 
+  async function remarcarAgendamentoPublico(lojaId, agendamentoId, telefone, novaData, novoHora, barbeiroId = null) {
+    if (!window.db) return { ok: false, erro: "Cliente Supabase não inicializado." };
+    try {
+      const { data, error } = await db.rpc("remarcar_agendamento_publico", {
+        p_barbearia_id: lojaId,
+        p_agendamento_id: agendamentoId,
+        p_telefone: String(telefone || ""),
+        p_nova_data: novaData,
+        p_novo_hora: novoHora,
+        p_barbeiro_id: barbeiroId || null
+      });
+      if (error) return { ok: false, erro: error.message };
+      return data || { ok: false, erro: "Não foi possível remarcar o agendamento." };
+    } catch (err) {
+      return { ok: false, erro: err?.message || "Erro ao remarcar agendamento." };
+    }
+  }
+
   async function solicitarRedefinicaoSenhaBarbeariaRpc(slug, email) {
     if (!window.db) return { ok: false, erro: "Cliente Supabase não inicializado." };
     try {
@@ -879,6 +977,7 @@
 
   Object.assign(window, {
     normalizarLoja,
+    listarBarbeariasPublicas,
     buscarLojaPublica,
     listarBarbearias,
     atualizarBarbearia,
@@ -908,6 +1007,8 @@
     definirNovaSenhaBarbeariaRpc,
     adminCarregarDadosRpc,
     adminSalvarHorariosRpc,
+    adminSalvarPerfilBarbeariaRpc,
+    adminCriarAgendamentoRpc,
     adminSalvarBarbeiroRpc,
     adminExcluirBarbeiroRpc,
     adminSalvarServicoRpc,
@@ -925,6 +1026,7 @@
     buscarHistoricoClientePublico,
     criarAgendamentoPublico,
     cancelarAgendamentoPublico,
+    remarcarAgendamentoPublico,
     solicitarRedefinicaoSenhaBarbeariaRpc,
     masterResetarSenhaBarbeariaRpc,
     masterExcluirBarbeariaRpc,
