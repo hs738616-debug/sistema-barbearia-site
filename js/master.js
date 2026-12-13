@@ -799,7 +799,7 @@
           item.faturamento += valFinal;
           item.comissao += com;
         }
-      } else if (st === "cancelado") {
+      } else if (st === "cancelado" || st === "faltou") {
         qtdCancelados += 1;
       } else {
         qtdPendentes += 1;
@@ -896,7 +896,7 @@
       const st = normalizarStatus(ag.status);
       const item = mapaCli.get(chave);
       if (st === "finalizado") item.finalizados += 1;
-      else if (st === "cancelado") item.cancelados += 1;
+      else if (st === "cancelado" || st === "faltou") item.cancelados += 1;
       else item.pendentes += 1;
     }
 
