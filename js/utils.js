@@ -38,13 +38,15 @@
   function normalizarStatus(st) {
     const s = String(st || "pendente").toLowerCase().trim();
     if (["finalizado", "concluido", "concluído", "realizado", "pago"].includes(s)) return "finalizado";
-    if (["cancelado", "cancelada", "recusado", "faltou"].includes(s)) return "cancelado";
+    if (s === "faltou") return "faltou";
+    if (["cancelado", "cancelada", "recusado"].includes(s)) return "cancelado";
     return "pendente";
   }
 
   function rotuloStatus(st) {
     const n = normalizarStatus(st);
     if (n === "finalizado") return { classe: "badge-finalizado", texto: "Finalizado" };
+    if (n === "faltou") return { classe: "badge-faltou", texto: "Faltou" };
     if (n === "cancelado") return { classe: "badge-cancelado", texto: "Cancelado" };
     return { classe: "badge-pendente", texto: "Pendente" };
   }
@@ -52,6 +54,17 @@
   function badgeStatusHtml(st) {
     const r = rotuloStatus(st);
     return `<span class="badge-status ${r.classe}">${r.texto}</span>`;
+  }
+
+  function rotuloFormaPagamento(fp) {
+    const k = String(fp || "").toLowerCase().trim();
+    if (!k) return "";
+    if (k === "pix") return "PIX";
+    if (k === "dinheiro") return "Dinheiro";
+    if (k === "cartao_credito" || k === "credito") return "Cartão de Crédito";
+    if (k === "cartao_debito" || k === "debito") return "Cartão de Débito";
+    if (k === "cartao") return "Cartão";
+    return String(fp);
   }
 
   /* ---------- Assinatura / liberação da barbearia (regra ÚNICA) ---------- */
@@ -107,15 +120,97 @@
     return h * 60 + m;
   }
 
-  function diaSeguinte(isoDate) {
+  function somarDiasIso(isoDate, dias) {
     const [a, m, d] = String(isoDate).split("-").map(Number);
-    return new Date(Date.UTC(a, m - 1, d + 1)).toISOString().slice(0, 10);
+    return new Date(Date.UTC(a, m - 1, d + Number(dias || 0))).toISOString().slice(0, 10);
+  }
+
+  function diaSeguinte(isoDate) {
+    return somarDiasIso(isoDate, 1);
   }
 
   function diasEntre(isoA, isoB) {
     const [a1, m1, d1] = String(isoA).slice(0, 10).split("-").map(Number);
     const [a2, m2, d2] = String(isoB).slice(0, 10).split("-").map(Number);
     return Math.round((Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86400000);
+  }
+
+  function barbeiroDisponivelNoHorario(horariosConfig, dataIso, slotMin, duracaoMin = 30) {
+    if (!horariosConfig || typeof horariosConfig !== "object") return true;
+    if (dataIso && /^\d{4}-\d{2}-\d{2}$/.test(dataIso)) {
+      if (Array.isArray(horariosConfig.folgas_datas) && horariosConfig.folgas_datas.includes(dataIso)) {
+        return false;
+      }
+      if (Array.isArray(horariosConfig.dias_semana) && horariosConfig.dias_semana.length > 0) {
+        const [a, m, d] = dataIso.split("-").map(Number);
+        const dow = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+        if (!horariosConfig.dias_semana.map(Number).includes(dow)) return false;
+      }
+    }
+    const pausaIni = horaParaMinutos(horariosConfig.pausa_inicio);
+    const pausaFim = horaParaMinutos(horariosConfig.pausa_fim);
+    if (pausaIni >= 0 && pausaFim > pausaIni && slotMin >= 0) {
+      const slotEnd = slotMin + Math.max(15, Number(duracaoMin || 30));
+      if (slotMin < pausaFim && slotEnd > pausaIni) return false;
+    }
+    return true;
+  }
+
+  function baixarArquivoIcsAgendamento({ titulo, descricao = "", local = "", dataIso, horaHHMM, duracaoMinutos = 30 }) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dataIso || "")) || !/^\d{2}:\d{2}$/.test(String(horaHHMM || ""))) return;
+    const [a, m, d] = dataIso.split("-").map(Number);
+    const [hh, mm] = horaHHMM.split(":").map(Number);
+    const dtInicio = new Date(Date.UTC(a, m - 1, d, hh + 3, mm, 0));
+    const dtFim = new Date(dtInicio.getTime() + Math.max(15, Number(duracaoMinutos || 30)) * 60000);
+    const fmt = (dt) => dt.toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+    const escIcs = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
+
+    const conteudo = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//BarberFlow//Agendamento//PT-BR",
+      "BEGIN:VEVENT",
+      `UID:ag-${Date.now()}@barberflow`,
+      `DTSTAMP:${fmt(new Date())}`,
+      `DTSTART:${fmt(dtInicio)}`,
+      `DTEND:${fmt(dtFim)}`,
+      `SUMMARY:${escIcs(titulo)}`,
+      `DESCRIPTION:${escIcs(descricao)}`,
+      `LOCATION:${escIcs(local)}`,
+      "END:VEVENT",
+      "END:VCALENDAR"
+    ].join("\r\n");
+
+    const blob = new Blob([conteudo], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `agendamento-${dataIso}-${horaHHMM.replace(":", "")}.ics`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  function tocarAlertaNovoAgendamento() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const agora = ctx.currentTime;
+      [660, 880].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, agora + idx * 0.14);
+        gain.gain.setValueAtTime(0.08, agora + idx * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.001, agora + idx * 0.14 + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(agora + idx * 0.14);
+        osc.stop(agora + idx * 0.14 + 0.2);
+      });
+    } catch (_) {}
   }
 
   /* ---------- URLs ---------- */
@@ -272,6 +367,7 @@
     normalizarStatus,
     rotuloStatus,
     badgeStatusHtml,
+    rotuloFormaPagamento,
     MENSALIDADE_BLOQUEADA,
     assinaturaLiberada,
     agData,
@@ -283,8 +379,12 @@
     agValorFinal,
     obterTempoBrasilia,
     horaParaMinutos,
+    somarDiasIso,
     diaSeguinte,
     diasEntre,
+    barbeiroDisponivelNoHorario,
+    baixarArquivoIcsAgendamento,
+    tocarAlertaNovoAgendamento,
     lerSlugDaUrl,
     linkPagina,
     criarFeedback
