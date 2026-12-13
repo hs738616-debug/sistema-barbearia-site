@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow" />
   <title>Painel Master — Gestão Completa da Plataforma</title>
   <meta name="theme-color" content="#123B70" />
@@ -89,46 +89,55 @@
 
     <main id="painel-master-conteudo" style="display:none;">
       <div id="visao-geral-master">
-        <section class="card">
+        <nav class="quick-nav-bar" aria-label="Atalhos do painel master">
+          <a class="quick-nav-link" href="#sec-master-resumo">Resumo</a>
+          <a class="quick-nav-link" href="#secao-central-notificacoes">Notificações</a>
+          <a class="quick-nav-link" href="#sec-master-filtros">Filtros</a>
+          <a class="quick-nav-link" href="#sec-master-lojas">Barbearias</a>
+          <a class="quick-nav-link" href="#secao-historico-atividades">Atividades</a>
+          <a class="quick-nav-link" href="#sec-master-pagamentos">Pagamentos</a>
+        </nav>
+
+        <section class="card" id="sec-master-resumo">
           <h2>Resumo da Plataforma e Faturamento</h2>
           <div class="grid-3" style="margin-bottom:14px;">
-            <div class="resumo-box" style="margin-bottom:0;">
+            <div class="resumo-box metric-card" style="margin-bottom:0;">
               <div class="muted">Total Cadastradas</div>
-              <div style="font-size:1.35rem; font-weight:800; color:var(--navy);" id="metric-total-lojas">0</div>
+              <div class="metric-value" style="color:var(--navy);" id="metric-total-lojas">0</div>
             </div>
-            <div class="resumo-box" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
+            <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
               <div class="muted" style="color:var(--ok);">Ativas</div>
-              <div style="font-size:1.35rem; font-weight:800; color:var(--ok);" id="metric-ativas">0</div>
+              <div class="metric-value" style="color:var(--ok);" id="metric-ativas">0</div>
             </div>
-            <div class="resumo-box" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border);">
+            <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border);">
               <div class="muted" style="color:var(--warn);">Pendentes</div>
-              <div style="font-size:1.35rem; font-weight:800; color:var(--warn);" id="metric-pendentes">0</div>
+              <div class="metric-value" style="color:var(--warn);" id="metric-pendentes">0</div>
             </div>
           </div>
 
           <div class="grid-3" style="margin-bottom:14px;">
-            <div class="resumo-box" style="margin-bottom:0; background:var(--err-bg); border-color:var(--err-border);">
+            <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--err-bg); border-color:var(--err-border);">
               <div class="muted" style="color:var(--err);">Pagamento Atrasado</div>
-              <div style="font-size:1.35rem; font-weight:800; color:var(--err);" id="metric-atrasadas">0</div>
+              <div class="metric-value" style="color:var(--err);" id="metric-atrasadas">0</div>
             </div>
-            <div class="resumo-box" style="margin-bottom:0;">
+            <div class="resumo-box metric-card" style="margin-bottom:0;">
               <div class="muted">Canceladas</div>
-              <div style="font-size:1.35rem; font-weight:800; color:var(--navy);" id="metric-canceladas">0</div>
+              <div class="metric-value" style="color:var(--navy);" id="metric-canceladas">0</div>
             </div>
-            <div class="resumo-box" style="margin-bottom:0;">
+            <div class="resumo-box metric-card" style="margin-bottom:0;">
               <div class="muted">Previsão Mensal (Ativas)</div>
-              <div style="font-size:1.15rem; font-weight:800; color:var(--navy);" id="metric-receita-recorrente">R$ 0,00</div>
+              <div class="metric-value" style="font-size:1.25rem; color:var(--navy);" id="metric-receita-recorrente">R$ 0,00</div>
             </div>
           </div>
 
           <div class="grid-2" style="margin-bottom:0;">
-            <div class="resumo-box" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
+            <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
               <div class="muted" style="color:var(--ok);">Faturamento Mensal (<span id="label-mes-atual">Mês atual</span>)</div>
-              <div style="font-size:1.4rem; font-weight:800; color:var(--ok);" id="metric-faturamento-mensal">R$ 0,00</div>
+              <div class="metric-value" style="color:var(--ok);" id="metric-faturamento-mensal">R$ 0,00</div>
             </div>
-            <div class="resumo-box" style="margin-bottom:0;">
+            <div class="resumo-box metric-card" style="margin-bottom:0;">
               <div class="muted">Faturamento Anual (<span id="label-ano-atual">Ano atual</span>)</div>
-              <div style="font-size:1.4rem; font-weight:800; color:var(--navy);" id="metric-faturamento-anual">R$ 0,00</div>
+              <div class="metric-value" style="color:var(--navy);" id="metric-faturamento-anual">R$ 0,00</div>
             </div>
           </div>
         </section>
@@ -182,7 +191,7 @@
           </div>
         </section>
 
-        <section class="card">
+        <section class="card" id="sec-master-filtros">
           <h2>Pesquisar e Filtrar Barbearias</h2>
           <div class="grid-3">
             <div>
@@ -215,10 +224,10 @@
           </div>
         </section>
 
-        <section class="card">
+        <section class="card" id="sec-master-lojas">
           <h2>Barbearias Cadastradas (<span id="contador-lojas">0</span>)</h2>
           <div class="table-wrap">
-            <table>
+            <table class="tabela-cards tabela-master-lojas">
               <thead>
                 <tr>
                   <th>Barbearia &amp; Plano</th>
@@ -284,7 +293,7 @@
           </div>
 
           <div class="table-wrap">
-            <table>
+            <table class="tabela-cards tabela-master-atividades">
               <thead>
                 <tr>
                   <th>Barbearia</th>
@@ -301,7 +310,7 @@
           </div>
         </section>
 
-        <section class="card">
+        <section class="card" id="sec-master-pagamentos">
           <h2>Pagamentos Registrados (<span id="contador-pagamentos">0</span>)</h2>
           <div class="grid-2" style="margin-bottom:12px;">
             <div>
@@ -314,7 +323,7 @@
             </div>
           </div>
           <div class="table-wrap">
-            <table>
+            <table class="tabela-cards tabela-master-pagamentos">
               <thead>
                 <tr>
                   <th>Data</th>
@@ -332,11 +341,11 @@
           </div>
         </section>
 
-        <section class="card">
+        <section class="card" id="sec-master-auditoria">
           <h2>Auditoria de Visualização Individual (<span id="contador-auditoria">0</span>)</h2>
           <p class="muted" style="margin-bottom:12px;">Registro automático dos acessos somente leitura realizados pelo Administrador Master às barbearias.</p>
           <div class="table-wrap">
-            <table>
+            <table class="tabela-cards tabela-master-auditoria">
               <thead>
                 <tr>
                   <th>Data / Hora</th>
@@ -375,30 +384,30 @@
         <div class="card">
           <h2>Dashboard da Barbearia e Informações Financeiras</h2>
           <div class="grid-3" style="margin-bottom:12px;">
-            <div class="resumo-box" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
+            <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
               <div class="muted" style="color:var(--ok);">Faturamento Bruto (Finalizados)</div>
-              <div style="font-size:1.25rem; font-weight:800; color:var(--ok);" id="insp-metric-faturamento">R$ 0,00</div>
+              <div class="metric-value" style="color:var(--ok);" id="insp-metric-faturamento">R$ 0,00</div>
             </div>
-            <div class="resumo-box" style="margin-bottom:0;">
+            <div class="resumo-box metric-card" style="margin-bottom:0;">
               <div class="muted">Atendimentos Realizados</div>
-              <div style="font-size:1.25rem; font-weight:800; color:var(--navy);" id="insp-metric-finalizados">0</div>
+              <div class="metric-value" style="color:var(--navy);" id="insp-metric-finalizados">0</div>
             </div>
-            <div class="resumo-box" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border);">
+            <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border);">
               <div class="muted" style="color:var(--warn);">Comissões Calculadas</div>
-              <div style="font-size:1.25rem; font-weight:800; color:var(--warn);" id="insp-metric-comissoes">R$ 0,00</div>
+              <div class="metric-value" style="color:var(--warn);" id="insp-metric-comissoes">R$ 0,00</div>
             </div>
           </div>
 
           <div class="grid-3" style="margin-bottom:0;">
-            <div class="resumo-box" style="margin-bottom:0;">
+            <div class="resumo-box metric-card" style="margin-bottom:0;">
               <div class="muted">Receita Líquida Estimada</div>
-              <div style="font-size:1.1rem; font-weight:800; color:var(--navy);" id="insp-metric-liquida">R$ 0,00</div>
+              <div class="metric-value" style="font-size:1.25rem; color:var(--navy);" id="insp-metric-liquida">R$ 0,00</div>
             </div>
-            <div class="resumo-box" style="margin-bottom:0;">
+            <div class="resumo-box metric-card" style="margin-bottom:0;">
               <div class="muted">Agendamentos Pendentes / Cancelados</div>
               <div style="font-size:1.05rem; font-weight:800; color:var(--navy);" id="insp-metric-pend-canc">0 / 0</div>
             </div>
-            <div class="resumo-box" style="margin-bottom:0;">
+            <div class="resumo-box metric-card" style="margin-bottom:0;">
               <div class="muted">Clientes / Barbeiros / Serviços</div>
               <div style="font-size:1.05rem; font-weight:800; color:var(--navy);" id="insp-metric-cadastros">0 / 0 / 0</div>
             </div>
@@ -441,7 +450,7 @@
         <div class="card">
           <h2>Agenda de Agendamentos e Histórico de Atendimentos</h2>
           <div class="table-wrap">
-            <table>
+            <table class="tabela-cards tabela-insp-agendamentos">
               <thead>
                 <tr>
                   <th>Data / Hora</th>
@@ -462,7 +471,7 @@
         <div class="card">
           <h2>Lista de Barbeiros da Unidade</h2>
           <div class="table-wrap">
-            <table>
+            <table class="tabela-cards tabela-insp-barbeiros">
               <thead>
                 <tr>
                   <th>Barbeiro</th>
@@ -483,7 +492,7 @@
         <div class="card">
           <h2>Serviços e Preços Cadastrados</h2>
           <div class="table-wrap">
-            <table>
+            <table class="tabela-cards tabela-insp-servicos">
               <thead>
                 <tr>
                   <th>Serviço</th>
@@ -501,7 +510,7 @@
         <div class="card">
           <h2>Lista de Clientes e Histórico de Atendimentos</h2>
           <div class="table-wrap">
-            <table>
+            <table class="tabela-cards tabela-insp-clientes">
               <thead>
                 <tr>
                   <th>Cliente</th>
@@ -521,7 +530,7 @@
         <div class="card">
           <h2>Histórico de Atividades da Barbearia (Somente Consulta)</h2>
           <div class="table-wrap">
-            <table>
+            <table class="tabela-cards tabela-master-atividades">
               <thead>
                 <tr>
                   <th>Barbearia</th>
@@ -541,7 +550,7 @@
         <div class="card">
           <h2>Configurações do Estabelecimento</h2>
           <div class="table-wrap">
-            <table>
+            <table class="tabela-cards tabela-insp-config">
               <thead>
                 <tr>
                   <th>Parâmetro</th>
