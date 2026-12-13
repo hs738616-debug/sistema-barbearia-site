@@ -308,6 +308,12 @@ a.link-pill:focus-visible,
   border: 1.5px solid var(--warn-border);
 }
 
+.badge-faltou {
+  background: #F3E8FF;
+  color: #6B21A8;
+  border: 1.5px solid #C084FC;
+}
+
 .table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -1466,7 +1472,7 @@ table.cards-grid-view.tabela-admin-clientes tbody tr td:nth-child(3)::after {
 }
 
 table.cards-grid-view.tabela-admin-clientes tbody tr td:nth-child(2)::after { content: "Finalizados"; }
-table.cards-grid-view.tabela-admin-clientes tbody tr td:nth-child(3)::after { content: "Cancelados"; }
+table.cards-grid-view.tabela-admin-clientes tbody tr td:nth-child(3)::after { content: "Cancelados / Faltas"; }
 
 table.cards-grid-view.tabela-admin-clientes tbody tr td:nth-child(4) {
   grid-column: 1 / -1;
@@ -1871,6 +1877,248 @@ table.cards-grid-view.tabela-master-lojas tbody tr td:nth-child(6)::before { con
   background: #FEF3C7;
 }
 
+/* 5.3 PERFIL PÚBLICO, DIRETÓRIO DE BARBEARIAS, REMARCAÇÃO E PAINEL ADMIN ---- */
+.hero-brand-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.loja-avatar {
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.loja-avatar-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+
+.loja-perfil-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border);
+  margin-bottom: 14px;
+}
+
+.loja-endereco-txt {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.loja-perfil-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-perfil-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-blue);
+  background: #FFFFFF;
+  color: var(--navy);
+  font-size: 0.88rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: all 0.16s ease;
+}
+
+.btn-perfil-link:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.btn-perfil-whats {
+  background: #15803D;
+  border-color: #166534;
+  color: #FFFFFF;
+}
+
+.btn-perfil-whats:hover {
+  background: #166534;
+  color: #FFFFFF;
+}
+
+.diretorio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.diretorio-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-blue);
+  box-shadow: var(--shadow-sm);
+}
+
+.diretorio-card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.diretorio-card-top h3 {
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--navy);
+  margin-bottom: 2px;
+}
+
+.diretorio-end {
+  font-size: 0.88rem;
+}
+
+.diretorio-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1.5px solid var(--border-blue);
+  background: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.diretorio-avatar-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--navy);
+  color: #FFFFFF;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.diretorio-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.diretorio-card-acoes {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: auto;
+}
+
+.diretorio-card-acoes .btn {
+  flex: 1;
+}
+
+.diretorio-card-acoes .btn.btn-sm {
+  flex: 0 0 auto;
+}
+
+.banner-remarcacao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  border: 1.5px solid var(--warn-border);
+  color: var(--warn);
+  margin-bottom: 16px;
+}
+
+.alerta-novo-ag-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: var(--ok-bg);
+  border: 1.5px solid var(--ok-border);
+  color: var(--ok);
+  margin-bottom: 14px;
+}
+
+.card-header-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pagamentos-resumo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 10px;
+}
+
+.pagamentos-resumo-grid > div {
+  background: #FFFFFF;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pagamentos-resumo-grid strong {
+  color: var(--navy);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.perfil-logo-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.perfil-logo-preview {
+  width: 96px;
+  height: 96px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 1.5px solid var(--border-blue);
+  background: #FFFFFF;
+}
+
 /* 6. RESPONSIVO TABLET & MOBILE-FIRST (360px - 960px) ----------------------- */
 @media (max-width: 960px) {
   html,
@@ -2083,10 +2331,26 @@ table.cards-grid-view.tabela-master-lojas tbody tr td:nth-child(6)::before { con
   .link-box,
   .cliente-badge-box,
   .resumo-servico-ativo,
-  .info-row {
+  .info-row,
+  .banner-remarcacao,
+  .alerta-novo-ag-banner,
+  .card-header-actions {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
+  }
+
+  .diretorio-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .diretorio-card-acoes {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .btn-perfil-link {
+    width: 100%;
   }
 
   .pill {
