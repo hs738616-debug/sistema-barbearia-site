@@ -49,8 +49,50 @@
     return (digitos.startsWith("55") && digitos.length >= 12) ? digitos : "55" + digitos;
   }
 
+  function normalizarTelefoneChave(tel) {
+    let digitos = limparTelefone(tel);
+    if (digitos.startsWith("55") && digitos.length >= 12) digitos = digitos.slice(2);
+    return digitos;
+  }
+
   function emailDaLoja(loja) {
     return (loja?.dono_email || loja?.email_responsavel || loja?.email || "").trim();
+  }
+
+  function normalizarEmailChave(email) {
+    return String(email || "").trim().toLowerCase();
+  }
+
+  function normalizarDocChave(doc) {
+    return String(doc || "").replace(/\D/g, "").slice(0, 14);
+  }
+
+  function calcularMapaDuplicidades(lojas) {
+    const contEmail = new Map();
+    const contTel = new Map();
+    const contDoc = new Map();
+
+    for (const loja of lojas || []) {
+      const em = normalizarEmailChave(emailDaLoja(loja));
+      const tel = normalizarTelefoneChave(loja?.telefone || loja?.whatsapp || "");
+      const doc = normalizarDocChave(loja?.cpf || loja?.cpf_responsavel || "");
+      if (em) contEmail.set(em, (contEmail.get(em) || 0) + 1);
+      if (tel) contTel.set(tel, (contTel.get(tel) || 0) + 1);
+      if (doc) contDoc.set(doc, (contDoc.get(doc) || 0) + 1);
+    }
+
+    const porLojaId = new Map();
+    for (const loja of lojas || []) {
+      const motivos = [];
+      const em = normalizarEmailChave(emailDaLoja(loja));
+      const tel = normalizarTelefoneChave(loja?.telefone || loja?.whatsapp || "");
+      const doc = normalizarDocChave(loja?.cpf || loja?.cpf_responsavel || "");
+      if (em && (contEmail.get(em) || 0) > 1) motivos.push("E-mail");
+      if (tel && (contTel.get(tel) || 0) > 1) motivos.push("Telefone");
+      if (doc && (contDoc.get(doc) || 0) > 1) motivos.push("CPF/CNPJ");
+      if (motivos.length > 0) porLojaId.set(String(loja.id), motivos);
+    }
+    return porLojaId;
   }
 
   function vencimentoDaLoja(loja) {
@@ -141,6 +183,40 @@
       assunto: `Aviso de mensalidade em atraso — ${loja.nome}`,
       texto: `Olá ${nomeResp}, identificamos que a assinatura da barbearia *${loja.nome}* no valor de *R$ ${valorFmt}* (vencimento em *${vencFmt}*) encontra-se em atraso.\n\nPara regularizar e manter ou reativar o sistema:\n${pix.replace("Pagamento via PIX:\n", "")}\n\nEnvie o comprovante assim que realizar o PIX.`
     };
+  }
+
+  let ultimoAcessoTextoCopiar = "";
+
+  function exibirBoxAcessoGerado(loja, senhaProvisoria, titulo = "Dados de acesso liberados") {
+    const box = $("box-acesso-gerado-master");
+    const msg = montarMensagemAcesso(loja, senhaProvisoria);
+    ultimoAcessoTextoCopiar = msg;
+
+    if (!box) return;
+    const emailResp = emailDaLoja(loja) || "-";
+    const fone = normalizarTelefone(loja?.whatsapp || loja?.telefone);
+
+    if ($("titulo-acesso-gerado-master")) {
+      $("titulo-acesso-gerado-master").textContent = `${titulo} — ${loja.nome || "Barbearia"}`;
+    }
+    if ($("resumo-acesso-gerado-master")) {
+      $("resumo-acesso-gerado-master").textContent =
+        `E-mail: ${emailResp}\nSenha provisória: ${senhaProvisoria}\nPainel: ${linkPagina("admin.html", loja.slug, true)}`;
+    }
+    const btnWhats = $("btn-whats-acesso-gerado");
+    if (btnWhats) {
+      if (fone) {
+        btnWhats.href = `https://wa.me/${fone}?text=${encodeURIComponent(msg)}`;
+        btnWhats.classList.remove("hidden");
+      } else {
+        btnWhats.href = "#";
+        btnWhats.classList.add("hidden");
+      }
+    }
+    if ($("btn-copiar-acesso-gerado")) {
+      $("btn-copiar-acesso-gerado").textContent = "Copiar Dados de Acesso";
+    }
+    box.classList.remove("hidden");
   }
 
   function lojaPorId(id) {
@@ -1104,13 +1180,7 @@
         aviso.ok(
           `Barbearia "${lojaAtual.nome}" ativada! E-mail: ${emailResp || "-"} • Senha provisória: ${senhaProvisoriaGerada}.`
         );
-        if (normalizarTelefone(lojaAtual.whatsapp || lojaAtual.telefone)) {
-          window.open(
-            `https://wa.me/${normalizarTelefone(lojaAtual.whatsapp || lojaAtual.telefone)}?text=${encodeURIComponent(montarMensagemAcesso(lojaAtual, senhaProvisoriaGerada))}`,
-            "_blank",
-            "noopener,noreferrer"
-          );
-        }
+        exibirBoxAcessoGerado(lojaAtual, senhaProvisoriaGerada, "Assinatura ativada");
       } else if (cancelar) {
         aviso.ok(`Assinatura da barbearia "${lojaAtual.nome}" cancelada.`);
       } else if (bloquear) {
@@ -1164,21 +1234,7 @@
       aviso.ok(
         `Nova senha provisória gerada para "${loja.nome}" (${emailResp || "-"}): ${novaSenha}. A barbearia precisará definir uma nova senha ao entrar.`
       );
-
-      const fone = normalizarTelefone(loja.whatsapp || loja.telefone);
-      if (fone) {
-        const msgReset =
-          `Olá ${loja.responsavel_nome || loja.nome}, geramos uma nova senha provisória para o painel da barbearia *${loja.nome}*:\n\n` +
-          `• E-mail: *${emailResp || "seu e-mail cadastrado"}*\n` +
-          `• Nova senha provisória: *${novaSenha}*\n` +
-          `• Painel: ${linkPagina("admin.html", loja.slug, true)}\n\n` +
-          `Por segurança, o sistema solicitará a criação de uma nova senha pessoal no primeiro acesso.`;
-        window.open(
-          `https://wa.me/${fone}?text=${encodeURIComponent(msgReset)}`,
-          "_blank",
-          "noopener,noreferrer"
-        );
-      }
+      exibirBoxAcessoGerado(loja, novaSenha, "Nova senha provisória gerada");
 
       await carregarDadosMaster();
     } catch (err) {
@@ -1187,6 +1243,54 @@
       if (btn) {
         btn.disabled = false;
         btn.textContent = "Resetar Senha";
+      }
+    }
+  }
+
+  async function excluirBarbeariaMaster(id, btn) {
+    if (modoVisualizacaoIndividual) return;
+    if (!(await verificarSessaoMaster())) return;
+    aviso.limpar();
+
+    const loja = lojaPorId(id);
+    if (!loja) return;
+
+    if (btn && btn.dataset.confirmando !== "1") {
+      btn.dataset.confirmando = "1";
+      const textoAntigo = btn.textContent;
+      btn.textContent = "Confirmar Exclusão?";
+      setTimeout(() => {
+        if (btn.dataset.confirmando === "1") {
+          btn.dataset.confirmando = "";
+          btn.textContent = textoAntigo || "Excluir";
+        }
+      }, 5000);
+      return;
+    }
+
+    if (btn) {
+      btn.dataset.confirmando = "";
+      btn.disabled = true;
+      btn.textContent = "Excluindo...";
+    }
+
+    try {
+      const res = typeof window.masterExcluirBarbeariaRpc === "function"
+        ? await window.masterExcluirBarbeariaRpc(id)
+        : { ok: false, erro: "Função de exclusão indisponível." };
+
+      if (!res?.ok) {
+        return aviso.erro("Erro ao excluir barbearia: " + (res?.erro || "tente novamente."));
+      }
+
+      aviso.ok(`Barbearia "${loja.nome}" excluída com sucesso.`);
+      await carregarDadosMaster();
+    } catch (err) {
+      aviso.erro("Falha de rede ao excluir barbearia: " + (err?.message || "tente novamente."));
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Excluir";
       }
     }
   }
@@ -1254,6 +1358,29 @@
       return;
     }
 
+    const telChave = normalizarTelefoneChave(telRaw);
+    const outraDuplicada = barbeariasCache.find((l) => {
+      if (String(l.id) === String(lojaEditandoId)) return false;
+      const docOutro = normalizarDocChave(l.cpf || l.cpf_responsavel || "");
+      const emailOutro = normalizarEmailChave(emailDaLoja(l));
+      const telOutro = normalizarTelefoneChave(l.telefone || l.whatsapp || "");
+      return (cpfLimpo && docOutro === cpfLimpo)
+        || (email && emailOutro === email)
+        || (telChave && telOutro === telChave);
+    });
+
+    if (outraDuplicada) {
+      const docOutro = normalizarDocChave(outraDuplicada.cpf || outraDuplicada.cpf_responsavel || "");
+      const emailOutro = normalizarEmailChave(emailDaLoja(outraDuplicada));
+      const campo = (cpfLimpo && docOutro === cpfLimpo)
+        ? "CPF/CNPJ"
+        : (email && emailOutro === email)
+          ? "e-mail"
+          : "telefone / WhatsApp";
+      $("erro-modal-loja").textContent = `Este ${campo} já está em uso pela barbearia "${outraDuplicada.nome}".`;
+      return;
+    }
+
     const ativa = situacao === "ativa";
     const cancelada = situacao === "cancelada";
     const bloqueada = situacao === "bloqueada";
@@ -1265,8 +1392,8 @@
       responsavel_nome: responsavel || null,
       cpf: cpfLimpo || null,
       cpf_responsavel: cpfLimpo || null,
-      telefone: telLimpo || null,
-      whatsapp: telLimpo ? normalizarTelefone(telLimpo) : null,
+      telefone: telChave || telLimpo || null,
+      whatsapp: telChave ? normalizarTelefone(telChave) : (telLimpo ? normalizarTelefone(telLimpo) : null),
       email: email || null,
       email_responsavel: email || null,
       dono_email: email || null,
@@ -1445,15 +1572,21 @@
     const busca = String($("filtro-busca")?.value || "").trim().toLowerCase();
     const filtroSit = $("filtro-status-assinatura")?.value || "todos";
     const filtroVenc = $("filtro-vencimento")?.value || "todos";
+    const mapaDuplicidades = filtroSit === "duplicadas" ? calcularMapaDuplicidades(barbeariasCache) : null;
 
     return barbeariasCache.filter((loja) => {
       const email = emailDaLoja(loja);
       const cpf = loja.cpf || loja.cpf_responsavel || "";
-      const textoAlvo = `${loja.nome || ""} ${loja.slug || ""} ${loja.responsavel_nome || ""} ${email} ${cpf}`.toLowerCase();
+      const tel = loja.whatsapp || loja.telefone || "";
+      const textoAlvo = `${loja.nome || ""} ${loja.slug || ""} ${loja.responsavel_nome || ""} ${email} ${cpf} ${tel}`.toLowerCase();
       if (busca && !textoAlvo.includes(busca)) return false;
 
       const sit = situacaoAssinatura(loja);
-      if (filtroSit !== "todos" && sit !== filtroSit) return false;
+      if (filtroSit === "duplicadas") {
+        if (!mapaDuplicidades.has(String(loja.id))) return false;
+      } else if (filtroSit !== "todos" && sit !== filtroSit) {
+        return false;
+      }
 
       const dias = diasAteVencimento(vencimentoDaLoja(loja));
       if (filtroVenc === "em_5_dias" && !(dias !== null && dias >= 0 && dias <= 5)) return false;
@@ -1466,6 +1599,7 @@
   function renderizarTabelaLojas() {
     const tbody = $("corpo-tabela-lojas");
     const filtradas = filtrarLojas();
+    const mapaDuplicidades = calcularMapaDuplicidades(barbeariasCache);
     $("contador-lojas").textContent = String(filtradas.length);
 
     if (!filtradas.length) {
@@ -1482,6 +1616,10 @@
       const planoNome = loja.plano_nome || "Plano Mensal";
       const ciclo = loja.ciclo_cobranca || "mensal";
       const valor = Number(loja.valor_mensalidade ?? PLANO.valor ?? 99.90);
+      const motivosDup = mapaDuplicidades.get(String(loja.id)) || [];
+      const badgeDup = motivosDup.length
+        ? `<div style="margin-top:6px;"><span class="badge badge-err">Duplicado: ${escaparHtml(motivosDup.join(", "))}</span></div>`
+        : "";
 
       const infoDias = dias === null
         ? `<div class="muted">Sem vencimento definido</div>`
@@ -1502,7 +1640,7 @@
             <div class="muted">${escaparHtml(loja.whatsapp || loja.telefone || "-")}</div>
             <div class="muted">${escaparHtml(email || "-")}</div>
           </td>
-          <td>${badgeSituacao(sit)}</td>
+          <td>${badgeSituacao(sit)}${badgeDup}</td>
           <td>
             <div><strong>${escaparHtml(formatarDataBr(venc))}</strong></div>
             ${infoDias}
@@ -1518,6 +1656,7 @@
               <button class="btn btn-sm btn-sec" type="button" data-acao="editar" data-id="${id}">Editar / Plano</button>
               <button class="btn btn-sm btn-sec" type="button" data-acao="pagar" data-id="${id}">+ Pagamento</button>
               <button class="btn btn-sm btn-sec" type="button" data-acao="resetar-senha" data-id="${id}">Resetar Senha</button>
+              <button class="btn btn-sm btn-err" type="button" data-acao="excluir" data-id="${id}">Excluir</button>
             </div>
           </td>
           <td>
@@ -1674,6 +1813,7 @@
     else if (acao === "editar") abrirModalEdicao(id);
     else if (acao === "pagar") abrirModalPagamento(id);
     else if (acao === "resetar-senha") resetarSenhaBarbearia(id, btn);
+    else if (acao === "excluir") excluirBarbeariaMaster(id, btn);
     else if (acao === "whats") enviarWhatsAppCobranca(id, tipo);
     else if (acao === "email") enviarEmailCobranca(id, tipo);
   });
@@ -1715,6 +1855,22 @@
   $("filtro-vencimento")?.addEventListener("change", renderizarTabelaLojas);
   $("btn-atualizar-lista")?.addEventListener("click", carregarDadosMaster);
   $("btn-abrir-registrar-pagamento")?.addEventListener("click", () => abrirModalPagamento(""));
+  $("btn-copiar-acesso-gerado")?.addEventListener("click", async () => {
+    if (!ultimoAcessoTextoCopiar) return;
+    const btn = $("btn-copiar-acesso-gerado");
+    try {
+      await navigator.clipboard.writeText(ultimoAcessoTextoCopiar);
+      if (btn) {
+        btn.textContent = "Dados copiados!";
+        setTimeout(() => { btn.textContent = "Copiar Dados de Acesso"; }, 2200);
+      }
+    } catch (_) {
+      window.prompt("Copie os dados de acesso:", ultimoAcessoTextoCopiar);
+    }
+  });
+  $("btn-fechar-acesso-gerado")?.addEventListener("click", () => {
+    $("box-acesso-gerado-master")?.classList.add("hidden");
+  });
 
   $("filtro-mes-pagamento")?.addEventListener("change", renderizarTabelaPagamentos);
   $("filtro-busca-pagamento")?.addEventListener("input", renderizarTabelaPagamentos);
