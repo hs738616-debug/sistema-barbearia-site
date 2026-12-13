@@ -88,9 +88,11 @@
         <div class="unit-header-grid">
           <div>
             <label for="seletor-barbearia">Sua Barbearia</label>
-            <select id="seletor-barbearia" style="margin-bottom:0;"></select>
+            <select id="seletor-barbearia" style="margin-bottom:6px;"></select>
+            <div class="muted" id="info-vencimento-admin">Vencimento da assinatura: -</div>
           </div>
           <div class="unit-header-actions">
+            <button class="btn btn-ok btn-sm" type="button" id="btn-abrir-renovacao-pix">Renovar via PIX</button>
             <button class="btn btn-sec" type="button" id="btn-copiar-link-admin">Copiar Link de Agendamento</button>
             <button class="btn" type="button" id="btn-recarregar-admin">Recarregar Dados</button>
           </div>
@@ -100,6 +102,9 @@
           <p class="muted" id="texto-aviso-assinatura" style="margin-top:6px;">
             A assinatura desta barbearia não está ativa ou encontra-se com mensalidade pendente/atrasada. Regularize o pagamento para operar normalmente.
           </p>
+          <div class="row-acoes" style="margin-top:12px;">
+            <button class="btn btn-ok" type="button" id="btn-renovar-pix-bloqueio">Pagar / Renovar via PIX Agora</button>
+          </div>
         </div>
       </section>
 
@@ -120,13 +125,17 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 <span>Equipe</span>
               </a>
+              <a class="sidebar-nav-link" href="#sec-admin-servicos">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg>
+                <span>Serviços</span>
+              </a>
               <a class="sidebar-nav-link" href="#sec-admin-horarios">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
                 <span>Horários</span>
               </a>
-              <a class="sidebar-nav-link" href="#sec-admin-servicos">
-                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg>
-                <span>Serviços</span>
+              <a class="sidebar-nav-link" href="#sec-admin-perfil">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>Perfil da Loja</span>
               </a>
               <a class="sidebar-nav-link" href="#sec-admin-clientes">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -140,7 +149,7 @@
             <section class="card" id="sec-admin-faturamento">
               <div class="card-header-soft">
                 <h2>Faturamento, Atendimentos e Comissões</h2>
-                <p class="muted">Acompanhe o desempenho financeiro da sua barbearia no período selecionado.</p>
+                <p class="muted">Acompanhe o desempenho financeiro, formas de pagamento e faltas da sua barbearia no período selecionado.</p>
               </div>
 
               <div class="grid-3" style="margin-bottom:14px;">
@@ -180,24 +189,49 @@
                 </div>
               </div>
 
-              <div class="grid-2" style="margin-bottom:0;">
+              <div class="grid-2" style="margin-bottom:12px;">
                 <div class="resumo-box metric-card" style="margin-bottom:0;">
                   <div class="muted">Receita Líquida (após comissões)</div>
                   <div class="metric-value" style="color:var(--navy); font-size:1.35rem;" id="metric-receita-liquida">R$ 0,00</div>
                 </div>
                 <div class="resumo-box metric-card" style="margin-bottom:0;">
-                  <div class="muted">Pendentes / Cancelados no Período</div>
-                  <div class="metric-value" style="font-size:1.12rem; color:var(--navy);" id="metric-status-resumo">0 pendentes • 0 cancelados</div>
+                  <div class="muted">Pendentes / Faltas / Cancelados</div>
+                  <div class="metric-value" style="font-size:1.05rem; color:var(--navy);" id="metric-status-resumo">0 pendente(s) • 0 falta(s) • 0 cancelado(s)</div>
+                </div>
+              </div>
+
+              <div class="resumo-box" style="margin-bottom:0;">
+                <div class="muted" style="margin-bottom:8px; font-weight:800; text-transform:uppercase; font-size:0.78rem;">Faturamento por Forma de Pagamento</div>
+                <div class="pagamentos-resumo-grid" id="metric-formas-pagamento">
+                  <div><span class="muted">PIX</span><strong id="metric-pag-pix">R$ 0,00</strong></div>
+                  <div><span class="muted">Dinheiro</span><strong id="metric-pag-dinheiro">R$ 0,00</strong></div>
+                  <div><span class="muted">Cartão Créd.</span><strong id="metric-pag-credito">R$ 0,00</strong></div>
+                  <div><span class="muted">Cartão Déb.</span><strong id="metric-pag-debito">R$ 0,00</strong></div>
                 </div>
               </div>
             </section>
 
             <!-- Agendamentos -->
             <section class="card" id="sec-admin-agenda">
-              <div class="card-header-soft">
-                <h2>Agendamentos e Atribuição de Barbeiro</h2>
-                <p class="muted">Gerencie os horários marcados, atribua o barbeiro, finalize atendimentos ou envie confirmação por WhatsApp.</p>
+              <div class="card-header-soft card-header-actions">
+                <div>
+                  <h2>Agendamentos e Atribuição de Barbeiro</h2>
+                  <p class="muted">Gerencie os horários marcados, crie encaixes manuais, finalize informando o pagamento ou marque falta.</p>
+                </div>
+                <div class="row-acoes">
+                  <button class="btn btn-sec btn-sm" type="button" id="btn-toggle-som-admin">Som de Alerta: Ligado</button>
+                  <button class="btn btn-sm" type="button" id="btn-abrir-novo-agendamento">+ Novo Agendamento / Encaixe</button>
+                </div>
               </div>
+
+              <div id="alerta-novo-agendamento" class="alerta-novo-ag-banner hidden" role="status">
+                <div>
+                  <strong>Novo agendamento recebido!</strong>
+                  <div id="texto-alerta-novo-agendamento" class="muted"></div>
+                </div>
+                <button type="button" class="btn btn-sec btn-sm" id="btn-dispensar-alerta-agenda">Dispensar</button>
+              </div>
+
               <div class="grid-3" style="margin-bottom:14px;">
                 <div>
                   <label for="filtro-agenda-periodo">Filtrar Agenda</label>
@@ -242,7 +276,7 @@
             <section class="card" id="sec-admin-equipe">
               <div class="card-header-soft">
                 <h2>Equipe de Barbeiros e Desempenho</h2>
-                <p class="muted">Cadastre barbeiros, defina o percentual de comissão de cada um e acompanhe atendimentos, faturamento e comissões.</p>
+                <p class="muted">Cadastre barbeiros, defina comissões e configure dias de trabalho, almoço e folgas em "Editar".</p>
               </div>
 
               <form id="form-novo-barbeiro" class="grid-3" style="margin-bottom:16px;">
@@ -370,7 +404,7 @@
                     <input id="datas-bloqueadas-input" type="text" placeholder="Ex.: 2026-12-25, 2027-01-01" />
                   </div>
                   <div>
-                    <label for="antecedencia-cancelamento-select">Cancelamento pelo Cliente (Antecedência mínima)</label>
+                    <label for="antecedencia-cancelamento-select">Cancelamento / Remarcação pelo Cliente</label>
                     <select id="antecedencia-cancelamento-select">
                       <option value="0">Sem antecedência mínima</option>
                       <option value="1">1 hora antes</option>
@@ -382,10 +416,61 @@
                   </div>
                 </div>
 
-                <label for="horarios-bloqueados-input">Horários Bloqueados / Pausa (separados por vírgula)</label>
+                <label for="horarios-bloqueados-input">Horários Bloqueados / Pausa Geral (separados por vírgula)</label>
                 <input id="horarios-bloqueados-input" type="text" placeholder="Ex.: 12:00, 12:30" />
 
                 <button class="btn btn-ok" type="submit" id="btn-salvar-horarios">Salvar Horários da Barbearia</button>
+              </form>
+            </section>
+
+            <!-- Perfil Público da Barbearia -->
+            <section class="card" id="sec-admin-perfil">
+              <div class="card-header-soft">
+                <h2>Perfil Público, Endereço e Redes</h2>
+                <p class="muted">Personalize logo, endereço, link do Google Maps e Instagram exibidos no catálogo e na sua página de agendamento.</p>
+              </div>
+
+              <form id="form-perfil-barbearia">
+                <div class="grid-2">
+                  <div>
+                    <label for="perfil-nome">Nome da Barbearia</label>
+                    <input id="perfil-nome" type="text" required placeholder="Ex.: Barbearia Central" />
+                  </div>
+                  <div>
+                    <label for="perfil-telefone">Telefone / WhatsApp</label>
+                    <input id="perfil-telefone" type="tel" placeholder="Ex.: (86) 9 9999-9999" />
+                  </div>
+                </div>
+
+                <label for="perfil-endereco">Endereço Completo (Rua, Número, Bairro e Cidade)</label>
+                <input id="perfil-endereco" type="text" placeholder="Ex.: Av. Principal, 120 - Centro, Teresina/PI" />
+
+                <div class="grid-2">
+                  <div>
+                    <label for="perfil-maps-url">Link do Google Maps</label>
+                    <input id="perfil-maps-url" type="url" placeholder="https://maps.google.com/..." />
+                  </div>
+                  <div>
+                    <label for="perfil-instagram">Instagram (@usuario ou link)</label>
+                    <input id="perfil-instagram" type="text" placeholder="Ex.: @barbeariacentral" />
+                  </div>
+                </div>
+
+                <div class="grid-2">
+                  <div>
+                    <label for="perfil-logo-arquivo">Enviar Foto / Logo do Dispositivo</label>
+                    <input id="perfil-logo-arquivo" type="file" accept="image/*" />
+                    <label for="perfil-logo-url">Ou cole o link direto da Logo (URL)</label>
+                    <input id="perfil-logo-url" type="text" placeholder="https://..." />
+                  </div>
+                  <div class="perfil-logo-preview-wrap">
+                    <img id="perfil-logo-preview" class="perfil-logo-preview hidden" alt="Prévia da logo" />
+                    <div id="perfil-logo-vazio" class="muted">Sem logo configurada</div>
+                    <button type="button" class="btn btn-sec btn-sm" id="btn-limpar-logo-perfil">Remover Logo</button>
+                  </div>
+                </div>
+
+                <button class="btn btn-ok" type="submit" id="btn-salvar-perfil">Salvar Perfil da Barbearia</button>
               </form>
             </section>
 
@@ -393,7 +478,7 @@
             <section class="card" id="sec-admin-clientes">
               <div class="card-header-soft">
                 <h2>Clientes e Histórico de Atendimentos</h2>
-                <p class="muted">Consulte clientes, quantidade de serviços finalizados, cancelados e histórico completo.</p>
+                <p class="muted">Consulte clientes, serviços finalizados, faltas, cancelados e histórico completo.</p>
               </div>
 
               <div class="grid-2" style="margin-bottom:12px;">
@@ -406,6 +491,7 @@
                   <select id="filtro-status-historico">
                     <option value="todos">Todos os atendimentos</option>
                     <option value="finalizado">Apenas Finalizados</option>
+                    <option value="faltou">Apenas Faltas</option>
                     <option value="cancelado">Apenas Cancelados</option>
                     <option value="pendente">Apenas Pendentes</option>
                   </select>
@@ -414,13 +500,107 @@
 
               <div class="table-wrap table-wrap-cards">
                 <table class="tabela-cards cards-grid-view tabela-admin-clientes">
-                  <thead><tr><th>Cliente / Telefone</th><th>Finalizados</th><th>Cancelados</th><th>Histórico</th></tr></thead>
+                  <thead><tr><th>Cliente / Telefone</th><th>Finalizados</th><th>Cancelados / Faltas</th><th>Histórico</th></tr></thead>
                   <tbody id="corpo-tabela-clientes"><tr><td colspan="4" class="muted">Carregando histórico de clientes...</td></tr></tbody>
                 </table>
               </div>
             </section>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Novo Agendamento / Encaixe Manual -->
+  <div id="modal-novo-agendamento" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-novo-ag">
+    <div class="modal-card">
+      <h2 id="titulo-modal-novo-ag">Novo Agendamento / Encaixe</h2>
+      <p class="muted" style="margin-bottom:12px;">Registre atendimentos presenciais, por telefone ou WhatsApp diretamente na agenda.</p>
+
+      <div class="grid-2">
+        <div>
+          <label for="novo-ag-nome">Nome do Cliente</label>
+          <input id="novo-ag-nome" type="text" required placeholder="Ex.: João Pedro" />
+        </div>
+        <div>
+          <label for="novo-ag-telefone">Telefone / WhatsApp (opcional p/ balcão)</label>
+          <input id="novo-ag-telefone" type="tel" placeholder="(86) 9 9999-9999" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="novo-ag-servico">Serviço</label>
+          <select id="novo-ag-servico"></select>
+        </div>
+        <div>
+          <label for="novo-ag-valor">Valor do Serviço (R$)</label>
+          <input id="novo-ag-valor" type="number" step="0.01" min="0" value="0" />
+        </div>
+      </div>
+
+      <div id="box-novo-ag-servico-outro" class="hidden">
+        <label for="novo-ag-servico-outro">Nome do Serviço Personalizado</label>
+        <input id="novo-ag-servico-outro" type="text" placeholder="Ex.: Platinado + Corte" />
+      </div>
+
+      <div class="grid-3">
+        <div>
+          <label for="novo-ag-barbeiro">Barbeiro</label>
+          <select id="novo-ag-barbeiro"></select>
+        </div>
+        <div>
+          <label for="novo-ag-data">Data</label>
+          <input id="novo-ag-data" type="date" required />
+        </div>
+        <div>
+          <label for="novo-ag-hora">Horário</label>
+          <input id="novo-ag-hora" type="time" required />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="novo-ag-desconto">Desconto (R$)</label>
+          <input id="novo-ag-desconto" type="number" step="0.01" min="0" value="0" />
+        </div>
+        <div>
+          <label for="novo-ag-observacao">Observação (opcional)</label>
+          <input id="novo-ag-observacao" type="text" placeholder="Ex.: Cliente prefere máquina 1" />
+        </div>
+      </div>
+
+      <label class="dia-check" style="margin-bottom:10px; width:100%;">
+        <input type="checkbox" id="novo-ag-encaixe" />
+        Encaixe livre (permitir mesmo que já exista horário marcado)
+      </label>
+
+      <div id="erro-modal-novo-ag" class="msg-err" role="alert"></div>
+      <div class="modal-actions">
+        <button class="btn btn-sec btn-sm" type="button" id="btn-fechar-novo-ag">Cancelar</button>
+        <button class="btn btn-ok btn-sm" type="button" id="btn-salvar-novo-ag">Confirmar Agendamento</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Finalizar com Forma de Pagamento -->
+  <div id="modal-finalizar-agendamento" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-finalizar">
+    <div class="modal-card">
+      <h2 id="titulo-modal-finalizar">Finalizar Atendimento</h2>
+      <p class="muted" id="subtitulo-modal-finalizar" style="margin-bottom:14px;"></p>
+
+      <label for="finalizar-forma-pagamento">Forma de Pagamento Recebida</label>
+      <select id="finalizar-forma-pagamento">
+        <option value="pix">PIX</option>
+        <option value="dinheiro">Dinheiro</option>
+        <option value="cartao_credito">Cartão de Crédito</option>
+        <option value="cartao_debito">Cartão de Débito</option>
+      </select>
+
+      <div id="erro-modal-finalizar" class="msg-err" role="alert"></div>
+      <div class="modal-actions">
+        <button class="btn btn-sec btn-sm" type="button" id="btn-fechar-finalizar">Cancelar</button>
+        <button class="btn btn-ok btn-sm" type="button" id="btn-confirmar-finalizar">Confirmar Finalização</button>
       </div>
     </div>
   </div>
@@ -501,27 +681,101 @@
     </div>
   </div>
 
-  <!-- Modal Editar Barbeiro -->
+  <!-- Modal Editar Barbeiro (com Dias, Pausa Almoço e Folgas) -->
   <div id="modal-barbeiro" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-barbeiro">
     <div class="modal-card">
-      <h2 id="titulo-modal-barbeiro">Editar Barbeiro e Comissão</h2>
+      <h2 id="titulo-modal-barbeiro">Editar Barbeiro, Comissão e Escala</h2>
       <label for="edit-barbeiro-nome">Nome do Barbeiro</label>
       <input id="edit-barbeiro-nome" type="text" />
-      <label for="edit-barbeiro-telefone">Telefone / WhatsApp</label>
-      <input id="edit-barbeiro-telefone" type="tel" />
-      <label for="edit-barbeiro-especialidade">Especialidade</label>
-      <input id="edit-barbeiro-especialidade" type="text" />
-      <label for="edit-barbeiro-comissao">Comissão (%)</label>
-      <input id="edit-barbeiro-comissao" type="number" step="0.5" min="0" max="100" />
-      <label for="edit-barbeiro-ativo">Status na Equipe</label>
-      <select id="edit-barbeiro-ativo">
-        <option value="true">Ativo</option>
-        <option value="false">Inativo</option>
-      </select>
+      <div class="grid-2">
+        <div>
+          <label for="edit-barbeiro-telefone">Telefone / WhatsApp</label>
+          <input id="edit-barbeiro-telefone" type="tel" />
+        </div>
+        <div>
+          <label for="edit-barbeiro-especialidade">Especialidade</label>
+          <input id="edit-barbeiro-especialidade" type="text" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="edit-barbeiro-comissao">Comissão (%)</label>
+          <input id="edit-barbeiro-comissao" type="number" step="0.5" min="0" max="100" />
+        </div>
+        <div>
+          <label for="edit-barbeiro-ativo">Status na Equipe</label>
+          <select id="edit-barbeiro-ativo">
+            <option value="true">Ativo</option>
+            <option value="false">Inativo</option>
+          </select>
+        </div>
+      </div>
+
+      <label style="margin-top:6px;">Dias de Trabalho deste Barbeiro</label>
+      <div class="dias-semana-grid">
+        <label class="dia-check"><input type="checkbox" name="barbeiro-dia-semana" value="1" checked /> Seg</label>
+        <label class="dia-check"><input type="checkbox" name="barbeiro-dia-semana" value="2" checked /> Ter</label>
+        <label class="dia-check"><input type="checkbox" name="barbeiro-dia-semana" value="3" checked /> Qua</label>
+        <label class="dia-check"><input type="checkbox" name="barbeiro-dia-semana" value="4" checked /> Qui</label>
+        <label class="dia-check"><input type="checkbox" name="barbeiro-dia-semana" value="5" checked /> Sex</label>
+        <label class="dia-check"><input type="checkbox" name="barbeiro-dia-semana" value="6" checked /> Sáb</label>
+        <label class="dia-check"><input type="checkbox" name="barbeiro-dia-semana" value="0" /> Dom</label>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="edit-barbeiro-pausa-inicio">Pausa / Almoço (Início)</label>
+          <input id="edit-barbeiro-pausa-inicio" type="time" />
+        </div>
+        <div>
+          <label for="edit-barbeiro-pausa-fim">Pausa / Almoço (Fim)</label>
+          <input id="edit-barbeiro-pausa-fim" type="time" />
+        </div>
+      </div>
+
+      <label for="edit-barbeiro-folgas">Datas de Folga / Férias (AAAA-MM-DD por vírgula)</label>
+      <input id="edit-barbeiro-folgas" type="text" placeholder="Ex.: 2026-12-24, 2026-12-31" />
+
       <div id="erro-modal-barbeiro" class="msg-err" role="alert"></div>
       <div class="modal-actions">
         <button class="btn btn-sec btn-sm" type="button" id="btn-fechar-barbeiro">Cancelar</button>
         <button class="btn btn-ok btn-sm" type="button" id="btn-salvar-barbeiro">Salvar Barbeiro</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Renovação PIX da Assinatura -->
+  <div id="modal-pix-renovacao" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-pix-admin">
+    <div class="modal-card">
+      <h2 id="titulo-modal-pix-admin">Renovar / Pagar Assinatura via PIX</h2>
+      <p class="muted" id="admin-pix-plano-info" style="margin-bottom:12px;">
+        O pagamento via PIX libera ou renova automaticamente por +30 dias assim que confirmado.
+      </p>
+
+      <div id="admin-pix-loading" class="resumo-box hidden">
+        Gerando cobrança PIX automática... Aguarde um instante.
+      </div>
+
+      <div id="admin-pix-qr-box" class="pix-qr-box hidden">
+        <img id="admin-pix-qr" class="hidden" alt="QR Code PIX da Assinatura" />
+        <div id="admin-pix-copia-cola" class="pix-copia-cola hidden"></div>
+        <button type="button" class="btn btn-sm" id="btn-copiar-pix-admin">Copiar PIX Copia e Cola</button>
+      </div>
+
+      <div id="admin-pix-manual-box" class="resumo-box">
+        <div><strong>Chave PIX Alternativa:</strong> <span id="admin-pix-chave">-</span></div>
+        <div><strong>Recebedor:</strong> <span id="admin-pix-recebedor">-</span></div>
+        <div style="margin-top:8px;">
+          <button type="button" class="btn btn-sec btn-sm" id="btn-copiar-chave-pix-admin">Copiar Chave PIX</button>
+        </div>
+      </div>
+
+      <div id="status-pix-admin" class="msg-ok" role="status"></div>
+      <div id="erro-pix-admin" class="msg-err" role="alert"></div>
+
+      <div class="modal-actions">
+        <button class="btn btn-sec btn-sm" type="button" id="btn-fechar-pix-admin">Fechar</button>
+        <button class="btn btn-ok btn-sm" type="button" id="btn-verificar-pix-admin">Já paguei — Verificar agora</button>
       </div>
     </div>
   </div>
