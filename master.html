@@ -188,6 +188,7 @@
                     <option value="atrasada">Pagamento atrasado</option>
                     <option value="cancelada">Canceladas</option>
                     <option value="bloqueada">Bloqueadas / Suspensas</option>
+                    <option value="duplicadas">Com duplicidade (E-mail / Tel / CPF)</option>
                   </select>
                 </div>
                 <div>
@@ -209,6 +210,15 @@
               <div class="card-header-soft">
                 <h2>Barbearias Cadastradas (<span id="contador-lojas">0</span>)</h2>
                 <p class="muted">Cada cartão apresenta o identificador (slug), responsável, vencimento e ações rápidas de ativação, bloqueio, edição e cobrança.</p>
+              </div>
+              <div id="box-acesso-gerado-master" class="resumo-box hidden" style="margin-bottom:14px; background:var(--ok-bg); border-color:var(--ok-border);" role="status">
+                <div style="font-weight:800; color:var(--ok); margin-bottom:4px;" id="titulo-acesso-gerado-master">Dados de acesso gerados</div>
+                <div id="resumo-acesso-gerado-master" style="white-space:pre-line;"></div>
+                <div class="row-acoes" style="margin-top:10px;">
+                  <button class="btn btn-sm btn-ok" type="button" id="btn-copiar-acesso-gerado">Copiar Dados de Acesso</button>
+                  <a class="btn btn-whats btn-sm hidden" id="btn-whats-acesso-gerado" href="#" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
+                  <button class="btn btn-sec btn-sm" type="button" id="btn-fechar-acesso-gerado">Fechar</button>
+                </div>
               </div>
               <div class="table-wrap table-wrap-cards">
                 <table class="tabela-cards cards-grid-view tabela-master-lojas">
