@@ -262,25 +262,65 @@
     return `${baseSlug}-${Date.now().toString().slice(-4)}`;
   }
 
-  async function verificarCadastroExistente(cpfOuCnpj, email) {
+  function normalizarTelefoneChave(tel) {
+    let d = String(tel || "").replace(/\D/g, "");
+    if (d.startsWith("55") && d.length >= 12) d = d.slice(2);
+    return d;
+  }
+
+  async function verificarCadastroExistente(cpfOuCnpj, email, telefone = "") {
     const docLimpo = String(cpfOuCnpj || "").replace(/\D/g, "").slice(0, 14);
     const emailNorm = String(email || "").trim().toLowerCase();
+    const telLimpo = normalizarTelefoneChave(telefone);
 
-    if (!docLimpo && !emailNorm) {
+    if (!docLimpo && !emailNorm && !telLimpo) {
       return { duplicado: false };
     }
 
     try {
-      const { data: rpcData, error: rpcErr } = await db.rpc("verificar_cadastro_existente", {
+      let rpcRes = await db.rpc("verificar_cadastro_existente", {
         p_cpf: docLimpo,
-        p_email: emailNorm
+        p_email: emailNorm,
+        p_telefone: telLimpo
       });
-      if (!rpcErr && rpcData) return rpcData;
+      if (rpcRes.error && /could not find the function|parameters/i.test(rpcRes.error.message || "")) {
+        rpcRes = await db.rpc("verificar_cadastro_existente", {
+          p_cpf: docLimpo,
+          p_email: emailNorm
+        });
+      }
+      if (!rpcRes.error && rpcRes.data?.duplicado) {
+        return rpcRes.data;
+      }
+      if (!rpcRes.error && rpcRes.data && !telLimpo) {
+        return rpcRes.data;
+      }
     } catch (_) {}
+
+    if (telLimpo) {
+      try {
+        const { data: pubLojas, error: pubErr } = await db
+          .from("barbearias_publicas")
+          .select("id, telefone, whatsapp");
+        if (!pubErr && Array.isArray(pubLojas)) {
+          for (const loja of pubLojas) {
+            const telLoja = normalizarTelefoneChave(loja.telefone);
+            const whatsLoja = normalizarTelefoneChave(loja.whatsapp);
+            if ((telLoja && telLoja === telLimpo) || (whatsLoja && whatsLoja === telLimpo)) {
+              return {
+                duplicado: true,
+                campo: "telefone",
+                mensagem: "Este telefone / WhatsApp já está vinculado a uma barbearia cadastrada. Informe outro número ou exclua o cadastro anterior."
+              };
+            }
+          }
+        }
+      } catch (_) {}
+    }
 
     const { data, error } = await db
       .from("barbearias")
-      .select("id, nome, slug, cpf, cpf_responsavel, email, email_responsavel, dono_email");
+      .select("id, nome, slug, cpf, cpf_responsavel, email, email_responsavel, dono_email, telefone, whatsapp");
 
     if (error || !Array.isArray(data)) {
       return { duplicado: false };
@@ -289,10 +329,13 @@
     for (const loja of data) {
       const docLoja = String(loja.cpf || loja.cpf_responsavel || "").replace(/\D/g, "").slice(0, 14);
       const emailLoja = String(loja.email || loja.email_responsavel || loja.dono_email || "").trim().toLowerCase();
+      const telLoja = normalizarTelefoneChave(loja.telefone);
+      const whatsLoja = normalizarTelefoneChave(loja.whatsapp);
 
       if (docLimpo && docLoja && docLoja === docLimpo) {
         return {
           duplicado: true,
+          campo: "cpf",
           mensagem: "Este CPF/CNPJ já está vinculado a uma barbearia cadastrada. Exclua a barbearia para cadastrar novamente com este documento."
         };
       }
@@ -300,7 +343,16 @@
       if (emailNorm && emailLoja && emailLoja === emailNorm) {
         return {
           duplicado: true,
-          mensagem: "Este e-mail já está vinculado a uma barbearia cadastrada. Exclua a barbearia para cadastrar novamente com este e-mail."
+          campo: "email",
+          mensagem: "Este e-mail já está vinculado a uma barbearia cadastrada. Cada barbearia precisa usar um e-mail único."
+        };
+      }
+
+      if (telLimpo && ((telLoja && telLoja === telLimpo) || (whatsLoja && whatsLoja === telLimpo))) {
+        return {
+          duplicado: true,
+          campo: "telefone",
+          mensagem: "Este telefone / WhatsApp já está vinculado a uma barbearia cadastrada. Informe outro número ou exclua o cadastro anterior."
         };
       }
     }
@@ -757,6 +809,27 @@
     }
   }
 
+  async function masterExcluirBarbeariaRpc(barbeariaId) {
+    if (!window.db || !barbeariaId) return { ok: false, erro: "Barbearia inválida." };
+    try {
+      const { data, error } = await db.rpc("master_excluir_barbearia", {
+        p_barbearia_id: barbeariaId
+      });
+      if (!error && data) return data;
+      if (error && !/could not find the function|does not exist/i.test(error.message || "")) {
+        return { ok: false, erro: error.message };
+      }
+    } catch (err) {
+      if (err?.message && !/could not find the function|does not exist/i.test(err.message)) {
+        return { ok: false, erro: err.message };
+      }
+    }
+
+    const { error: errDel } = await db.from("barbearias").delete().eq("id", barbeariaId);
+    if (errDel) return { ok: false, erro: errDel.message };
+    return { ok: true };
+  }
+
   async function masterSincronizarVencimentosRpc() {
     if (!window.db) return { ok: false };
     try {
@@ -781,6 +854,27 @@
     } catch (_) {
       return { ok: false, fallbackManual: true };
     }
+  }
+
+  async function consultarStatusAprovacaoCadastro(barbeariaId) {
+    if (!window.db || !barbeariaId) return null;
+    try {
+      const { data, error } = await db.rpc("consultar_status_aprovacao_cadastro", {
+        p_barbearia_id: barbeariaId
+      });
+      if (!error && data?.ok) return data;
+    } catch (_) {}
+
+    try {
+      const { data, error } = await db
+        .from("barbearias_publicas")
+        .select("id, nome, slug, aprovado_master, agendamento_ativo, status_assinatura, status_mensalidade, status")
+        .eq("id", barbeariaId)
+        .maybeSingle();
+      if (!error && data) return { ok: true, ...data };
+    } catch (_) {}
+
+    return null;
   }
 
   Object.assign(window, {
@@ -833,8 +927,10 @@
     cancelarAgendamentoPublico,
     solicitarRedefinicaoSenhaBarbeariaRpc,
     masterResetarSenhaBarbeariaRpc,
+    masterExcluirBarbeariaRpc,
     masterSincronizarVencimentosRpc,
     gerarPixAutomaticoAssinatura,
+    consultarStatusAprovacaoCadastro,
     inserirAgendamento,
     atualizarAgendamento,
     buscarClientePorTelefone,
