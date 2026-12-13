@@ -1,17 +1,21 @@
 /* ==========================================================================
-   index.js — página pública de agendamento
-   (com escolha de barbeiro, duração de serviço, dias/feriados, WhatsApp e
-   autoatendimento de cancelamento pelo cliente)
+   index.js — página pública de agendamento e diretório de barbearias
    ========================================================================== */
 (function () {
   "use strict";
 
+  const DIAS_MAX_AGENDA = 60;
   const lojaSlugParam = lerSlugDaUrl();
 
+  let diretorioLojas = [];
   let lojaAtual = null;
   let servicosCarregadosDaLoja = [];
   let barbeirosPublicos = [];
+  let historicoClienteCache = [];
+  let ultimoAgendamentoConfirmado = null;
+  let agendamentoEmRemarcacao = null;
   let linkInvalido = false;
+  let emModoDiretorio = false;
   let carregandoLoja = false;
   let sincronizandoHorarios = false;
   let enviandoAgendamento = false;
@@ -23,14 +27,22 @@
     const bsb = obterTempoBrasilia();
     const [ano, mes, dia] = bsb.isoDate.split("-");
     $("relogio-brasilia").textContent = `Horário de Brasília: ${dia}/${mes}/${ano} • ${bsb.horaFormatada}`;
+    atualizarLimitesCampoData(bsb.isoDate);
     return bsb;
+  }
+
+  function atualizarLimitesCampoData(isoHoje) {
+    const campoData = $("data");
+    if (!campoData || !isoHoje) return;
+    campoData.min = isoHoje;
+    campoData.max = somarDiasIso(isoHoje, DIAS_MAX_AGENDA);
   }
 
   function mostrarStatus(texto, tipo) {
     const el = $("status-msg");
     if (!el) return;
     el.textContent = texto;
-    el.className = "status " + tipo;
+    el.className = tipo ? "status " + tipo : "status";
   }
 
   function mostrarStatusCancelamento(texto, tipo) {
@@ -38,6 +50,94 @@
     if (!el) return;
     el.textContent = texto;
     el.className = tipo ? "status " + tipo : "status";
+  }
+
+  function urlExternaSegura(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    if (/^https?:\/\//i.test(s)) return s;
+    return "";
+  }
+
+  function urlInstagramSegura(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    if (/^https?:\/\//i.test(s)) return s;
+    const handle = s.replace(/^@+/, "").replace(/[^a-zA-Z0-9._]/g, "");
+    return handle ? `https://instagram.com/${handle}` : "";
+  }
+
+  function renderizarLogoBarbearia(loja) {
+    const imgEl = $("loja-logo");
+    const fallbackEl = $("loja-logo-fallback");
+    if (!imgEl || !fallbackEl) return;
+
+    if (!loja?.nome) {
+      imgEl.classList.add("hidden");
+      fallbackEl.classList.add("hidden");
+      return;
+    }
+
+    const logoUrl = String(loja.logo_url || "").trim();
+    const valido = /^https?:\/\//i.test(logoUrl) || /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,/i.test(logoUrl);
+    if (valido) {
+      imgEl.src = logoUrl;
+      imgEl.alt = `Logo de ${loja.nome}`;
+      imgEl.classList.remove("hidden");
+      fallbackEl.classList.add("hidden");
+      imgEl.onerror = () => {
+        imgEl.classList.add("hidden");
+        fallbackEl.textContent = (loja.nome || "B").trim().charAt(0).toUpperCase();
+        fallbackEl.classList.remove("hidden");
+      };
+    } else {
+      imgEl.classList.add("hidden");
+      fallbackEl.textContent = (loja.nome || "B").trim().charAt(0).toUpperCase();
+      fallbackEl.classList.remove("hidden");
+    }
+  }
+
+  function renderizarPerfilPublicoLoja(loja) {
+    const box = $("box-perfil-loja-detalhes");
+    const endEl = $("loja-endereco");
+    const btnMaps = $("btn-loja-maps");
+    const btnInsta = $("btn-loja-instagram");
+    const btnWhats = $("btn-loja-whatsapp");
+
+    renderizarLogoBarbearia(loja);
+
+    if (!loja || !box) {
+      box?.classList.add("hidden");
+      return;
+    }
+
+    const endereco = String(loja.endereco || "").trim();
+    const mapsUrl = urlExternaSegura(loja.maps_url);
+    const instaUrl = urlInstagramSegura(loja.instagram);
+    const whatsNum = normalizarWhatsappBr(loja.whatsapp || loja.telefone);
+
+    if (endEl) {
+      endEl.textContent = endereco ? `Endereço: ${endereco}` : "";
+      endEl.classList.toggle("hidden", !endereco);
+    }
+    if (btnMaps) {
+      btnMaps.href = mapsUrl || "#";
+      btnMaps.classList.toggle("hidden", !mapsUrl);
+    }
+    if (btnInsta) {
+      btnInsta.href = instaUrl || "#";
+      btnInsta.textContent = loja.instagram && !/^https?:/i.test(loja.instagram)
+        ? `Instagram (@${String(loja.instagram).replace(/^@+/, "")})`
+        : "Instagram";
+      btnInsta.classList.toggle("hidden", !instaUrl);
+    }
+    if (btnWhats) {
+      btnWhats.href = whatsNum ? `https://wa.me/${whatsNum}` : "#";
+      btnWhats.classList.toggle("hidden", !whatsNum);
+    }
+
+    const temAlgo = Boolean(endereco || mapsUrl || instaUrl || whatsNum);
+    box.classList.toggle("hidden", !temAlgo);
   }
 
   function montarLinkIndividual(slug) {
@@ -50,8 +150,8 @@
   function atualizarLinkIndividual(slug) {
     const box = $("box-link-individual");
     if (!slug) {
-      box.classList.add("hidden");
-      $("texto-link-individual").textContent = "-";
+      box?.classList.add("hidden");
+      if ($("texto-link-individual")) $("texto-link-individual").textContent = "-";
       return;
     }
     $("texto-link-individual").textContent = montarLinkIndividual(slug);
@@ -64,6 +164,97 @@
     $("box-form").classList.add("hidden");
     $("box-bloqueio").classList.remove("hidden");
     $("motivo-bloqueio").textContent = motivo;
+  }
+
+  function renderizarDiretorioLojas() {
+    const container = $("lista-diretorio-lojas");
+    if (!container) return;
+
+    const termo = String($("busca-diretorio-lojas")?.value || "").trim().toLowerCase();
+    const filtradas = (diretorioLojas || []).filter((loja) => {
+      if (!termo) return true;
+      const alvo = `${loja.nome || ""} ${loja.endereco || ""} ${loja.slug || ""}`.toLowerCase();
+      return alvo.includes(termo);
+    });
+
+    if (!filtradas.length) {
+      container.innerHTML = `<p class="muted" style="grid-column:1 / -1;">${
+        diretorioLojas.length
+          ? "Nenhuma barbearia encontrada para a busca digitada."
+          : "Nenhuma barbearia ativa encontrada no momento."
+      }</p>`;
+      return;
+    }
+
+    container.innerHTML = filtradas.map((loja) => {
+      const linkLoja = linkPagina("index.html", loja.slug);
+      const logoUrl = String(loja.logo_url || "").trim();
+      const logoValida = /^https?:\/\//i.test(logoUrl) || /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,/i.test(logoUrl);
+      const inicial = escaparHtml((loja.nome || "B").trim().charAt(0).toUpperCase());
+      const avatarHtml = logoValida
+        ? `<img class="diretorio-avatar" src="${escaparAttr(logoUrl)}" alt="${escaparAttr(loja.nome)}" />`
+        : `<div class="diretorio-avatar diretorio-avatar-fallback" aria-hidden="true">${inicial}</div>`;
+
+      const mapsUrl = urlExternaSegura(loja.maps_url);
+      const enderecoHtml = loja.endereco
+        ? `<div class="muted diretorio-end">${escaparHtml(loja.endereco)}</div>`
+        : `<div class="muted diretorio-end">Agendamento online disponível</div>`;
+
+      const badgeStatus = loja.agendamento_ativo
+        ? `<span class="pill-livre">Aberto para agendamento</span>`
+        : `<span class="badge-status badge-pendente">Agenda pausada</span>`;
+
+      return `
+        <article class="diretorio-card">
+          <div class="diretorio-card-top">
+            ${avatarHtml}
+            <div style="min-width:0; flex:1;">
+              <h3>${escaparHtml(loja.nome)}</h3>
+              ${enderecoHtml}
+            </div>
+          </div>
+          <div class="diretorio-card-meta">${badgeStatus}</div>
+          <div class="diretorio-card-acoes">
+            <a class="btn" href="${escaparAttr(linkLoja)}">Agendar aqui</a>
+            ${mapsUrl ? `<a class="btn btn-sec btn-sm" href="${escaparAttr(mapsUrl)}" target="_blank" rel="noopener noreferrer">Mapa</a>` : ""}
+          </div>
+        </article>`;
+    }).join("");
+  }
+
+  async function iniciarDiretorioPublico() {
+    emModoDiretorio = true;
+    lojaAtual = null;
+    linkInvalido = false;
+
+    document.title = "Agendamento Online — Escolha sua Barbearia";
+    $("hero-motto").textContent = "Diretório Oficial • Agende sem complicação";
+    $("loja-nome").textContent = "Escolha sua Barbearia";
+    $("loja-info").textContent = "Selecione uma unidade abaixo ou acesse o link exclusivo da sua barbearia.";
+    $("loja-slug").textContent = "diretório público";
+    $("nav-diretorio")?.classList.add("hidden");
+    $("nav-inicio")?.classList.add("hidden");
+    $("box-link-individual")?.classList.add("hidden");
+    $("box-perfil-loja-detalhes")?.classList.add("hidden");
+    renderizarLogoBarbearia(null);
+
+    $("box-form")?.classList.add("hidden");
+    $("box-bloqueio")?.classList.add("hidden");
+    $("box-historico-cliente")?.classList.add("hidden");
+    $("secao-diretorio-lojas")?.classList.remove("hidden");
+
+    const lista = $("lista-diretorio-lojas");
+    if (lista) lista.innerHTML = `<p class="muted">Carregando barbearias disponíveis...</p>`;
+
+    try {
+      diretorioLojas = await listarBarbeariasPublicas();
+      renderizarDiretorioLojas();
+    } catch (err) {
+      console.error("Falha ao listar barbearias:", err);
+      if (lista) {
+        lista.innerHTML = `<p class="muted">Não foi possível carregar as barbearias agora. Tente atualizar a página.</p>`;
+      }
+    }
   }
 
   function normalizarItensServico(lista) {
@@ -80,6 +271,9 @@
   }
 
   function duracaoServicoSelecionado() {
+    if (agendamentoEmRemarcacao?.duracao_minutos >= 15) {
+      return Number(agendamentoEmRemarcacao.duracao_minutos);
+    }
     const select = $("servico");
     const opt = select?.options?.[select.selectedIndex];
     const attrDur = Number(opt?.getAttribute("data-duracao") || 0);
@@ -188,6 +382,15 @@
   }
 
   function verificarDiaAberto(dataStr) {
+    const bsb = obterTempoBrasilia();
+    const maxData = somarDiasIso(bsb.isoDate, DIAS_MAX_AGENDA);
+    if (dataStr < bsb.isoDate) {
+      return { aberto: false, motivo: "Escolha a data de hoje ou um dia futuro no calendário." };
+    }
+    if (dataStr > maxData) {
+      return { aberto: false, motivo: `Agendamentos permitidos com até ${DIAS_MAX_AGENDA} dias de antecedência (até ${formatarDataBr(maxData)}).` };
+    }
+
     const cfg = lojaAtual?.horarios_funcionamento;
     if (!cfg || !dataStr) return { aberto: true };
 
@@ -200,6 +403,14 @@
       const dow = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
       if (!cfg.dias_semana.map(Number).includes(dow)) {
         return { aberto: false, motivo: "A barbearia não funciona neste dia da semana. Escolha outra data." };
+      }
+    }
+
+    const barbId = $("barbeiro-agendamento")?.value || "";
+    if (barbId) {
+      const barb = barbeirosPublicos.find((b) => String(b.id) === String(barbId));
+      if (barb?.horarios_config && !barbeiroDisponivelNoHorario(barb.horarios_config, dataStr, -1, 30)) {
+        return { aberto: false, motivo: `${barb.nome} está de folga ou não atende nesta data. Selecione outro dia ou outro barbeiro.` };
       }
     }
 
@@ -231,9 +442,24 @@
     const bsb = obterTempoBrasilia();
     const ehHoje = dataStr === bsb.isoDate;
     const grade = obterGradeDaLoja();
+    const duracao = duracaoServicoSelecionado();
+    const barbId = $("barbeiro-agendamento")?.value || "";
+    const barbSel = barbId ? barbeirosPublicos.find((b) => String(b.id) === String(barbId)) : null;
+
     return grade.filter((hora) => {
       if (ocupadosSet.has(hora)) return false;
-      if (ehHoje && horaParaMinutos(hora) <= bsb.minutosDesdeMeiaNoite) return false;
+      const slotMin = horaParaMinutos(hora);
+      if (ehHoje && slotMin <= bsb.minutosDesdeMeiaNoite) return false;
+
+      if (barbSel?.horarios_config) {
+        if (!barbeiroDisponivelNoHorario(barbSel.horarios_config, dataStr, slotMin, duracao)) return false;
+      } else if (!barbId && barbeirosPublicos.length > 0) {
+        const algumLivre = barbeirosPublicos.some((b) =>
+          !b.horarios_config || barbeiroDisponivelNoHorario(b.horarios_config, dataStr, slotMin, duracao)
+        );
+        if (!algumLivre) return false;
+      }
+
       return true;
     });
   }
@@ -278,7 +504,7 @@
   }
 
   async function carregarTabelaHorarios(forcarReset = false) {
-    if (sincronizandoHorarios) return;
+    if (emModoDiretorio || sincronizandoHorarios) return;
     sincronizandoHorarios = true;
 
     try {
@@ -322,7 +548,7 @@
     }
   }
 
-  function podeCancelarPeloCliente(ag) {
+  function podeAlterarPeloCliente(ag) {
     if (normalizarStatus(ag?.status) !== "pendente") return false;
     const dataAg = agData(ag);
     const horaAg = agHora(ag);
@@ -332,6 +558,61 @@
     if (dataAg < bsb.isoDate) return false;
     if (dataAg === bsb.isoDate && horaParaMinutos(horaAg) <= bsb.minutosDesdeMeiaNoite) return false;
     return true;
+  }
+
+  function sairModoRemarcacao({ manterMensagem = false } = {}) {
+    agendamentoEmRemarcacao = null;
+    $("banner-remarcacao")?.classList.add("hidden");
+    if ($("servico")) $("servico").disabled = false;
+    if ($("cliente-telefone")) $("cliente-telefone").readOnly = false;
+    if ($("cliente-nome")) $("cliente-nome").readOnly = false;
+    if ($("btn-submit")) $("btn-submit").textContent = "Confirmar Agendamento";
+    if (!manterMensagem) mostrarStatus("", "");
+  }
+
+  function entrarModoRemarcacao(ag) {
+    if (!ag || !podeAlterarPeloCliente(ag)) return;
+    const servNome = agServico(ag);
+    const itemSrv = servicosCarregadosDaLoja.find((s) => s.nome.toLowerCase() === servNome.toLowerCase());
+
+    agendamentoEmRemarcacao = {
+      id: ag.id,
+      servico: servNome,
+      duracao_minutos: Number(ag.duracao_minutos || itemSrv?.duracao_minutos || 30),
+      barbeiro_id: ag.barbeiro_id || "",
+      data: agData(ag),
+      hora: agHora(ag)
+    };
+
+    const selServ = $("servico");
+    if (selServ) {
+      if (!Array.from(selServ.options).some((o) => o.value === servNome)) {
+        const opt = document.createElement("option");
+        opt.value = servNome;
+        opt.textContent = servNome;
+        selServ.appendChild(opt);
+      }
+      selServ.value = servNome;
+      selServ.disabled = true;
+      atualizarDestaqueTabelaPrecos();
+    }
+
+    if ($("barbeiro-agendamento")) {
+      $("barbeiro-agendamento").value = ag.barbeiro_id ? String(ag.barbeiro_id) : "";
+    }
+
+    $("cliente-telefone").readOnly = true;
+    $("cliente-nome").readOnly = true;
+    $("hora").value = "";
+    $("btn-submit").textContent = "Confirmar Remarcação";
+
+    $("texto-remarcacao").textContent =
+      `Remarcando "${servNome}" (atual: ${formatarDataBr(agData(ag))} às ${agHora(ag)}). Escolha nova data e horário abaixo.`;
+    $("banner-remarcacao")?.classList.remove("hidden");
+    mostrarStatus("", "");
+
+    carregarTabelaHorarios(true);
+    $("box-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   async function carregarHistoricoCliente(telefoneRaw, exibirCard = false) {
@@ -349,6 +630,7 @@
       const resHist = await buscarHistoricoClientePublico(lojaAtual.id, telLimpo);
       const cli = resHist?.cliente || null;
       const historico = Array.isArray(resHist?.historico) ? resHist.historico : [];
+      historicoClienteCache = historico;
 
       const inputNome = $("cliente-nome");
       if (cli?.nome && !inputNome.value.trim()) inputNome.value = cli.nome;
@@ -356,30 +638,36 @@
       const nomeExibido = cli?.nome || inputNome.value.trim() || "Cliente";
       const qtdFinalizados = historico.filter((a) => normalizarStatus(a.status) === "finalizado").length;
       const qtdCancelados = historico.filter((a) => normalizarStatus(a.status) === "cancelado").length;
+      const qtdPendentes = historico.filter((a) => normalizarStatus(a.status) === "pendente").length;
 
       boxStatus.classList.remove("hidden");
       $("texto-status-cliente").textContent = (cli || historico.length > 0)
-        ? `Cadastro: ${nomeExibido} • ${qtdFinalizados} finalizado(s) • ${qtdCancelados} cancelado(s)`
+        ? `Cadastro: ${nomeExibido} • ${qtdPendentes} pendente(s) • ${qtdFinalizados} finalizado(s)`
         : "Novo cliente — seu cadastro e histórico serão iniciados ao confirmar.";
 
       if (!exibirCard && boxHist.classList.contains("hidden")) return;
 
       boxHist.classList.remove("hidden");
       $("resumo-historico-cliente").textContent =
-        `${nomeExibido} (${telefoneRaw.trim()}) — Finalizados: ${qtdFinalizados} | Cancelados: ${qtdCancelados}`;
+        `${nomeExibido} (${telefoneRaw.trim()}) — Pendentes: ${qtdPendentes} | Finalizados: ${qtdFinalizados} | Cancelados: ${qtdCancelados}`;
 
       $("tabela-historico-body").innerHTML = historico.length
         ? historico.map((ag) => {
             const hr = agHora(ag);
             const barbTxt = ag.barbeiro_nome ? `Barbeiro: ${ag.barbeiro_nome}` : "";
-            const btnCancelar = podeCancelarPeloCliente(ag)
-              ? `<div style="margin-top:6px;"><button type="button" class="btn btn-del btn-sm" data-acao="cancelar-cliente" data-id="${escaparAttr(ag.id)}">Cancelar</button></div>`
+            const alteravel = podeAlterarPeloCliente(ag);
+            const acoesHtml = alteravel
+              ? `<div class="row-acoes" style="margin-top:8px;">
+                   <button type="button" class="btn btn-sec btn-sm" data-acao="remarcar-cliente" data-id="${escaparAttr(ag.id)}">Remarcar</button>
+                   <button type="button" class="btn btn-sec btn-sm" data-acao="baixar-ics-cliente" data-id="${escaparAttr(ag.id)}">Agenda (.ics)</button>
+                   <button type="button" class="btn btn-del btn-sm" data-acao="cancelar-cliente" data-id="${escaparAttr(ag.id)}">Cancelar</button>
+                 </div>`
               : "";
             return `<tr>
               <td><strong>${escaparHtml(formatarDataBr(agData(ag)))}</strong> ${hr ? `• ${escaparHtml(hr)}` : ""}</td>
               <td><div>${escaparHtml(agServico(ag))}</div>${barbTxt ? `<div class="muted">${escaparHtml(barbTxt)}</div>` : ""}</td>
               <td><strong>R$ ${formatarMoeda(agValorFinal(ag))}</strong></td>
-              <td>${badgeStatusHtml(ag.status)}${btnCancelar}</td>
+              <td>${badgeStatusHtml(ag.status)}${acoesHtml}</td>
             </tr>`;
           }).join("")
         : `<tr><td colspan="4" class="muted">Nenhum serviço anterior registrado para este telefone.</td></tr>`;
@@ -421,6 +709,10 @@
         return;
       }
 
+      if (agendamentoEmRemarcacao && String(agendamentoEmRemarcacao.id) === String(agendamentoId)) {
+        sairModoRemarcacao();
+      }
+
       mostrarStatusCancelamento(res.mensagem || "Agendamento cancelado com sucesso!", "ok");
       await Promise.all([carregarTabelaHorarios(true), carregarHistoricoCliente(telefone, true)]);
     } catch (err) {
@@ -436,12 +728,24 @@
 
   async function carregarLoja(apenasDados = false) {
     if (carregandoLoja) return;
+    if (!lojaSlugParam) {
+      await iniciarDiretorioPublico();
+      return;
+    }
+
+    emModoDiretorio = false;
+    $("secao-diretorio-lojas")?.classList.add("hidden");
+    $("nav-diretorio")?.classList.remove("hidden");
+    $("nav-inicio")?.classList.remove("hidden");
+    $("hero-motto").textContent = "Agendamento Online • Rápido e Prático";
+
     carregandoLoja = true;
 
     try {
       const bsb = atualizarRelogioBrasilia();
-      $("loja-slug").textContent = lojaSlugParam ? "unidade: " + lojaSlugParam : "unidade: principal";
+      $("loja-slug").textContent = "unidade: " + lojaSlugParam;
       atualizarLinkIndividual("");
+      renderizarPerfilPublicoLoja(null);
 
       const data = await buscarLojaPublica(lojaSlugParam);
 
@@ -449,12 +753,12 @@
         lojaAtual = null;
         servicosCarregadosDaLoja = [];
         barbeirosPublicos = [];
-        linkInvalido = Boolean(lojaSlugParam);
+        linkInvalido = true;
         document.title = "Agendamento — Barbearia";
         mostrarBloqueio(
-          lojaSlugParam ? "Link de barbearia não encontrado" : "Barbearia não encontrada",
-          lojaSlugParam ? `Nenhuma barbearia cadastrada para o link "${lojaSlugParam}".` : "Nenhuma barbearia cadastrada no banco de dados.",
-          lojaSlugParam ? `O link "${lojaSlugParam}" não corresponde a uma unidade ativa.` : "Nenhuma barbearia disponível para agendamento no momento."
+          "Link de barbearia não encontrado",
+          `Nenhuma barbearia cadastrada para o link "${lojaSlugParam}".`,
+          `O link "${lojaSlugParam}" não corresponde a uma unidade ativa.`
         );
         return;
       }
@@ -462,6 +766,7 @@
       linkInvalido = false;
       lojaAtual = data;
       atualizarLinkIndividual(data.slug);
+      renderizarPerfilPublicoLoja(data);
 
       const [servicosCadastrados, barbeirosAtivos] = await Promise.all([
         buscarServicosCadastrados(data.slug),
@@ -487,7 +792,7 @@
       $("loja-info").textContent = data.status ? `${data.nome} • Status: ${data.status}` : `${data.nome} • Agendamento online disponível`;
 
       const campoData = $("data");
-      if (!campoData.value || (seguindoDiaAtual && campoData.value !== bsb.isoDate)) {
+      if (!campoData.value || campoData.value < bsb.isoDate || (seguindoDiaAtual && campoData.value !== bsb.isoDate)) {
         campoData.value = bsb.isoDate;
         seguindoDiaAtual = true;
       }
@@ -507,7 +812,7 @@
 
   async function cicloTempoRealBrasilia() {
     const bsb = atualizarRelogioBrasilia();
-    if (linkInvalido) return;
+    if (emModoDiretorio || linkInvalido) return;
     const campoData = $("data");
     if (ultimaDataBrasilia && bsb.isoDate !== ultimaDataBrasilia && (seguindoDiaAtual || campoData.value === ultimaDataBrasilia)) {
       campoData.value = bsb.isoDate;
@@ -523,35 +828,42 @@
     carregarTabelaHorarios(true);
   }
 
-  function atualizarBotaoWhatsappConfirmacao(dados) {
+  function atualizarBotoesPosConfirmacao(dados) {
+    ultimoAgendamentoConfirmado = dados;
     const box = $("box-confirmacao-whats");
     const linkEl = $("btn-whats-confirmacao");
-    if (!box || !linkEl) return;
+    const btnIcs = $("btn-adicionar-ics");
+    if (!box) return;
 
     const foneLoja = normalizarWhatsappBr(lojaAtual?.whatsapp || lojaAtual?.telefone);
-    if (!foneLoja) {
-      box.classList.add("hidden");
-      return;
+    if (linkEl && foneLoja) {
+      const barbTxt = dados.barbeiroNome ? `\n• Barbeiro: *${dados.barbeiroNome}*` : "";
+      const acaoTxt = dados.remarcado ? "remarcar meu agendamento" : "confirmar meu agendamento";
+      const msg =
+        `Olá *${lojaAtual.nome}*! Acabei de ${acaoTxt}:\n` +
+        `• Cliente: *${dados.nomeCliente}*\n` +
+        `• Serviço: *${dados.servico}* (R$ ${formatarMoeda(dados.valor)})\n` +
+        `• Data: *${formatarDataBr(dados.data)}* às *${dados.hora}*` +
+        barbTxt;
+
+      linkEl.href = `https://wa.me/${foneLoja}?text=${encodeURIComponent(msg)}`;
+      linkEl.classList.remove("hidden");
+    } else if (linkEl) {
+      linkEl.href = "#";
+      linkEl.classList.add("hidden");
     }
 
-    const barbTxt = dados.barbeiroNome ? `\n• Barbeiro: *${dados.barbeiroNome}*` : "";
-    const msg =
-      `Olá *${lojaAtual.nome}*! Acabei de confirmar meu agendamento:\n` +
-      `• Cliente: *${dados.nomeCliente}*\n` +
-      `• Serviço: *${dados.servico}* (R$ ${formatarMoeda(dados.valor)})\n` +
-      `• Data: *${formatarDataBr(dados.data)}* às *${dados.hora}*` +
-      barbTxt;
-
-    linkEl.href = `https://wa.me/${foneLoja}?text=${encodeURIComponent(msg)}`;
+    btnIcs?.classList.remove("hidden");
     box.classList.remove("hidden");
   }
 
   async function enviarAgendamento(e) {
     e.preventDefault();
-    if (enviandoAgendamento) return;
+    if (enviandoAgendamento || emModoDiretorio) return;
 
     const btn = $("btn-submit");
-    const textoOriginalBtn = btn.textContent || "Confirmar Agendamento";
+    const emRemarcacao = Boolean(agendamentoEmRemarcacao);
+    const textoOriginalBtn = emRemarcacao ? "Confirmar Remarcação" : "Confirmar Agendamento";
     enviandoAgendamento = true;
     btn.disabled = true;
     btn.textContent = "Verificando e confirmando...";
@@ -575,7 +887,7 @@
         return mostrarStatus("Agendamento online indisponível no momento para esta barbearia.", "err");
       }
 
-      const servicoEscolhido = $("servico").value.trim();
+      const servicoEscolhido = $("servico").value.trim() || agendamentoEmRemarcacao?.servico || "";
       if (!servicoEscolhido) {
         return mostrarStatus("Selecione o tipo de corte ou serviço.", "err");
       }
@@ -623,22 +935,34 @@
         return;
       }
 
-      const resultado = await criarAgendamentoPublico({
-        loja_id: lojaAtual.id,
-        barbearia_id: lojaAtual.id,
-        cliente_nome: nomeCliente,
-        cliente_telefone: telCliente,
-        servico: servicoEscolhido,
-        data: dataEscolhida,
-        hora: horaEscolhida,
-        valor_servico: valorServico,
-        barbeiro_id: barbeiroEscolhidoId
-      });
+      let resultado;
+      if (emRemarcacao) {
+        resultado = await remarcarAgendamentoPublico(
+          lojaAtual.id,
+          agendamentoEmRemarcacao.id,
+          telCliente,
+          dataEscolhida,
+          horaEscolhida,
+          barbeiroEscolhidoId
+        );
+      } else {
+        resultado = await criarAgendamentoPublico({
+          loja_id: lojaAtual.id,
+          barbearia_id: lojaAtual.id,
+          cliente_nome: nomeCliente,
+          cliente_telefone: telCliente,
+          servico: servicoEscolhido,
+          data: dataEscolhida,
+          hora: horaEscolhida,
+          valor_servico: valorServico,
+          barbeiro_id: barbeiroEscolhidoId
+        });
+      }
 
       if (!resultado?.ok) {
-        if (resultado?.codigo === "HORARIO_OCUPADO" || resultado?.codigo === "DIA_FECHADO" || resultado?.codigo === "DIA_BLOQUEADO") {
+        if (["HORARIO_OCUPADO", "DIA_FECHADO", "DIA_BLOQUEADO", "BARBEIRO_INDISPONIVEL"].includes(resultado?.codigo)) {
           mostrarStatus(
-            resultado.erro || "Que pena! Outro cliente acabou de reservar esse horário. Escolha outro horário livre.",
+            resultado.erro || "Esse horário não está mais disponível. Escolha outro horário livre.",
             "err"
           );
           await carregarTabelaHorarios(true);
@@ -649,6 +973,10 @@
 
       const barbNomeFinal = resultado.barbeiro_nome || ($("barbeiro-agendamento")?.selectedOptions?.[0]?.textContent?.split(" — ")[0] || "");
       const valorFinalServidor = resultado.valor_servico != null ? Number(resultado.valor_servico) : valorServico;
+
+      if (emRemarcacao) {
+        sairModoRemarcacao({ manterMensagem: true });
+      }
 
       const dataMantida = $("data").value;
       e.target.reset();
@@ -661,18 +989,20 @@
       atualizarDestaqueTabelaPrecos();
 
       const infoBarb = barbNomeFinal && barbNomeFinal !== "Qualquer barbeiro disponível" ? ` com ${barbNomeFinal}` : "";
-      mostrarStatus(
-        `Cadastro e agendamento confirmados na ${lojaAtual.nome}${infoBarb} para ${formatarDataBr(dataEscolhida)} às ${horaEscolhida}!`,
-        "ok"
-      );
+      const textoSucesso = emRemarcacao
+        ? `Agendamento remarcado na ${lojaAtual.nome}${infoBarb} para ${formatarDataBr(dataEscolhida)} às ${horaEscolhida}!`
+        : `Cadastro e agendamento confirmados na ${lojaAtual.nome}${infoBarb} para ${formatarDataBr(dataEscolhida)} às ${horaEscolhida}!`;
+      mostrarStatus(textoSucesso, "ok");
 
-      atualizarBotaoWhatsappConfirmacao({
+      atualizarBotoesPosConfirmacao({
         nomeCliente,
         servico: servicoEscolhido,
         valor: valorFinalServidor,
         data: dataEscolhida,
         hora: horaEscolhida,
-        barbeiroNome: barbNomeFinal !== "Qualquer barbeiro disponível" ? barbNomeFinal : ""
+        duracaoMinutos: duracaoEscolhida,
+        barbeiroNome: barbNomeFinal !== "Qualquer barbeiro disponível" ? barbNomeFinal : "",
+        remarcado: emRemarcacao
       });
 
       await Promise.all([carregarTabelaHorarios(true), carregarHistoricoCliente(telCliente, true)]);
@@ -682,9 +1012,11 @@
     } finally {
       enviandoAgendamento = false;
       btn.disabled = false;
-      btn.textContent = textoOriginalBtn;
+      btn.textContent = agendamentoEmRemarcacao ? "Confirmar Remarcação" : textoOriginalBtn;
     }
   }
+
+  $("busca-diretorio-lojas")?.addEventListener("input", renderizarDiretorioLojas);
 
   $("btn-copiar-link").addEventListener("click", async () => {
     const link = $("texto-link-individual").textContent;
@@ -697,6 +1029,25 @@
     } catch (_) {
       window.prompt("Copie o link da barbearia:", link);
     }
+  });
+
+  $("btn-adicionar-ics")?.addEventListener("click", () => {
+    if (!ultimoAgendamentoConfirmado || !lojaAtual) return;
+    const d = ultimoAgendamentoConfirmado;
+    const barbInfo = d.barbeiroNome ? ` • Barbeiro: ${d.barbeiroNome}` : "";
+    baixarArquivoIcsAgendamento({
+      titulo: `${d.servico} — ${lojaAtual.nome}`,
+      descricao: `Cliente: ${d.nomeCliente}${barbInfo}`,
+      local: lojaAtual.endereco || lojaAtual.nome,
+      dataIso: d.data,
+      horaHHMM: d.hora,
+      duracaoMinutos: d.duracaoMinutos || 30
+    });
+  });
+
+  $("btn-cancelar-remarcacao")?.addEventListener("click", () => {
+    sairModoRemarcacao();
+    carregarTabelaHorarios(true);
   });
 
   $("cliente-telefone").addEventListener("blur", (e) => carregarHistoricoCliente(e.target.value, false));
@@ -714,6 +1065,7 @@
   });
 
   $("tabela-precos-body").addEventListener("click", (e) => {
+    if (agendamentoEmRemarcacao) return;
     const btn = e.target.closest(".hora-btn[data-servico]");
     if (!btn) return;
     const select = $("servico");
@@ -722,8 +1074,27 @@
   });
 
   $("tabela-historico-body")?.addEventListener("click", (e) => {
-    const btn = e.target.closest('button[data-acao="cancelar-cliente"]');
-    if (btn) tratarCancelamentoCliente(btn);
+    const btn = e.target.closest("button[data-acao]");
+    if (!btn) return;
+    const { acao, id } = btn.dataset;
+    if (acao === "cancelar-cliente") {
+      tratarCancelamentoCliente(btn);
+    } else if (acao === "remarcar-cliente") {
+      const ag = historicoClienteCache.find((item) => String(item.id) === String(id));
+      if (ag) entrarModoRemarcacao(ag);
+    } else if (acao === "baixar-ics-cliente") {
+      const ag = historicoClienteCache.find((item) => String(item.id) === String(id));
+      if (ag && lojaAtual) {
+        baixarArquivoIcsAgendamento({
+          titulo: `${agServico(ag)} — ${lojaAtual.nome}`,
+          descricao: ag.barbeiro_nome ? `Barbeiro: ${ag.barbeiro_nome}` : "",
+          local: lojaAtual.endereco || lojaAtual.nome,
+          dataIso: agData(ag),
+          horaHHMM: agHora(ag),
+          duracaoMinutos: Number(ag.duracao_minutos || 30)
+        });
+      }
+    }
   });
 
   $("form-agendamento").addEventListener("submit", enviarAgendamento);
