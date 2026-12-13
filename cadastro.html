@@ -24,9 +24,13 @@
         <div class="motto-strip">Filiação • Multi-Barbearia</div>
         <h1>Cadastre sua Barbearia</h1>
       </div>
-      <p class="muted" style="margin-bottom:0;">
+      <p class="muted" style="margin-bottom:14px;">
         Preencha os dados da barbearia e do responsável, valide CPF, e-mail e telefone e envie sua solicitação. Após a aprovação do cadastro, seus links individuais e sua senha provisória serão liberados.
       </p>
+      <div class="nav-links">
+        <a href="./index.html">← Ver Diretório Público</a>
+        <a href="#secao-barbearias-cadastradas" id="btn-ir-barbearias-cadastro" class="btn-filiacao">Barbearias Cadastradas / Acessar Links</a>
+      </div>
     </div>
 
     <div class="card">
@@ -120,6 +124,25 @@
         </div>
       </div>
     </div>
+
+    <section class="card" id="secao-barbearias-cadastradas">
+      <div class="card-header-actions" style="margin-bottom:10px;">
+        <div>
+          <h2 style="margin-bottom:4px;">Barbearias Cadastradas / Acessar Links</h2>
+          <p class="muted">Consulte todas as barbearias ativas, copie o link individual ou acesse o agendamento e painel.</p>
+        </div>
+        <button type="button" class="btn btn-sec btn-sm" id="btn-atualizar-barbearias-cadastro">Atualizar lista</button>
+      </div>
+
+      <label for="busca-barbearias-cadastro">Buscar por nome ou cidade / endereço</label>
+      <input id="busca-barbearias-cadastro" type="search" placeholder="Ex.: Barbearia Central, Centro, Teresina..." />
+
+      <div id="contador-barbearias-cadastro" class="muted" style="margin-bottom:10px; font-weight:700;"></div>
+
+      <div id="lista-barbearias-cadastro" class="diretorio-grid">
+        <p class="muted">Carregando barbearias ativas...</p>
+      </div>
+    </section>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
