@@ -2,9 +2,16 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <meta name="description" content="Cadastre sua barbearia e receba um link de agendamento online para seus clientes." />
   <title>Filiação — Cadastre sua Barbearia</title>
+  <meta name="theme-color" content="#123B70" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AgendAI" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -34,8 +41,8 @@
           Prévia do endereço: <strong id="previa-slug" style="word-break:break-all;">barbearia</strong>
         </p>
 
-        <label for="cpf-responsavel">CPF do Responsável</label>
-        <input id="cpf-responsavel" type="text" inputmode="numeric" autocomplete="off" maxlength="14" required placeholder="Ex.: 000.000.000-00" />
+        <label for="cpf-responsavel">CPF ou CNPJ do Responsável / Barbearia</label>
+        <input id="cpf-responsavel" type="text" inputmode="numeric" autocomplete="off" maxlength="18" required placeholder="Ex.: 000.000.000-00 ou 00.000.000/0001-00" />
 
         <label for="telefone-barbearia">Telefone / WhatsApp da Barbearia</label>
         <input id="telefone-barbearia" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ex.: (86) 9 9999-9999" />
@@ -75,6 +82,24 @@
         <p class="muted" id="resumo-barbearia-criada" style="margin-top:4px;"></p>
         <p class="muted" id="aviso-autorizacao-master" style="margin-top:6px;"></p>
         <p class="box-aviso hidden" id="aviso-servicos-iniciais"></p>
+
+        <div id="bloco-pagamento-aprovacao" class="resumo-box hidden" style="margin-top:12px; margin-bottom:0;">
+          <div style="font-weight:800; color:var(--navy);">Próxima etapa: Pagamento da Assinatura &amp; Aprovação</div>
+          <div><strong>Plano Base:</strong> <span id="cadastro-plano-valor">R$ 99,90</span>/mês</div>
+          <div><strong>Chave PIX (Telefone):</strong> <span id="cadastro-pix-chave">86981785901</span> • <strong>Recebedor:</strong> <span id="cadastro-pix-recebedor">HENRIQUE THIAGO</span></div>
+          <div id="box-pix-automatico" class="pix-qr-box hidden">
+            <strong style="color:var(--navy); font-size:0.9rem;">PIX Automático (QR Code / Copia e Cola)</strong>
+            <img id="cadastro-pix-qr" src="" alt="QR Code PIX da assinatura" class="hidden" />
+            <div id="cadastro-pix-copia-cola" class="pix-copia-cola hidden"></div>
+            <button type="button" class="btn btn-sm" id="btn-copiar-pix-copia-cola">Copiar PIX Copia e Cola</button>
+          </div>
+          <div class="row-acoes" style="margin-top:10px;">
+            <button type="button" class="btn btn-sec btn-sm" id="btn-copiar-pix-cadastro">Copiar chave PIX</button>
+          </div>
+          <p class="muted" style="margin-top:8px;">
+            Após realizar o pagamento via PIX, envie o comprovante ao administrador Master para ativação imediata da sua assinatura e liberação da senha provisória (ou aguarde a confirmação automática caso utilize PIX Copia e Cola).
+          </p>
+        </div>
 
         <div id="bloco-links-aprovados" class="hidden">
           <div class="link-item">
