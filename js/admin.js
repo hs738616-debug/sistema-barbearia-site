@@ -21,6 +21,8 @@
   let barbeiroEmEdicao = null;
   let trocaSenhaObrigatoria = false;
   let operacaoEmAndamento = false;
+  let carregandoDadosAdmin = false;
+  let ultimoRefreshAutoMs = 0;
 
   const aviso = criarFeedback("feedback-admin", "erro-admin");
 
@@ -38,25 +40,38 @@
 
   function lerSessaoSalva() {
     try {
-      const raw = sessionStorage.getItem(CHAVE_SESSAO_BARBEIRO);
-      return raw ? JSON.parse(raw) : null;
+      const rawLocal = localStorage.getItem(CHAVE_SESSAO_BARBEIRO);
+      if (rawLocal) return JSON.parse(rawLocal);
+      const rawSession = sessionStorage.getItem(CHAVE_SESSAO_BARBEIRO);
+      if (rawSession) {
+        localStorage.setItem(CHAVE_SESSAO_BARBEIRO, rawSession);
+        return JSON.parse(rawSession);
+      }
+      return null;
     } catch (_) {
       return null;
     }
   }
 
   function salvarSessao(dados) {
+    const serializado = JSON.stringify({
+      email: dados.email,
+      lojaId: dados.lojaId,
+      slug: dados.slug,
+      token: dados.token
+    });
     try {
-      sessionStorage.setItem(CHAVE_SESSAO_BARBEIRO, JSON.stringify({
-        email: dados.email,
-        lojaId: dados.lojaId,
-        slug: dados.slug,
-        token: dados.token
-      }));
+      localStorage.setItem(CHAVE_SESSAO_BARBEIRO, serializado);
+    } catch (_) {}
+    try {
+      sessionStorage.setItem(CHAVE_SESSAO_BARBEIRO, serializado);
     } catch (_) {}
   }
 
   function limparSessaoSalva() {
+    try {
+      localStorage.removeItem(CHAVE_SESSAO_BARBEIRO);
+    } catch (_) {}
     try {
       sessionStorage.removeItem(CHAVE_SESSAO_BARBEIRO);
     } catch (_) {}
@@ -976,10 +991,11 @@
       : `<tr><td colspan="6" class="muted">Nenhum agendamento encontrado para os filtros selecionados.</td></tr>`;
   }
 
-  async function carregarDadosBarbeariaAtual() {
-    if (!barbeariaAtual?.id) return;
+  async function carregarDadosBarbeariaAtual({ silencioso = false } = {}) {
+    if (!barbeariaAtual?.id || carregandoDadosAdmin) return;
+    carregandoDadosAdmin = true;
     const btnRecarregar = $("btn-recarregar-admin");
-    if (btnRecarregar) btnRecarregar.disabled = true;
+    if (btnRecarregar && !silencioso) btnRecarregar.disabled = true;
 
     try {
       const res = await adminCarregarDadosRpc(barbeariaAtual.id, sessaoToken);
@@ -989,7 +1005,7 @@
           aviso.erro("Sua sessão expirou. Faça login novamente.");
           return;
         }
-        aviso.erro(res?.erro || "Erro ao carregar dados da barbearia.");
+        if (!silencioso) aviso.erro(res?.erro || "Erro ao carregar dados da barbearia.");
         return;
       }
 
@@ -998,10 +1014,11 @@
       servicosLista = Array.isArray(res.servicos) ? res.servicos : [];
       agendamentosLista = Array.isArray(res.agendamentos) ? res.agendamentos : [];
       clientesLista = Array.isArray(res.clientes) ? res.clientes : [];
+      ultimoRefreshAutoMs = Date.now();
 
       $("link-agendamento").href = linkPagina("index.html", barbeariaAtual.slug);
       $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • Mensalidade: ${barbeariaAtual.status_mensalidade || "pendente"}`;
-      carregarCamposHorarios();
+      if (!silencioso) carregarCamposHorarios();
 
       if (verificarLiberacaoBarbearia(barbeariaAtual)) {
         preencherSelectsBarbeiros();
@@ -1012,9 +1029,12 @@
       }
     } catch (err) {
       console.error("Erro ao carregar painel admin:", err);
-      aviso.erro("Falha de rede ao carregar dados do painel. Clique em Recarregar Dados para tentar novamente.");
+      if (!silencioso) {
+        aviso.erro("Falha de rede ao carregar dados do painel. Clique em Recarregar Dados para tentar novamente.");
+      }
     } finally {
-      if (btnRecarregar) btnRecarregar.disabled = false;
+      carregandoDadosAdmin = false;
+      if (btnRecarregar && !silencioso) btnRecarregar.disabled = false;
     }
   }
 
@@ -1348,6 +1368,30 @@
       fecharHistoricoModal();
       fecharModalServico();
       fecharModalBarbeiro();
+    }
+  });
+
+  function podeAtualizarAgendaAutomaticamente() {
+    return Boolean(
+      barbeariaAtual?.id &&
+      !trocaSenhaObrigatoria &&
+      !operacaoEmAndamento &&
+      !agendamentoEmEdicao &&
+      !servicoEmEdicao &&
+      !barbeiroEmEdicao &&
+      document.visibilityState !== "hidden"
+    );
+  }
+
+  setInterval(() => {
+    if (podeAtualizarAgendaAutomaticamente()) {
+      carregarDadosBarbeariaAtual({ silencioso: true });
+    }
+  }, 45000);
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && podeAtualizarAgendaAutomaticamente() && (Date.now() - ultimoRefreshAutoMs) > 10000) {
+      carregarDadosBarbeariaAtual({ silencioso: true });
     }
   });
 
