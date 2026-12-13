@@ -89,481 +89,554 @@
 
     <main id="painel-master-conteudo" style="display:none;">
       <div id="visao-geral-master">
-        <nav class="quick-nav-bar" aria-label="Atalhos do painel master">
-          <a class="quick-nav-link" href="#sec-master-resumo">Resumo</a>
-          <a class="quick-nav-link" href="#secao-central-notificacoes">Notificações</a>
-          <a class="quick-nav-link" href="#sec-master-filtros">Filtros</a>
-          <a class="quick-nav-link" href="#sec-master-lojas">Barbearias</a>
-          <a class="quick-nav-link" href="#secao-historico-atividades">Atividades</a>
-          <a class="quick-nav-link" href="#sec-master-pagamentos">Pagamentos</a>
-        </nav>
+        <div class="panel-shell">
+          <aside class="panel-sidebar" aria-label="Navegação do painel master">
+            <div class="sidebar-title">Painel Master</div>
+            <nav class="sidebar-nav-list">
+              <a class="sidebar-nav-link ativo" href="#sec-master-resumo">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                <span>Resumo Geral</span>
+              </a>
+              <a class="sidebar-nav-link" href="#sec-master-lojas">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>Barbearias</span>
+              </a>
+              <a class="sidebar-nav-link" href="#secao-central-notificacoes">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                <span>Notificações</span>
+              </a>
+              <a class="sidebar-nav-link" href="#sec-master-filtros">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                <span>Filtros</span>
+              </a>
+              <a class="sidebar-nav-link" href="#secao-historico-atividades">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <span>Atividades</span>
+              </a>
+              <a class="sidebar-nav-link" href="#sec-master-pagamentos">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                <span>Pagamentos</span>
+              </a>
+              <a class="sidebar-nav-link" href="#sec-master-auditoria">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span>Auditoria</span>
+              </a>
+            </nav>
+          </aside>
 
-        <section class="card" id="sec-master-resumo">
-          <h2>Resumo da Plataforma e Faturamento</h2>
-          <div class="grid-3" style="margin-bottom:14px;">
-            <div class="resumo-box metric-card" style="margin-bottom:0;">
-              <div class="muted">Total Cadastradas</div>
-              <div class="metric-value" style="color:var(--navy);" id="metric-total-lojas">0</div>
-            </div>
-            <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
-              <div class="muted" style="color:var(--ok);">Ativas</div>
-              <div class="metric-value" style="color:var(--ok);" id="metric-ativas">0</div>
-            </div>
-            <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border);">
-              <div class="muted" style="color:var(--warn);">Pendentes</div>
-              <div class="metric-value" style="color:var(--warn);" id="metric-pendentes">0</div>
-            </div>
-          </div>
+          <div class="panel-main">
+            <section class="card" id="sec-master-resumo">
+              <div class="card-header-soft">
+                <h2>Resumo da Plataforma e Faturamento</h2>
+                <p class="muted">Indicadores gerais de assinaturas ativas, pendências e receita mensal e anual.</p>
+              </div>
+              <div class="grid-3" style="margin-bottom:14px;">
+                <div class="resumo-box metric-card" style="margin-bottom:0;">
+                  <div class="muted">Total Cadastradas</div>
+                  <div class="metric-value" style="color:var(--navy);" id="metric-total-lojas">0</div>
+                </div>
+                <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
+                  <div class="muted" style="color:var(--ok);">Ativas</div>
+                  <div class="metric-value" style="color:var(--ok);" id="metric-ativas">0</div>
+                </div>
+                <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border);">
+                  <div class="muted" style="color:var(--warn);">Pendentes</div>
+                  <div class="metric-value" style="color:var(--warn);" id="metric-pendentes">0</div>
+                </div>
+              </div>
 
-          <div class="grid-3" style="margin-bottom:14px;">
-            <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--err-bg); border-color:var(--err-border);">
-              <div class="muted" style="color:var(--err);">Pagamento Atrasado</div>
-              <div class="metric-value" style="color:var(--err);" id="metric-atrasadas">0</div>
-            </div>
-            <div class="resumo-box metric-card" style="margin-bottom:0;">
-              <div class="muted">Canceladas</div>
-              <div class="metric-value" style="color:var(--navy);" id="metric-canceladas">0</div>
-            </div>
-            <div class="resumo-box metric-card" style="margin-bottom:0;">
-              <div class="muted">Previsão Mensal (Ativas)</div>
-              <div class="metric-value" style="font-size:1.25rem; color:var(--navy);" id="metric-receita-recorrente">R$ 0,00</div>
-            </div>
-          </div>
+              <div class="grid-3" style="margin-bottom:14px;">
+                <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--err-bg); border-color:var(--err-border);">
+                  <div class="muted" style="color:var(--err);">Pagamento Atrasado</div>
+                  <div class="metric-value" style="color:var(--err);" id="metric-atrasadas">0</div>
+                </div>
+                <div class="resumo-box metric-card" style="margin-bottom:0;">
+                  <div class="muted">Canceladas</div>
+                  <div class="metric-value" style="color:var(--navy);" id="metric-canceladas">0</div>
+                </div>
+                <div class="resumo-box metric-card" style="margin-bottom:0;">
+                  <div class="muted">Previsão Mensal (Ativas)</div>
+                  <div class="metric-value" style="font-size:1.35rem; color:var(--navy);" id="metric-receita-recorrente">R$ 0,00</div>
+                </div>
+              </div>
 
-          <div class="grid-2" style="margin-bottom:0;">
-            <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
-              <div class="muted" style="color:var(--ok);">Faturamento Mensal (<span id="label-mes-atual">Mês atual</span>)</div>
-              <div class="metric-value" style="color:var(--ok);" id="metric-faturamento-mensal">R$ 0,00</div>
-            </div>
-            <div class="resumo-box metric-card" style="margin-bottom:0;">
-              <div class="muted">Faturamento Anual (<span id="label-ano-atual">Ano atual</span>)</div>
-              <div class="metric-value" style="color:var(--navy);" id="metric-faturamento-anual">R$ 0,00</div>
-            </div>
-          </div>
-        </section>
+              <div class="grid-2" style="margin-bottom:0;">
+                <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
+                  <div class="muted" style="color:var(--ok);">Faturamento Mensal (<span id="label-mes-atual">Mês atual</span>)</div>
+                  <div class="metric-value" style="color:var(--ok);" id="metric-faturamento-mensal">R$ 0,00</div>
+                </div>
+                <div class="resumo-box metric-card" style="margin-bottom:0;">
+                  <div class="muted">Faturamento Anual (<span id="label-ano-atual">Ano atual</span>)</div>
+                  <div class="metric-value" style="color:var(--navy);" id="metric-faturamento-anual">R$ 0,00</div>
+                </div>
+              </div>
+            </section>
 
-        <section class="card central-notificacoes-card" id="secao-central-notificacoes">
-          <div class="central-notificacoes-header">
-            <div>
-              <h2 style="margin-bottom:4px; color:#1e3a8a;">Central de Notificações</h2>
-              <p class="muted" style="margin:0;">
-                Acontecimentos automáticos de cadastros, pagamentos e situação das barbearias (<strong id="resumo-nao-lidas">0 não lidas</strong>).
+            <section class="card" id="sec-master-filtros">
+              <h2>Pesquisar e Filtrar Barbearias</h2>
+              <div class="grid-3">
+                <div>
+                  <label for="filtro-busca">Pesquisar (Nome, Responsável, Slug, E-mail, CPF)</label>
+                  <input id="filtro-busca" type="text" placeholder="Ex.: Barbearia Central, slug, e-mail..." />
+                </div>
+                <div>
+                  <label for="filtro-status-assinatura">Situação da Assinatura</label>
+                  <select id="filtro-status-assinatura">
+                    <option value="todos">Todas as situações</option>
+                    <option value="ativa">Ativas</option>
+                    <option value="pendente">Pendentes</option>
+                    <option value="atrasada">Pagamento atrasado</option>
+                    <option value="cancelada">Canceladas</option>
+                    <option value="bloqueada">Bloqueadas / Suspensas</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="filtro-vencimento">Janela de Vencimento</label>
+                  <select id="filtro-vencimento">
+                    <option value="todos">Qualquer vencimento</option>
+                    <option value="em_5_dias">Vencendo em até 5 dias</option>
+                    <option value="vencidos">Vencidas / Em atraso</option>
+                  </select>
+                </div>
+              </div>
+              <div class="row-acoes" style="margin-top:12px;">
+                <button class="btn" type="button" id="btn-atualizar-lista">Atualizar Dados</button>
+                <button class="btn btn-ok" type="button" id="btn-abrir-registrar-pagamento">+ Registrar Pagamento</button>
+              </div>
+            </section>
+
+            <section class="card" id="sec-master-lojas">
+              <div class="card-header-soft">
+                <h2>Barbearias Cadastradas (<span id="contador-lojas">0</span>)</h2>
+                <p class="muted">Cada cartão apresenta o identificador (slug), responsável, vencimento e ações rápidas de ativação, bloqueio, edição e cobrança.</p>
+              </div>
+              <div class="table-wrap table-wrap-cards">
+                <table class="tabela-cards cards-grid-view tabela-master-lojas">
+                  <thead>
+                    <tr>
+                      <th>Barbearia &amp; Plano</th>
+                      <th>Responsável &amp; Contato</th>
+                      <th>Status</th>
+                      <th>Vencimento</th>
+                      <th>Assinatura &amp; Inspeção</th>
+                      <th>Cobrança (5d / Atraso)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="corpo-tabela-lojas">
+                    <tr><td colspan="6" class="muted">Carregando barbearias...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="card central-notificacoes-card" id="secao-central-notificacoes">
+              <div class="central-notificacoes-header">
+                <div>
+                  <h2 style="margin-bottom:4px; color:#1e3a8a;">Central de Notificações</h2>
+                  <p class="muted" style="margin:0;">
+                    Acontecimentos automáticos de cadastros, pagamentos e situação das barbearias (<strong id="resumo-nao-lidas">0 não lidas</strong>).
+                  </p>
+                </div>
+                <div class="row-acoes">
+                  <button class="btn btn-sm btn-sec" type="button" id="btn-ver-todas-notificacoes">Todas as notificações</button>
+                  <button class="btn btn-sm" type="button" id="btn-marcar-todas-lidas">Marcar todas como lidas</button>
+                </div>
+              </div>
+
+              <div class="grid-3" style="margin-bottom:14px;">
+                <div>
+                  <label for="filtro-notif-categoria">Categoria</label>
+                  <select id="filtro-notif-categoria">
+                    <option value="todos">Todas as categorias</option>
+                    <option value="cadastros">Cadastros</option>
+                    <option value="pagamentos">Pagamentos</option>
+                    <option value="situacao_barbearias">Situação das barbearias</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="filtro-notif-periodo">Período</label>
+                  <select id="filtro-notif-periodo">
+                    <option value="todos">Todo o período</option>
+                    <option value="hoje">Hoje (Brasília)</option>
+                    <option value="ultimos_7_dias">Últimos 7 dias</option>
+                    <option value="mes_atual">Mês atual</option>
+                    <option value="ano_atual">Ano atual</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="filtro-notif-leitura">Status de leitura</label>
+                  <select id="filtro-notif-leitura">
+                    <option value="todas">Todas (lidas e não lidas)</option>
+                    <option value="nao_lidas">Apenas não lidas</option>
+                    <option value="lidas">Apenas lidas</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="lista-central-notificacoes">
+                <p class="muted">Carregando notificações...</p>
+              </div>
+            </section>
+
+            <section class="card" id="secao-historico-atividades">
+              <h2>Histórico de Atividades (<span id="contador-historico-atividades">0</span>)</h2>
+              <p class="muted" style="margin-bottom:12px;">
+                Registro automático gerado no servidor (somente consulta; sem permissão de alteração ou exclusão).
               </p>
-            </div>
-            <div class="row-acoes">
-              <button class="btn btn-sm btn-sec" type="button" id="btn-ver-todas-notificacoes">Todas as notificações</button>
-              <button class="btn btn-sm" type="button" id="btn-marcar-todas-lidas">Marcar todas como lidas</button>
-            </div>
-          </div>
 
-          <div class="grid-3" style="margin-bottom:14px;">
-            <div>
-              <label for="filtro-notif-categoria">Categoria</label>
-              <select id="filtro-notif-categoria">
-                <option value="todos">Todas as categorias</option>
-                <option value="cadastros">Cadastros</option>
-                <option value="pagamentos">Pagamentos</option>
-                <option value="situacao_barbearias">Situação das barbearias</option>
-              </select>
-            </div>
-            <div>
-              <label for="filtro-notif-periodo">Período</label>
-              <select id="filtro-notif-periodo">
-                <option value="todos">Todo o período</option>
-                <option value="hoje">Hoje (Brasília)</option>
-                <option value="ultimos_7_dias">Últimos 7 dias</option>
-                <option value="mes_atual">Mês atual</option>
-                <option value="ano_atual">Ano atual</option>
-              </select>
-            </div>
-            <div>
-              <label for="filtro-notif-leitura">Status de leitura</label>
-              <select id="filtro-notif-leitura">
-                <option value="todas">Todas (lidas e não lidas)</option>
-                <option value="nao_lidas">Apenas não lidas</option>
-                <option value="lidas">Apenas lidas</option>
-              </select>
-            </div>
-          </div>
+              <div class="grid-4" style="margin-bottom:12px;">
+                <div>
+                  <label for="filtro-hist-barbearia">Barbearia</label>
+                  <select id="filtro-hist-barbearia">
+                    <option value="todas">Todas as barbearias</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="filtro-hist-usuario">Usuário Responsável</label>
+                  <input id="filtro-hist-usuario" type="text" placeholder="Filtrar por usuário ou e-mail..." />
+                </div>
+                <div>
+                  <label for="filtro-hist-tipo">Tipo de Operação</label>
+                  <select id="filtro-hist-tipo">
+                    <option value="todos">Todas as operações</option>
+                    <option value="login_acesso">Login e acesso</option>
+                    <option value="criacao_agendamento">Criação de agendamento</option>
+                    <option value="conclusao_agendamento">Conclusão de agendamento</option>
+                    <option value="cancelamento_agendamento">Cancelamento de agendamento</option>
+                    <option value="alteracao_horarios">Alteração de horários</option>
+                    <option value="cadastro_barbeiro">Cadastro de barbeiro</option>
+                    <option value="exclusao_barbeiro">Exclusão de barbeiro</option>
+                    <option value="cadastro_servico">Cadastro de serviço</option>
+                    <option value="alteracao_servico">Alteração de serviço</option>
+                    <option value="alteracao_preco">Alteração de preço</option>
+                    <option value="cadastro_cliente">Cadastro de cliente</option>
+                    <option value="alteracao_configuracoes">Alteração de configurações</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="filtro-hist-periodo">Período</label>
+                  <select id="filtro-hist-periodo">
+                    <option value="todos">Todo o período</option>
+                    <option value="hoje">Hoje (Brasília)</option>
+                    <option value="ultimos_7_dias">Últimos 7 dias</option>
+                    <option value="mes_atual">Mês atual</option>
+                    <option value="ano_atual">Ano atual</option>
+                  </select>
+                </div>
+              </div>
 
-          <div id="lista-central-notificacoes">
-            <p class="muted">Carregando notificações...</p>
-          </div>
-        </section>
+              <div class="table-wrap">
+                <table class="tabela-cards tabela-master-atividades">
+                  <thead>
+                    <tr>
+                      <th>Barbearia</th>
+                      <th>Usuário Responsável</th>
+                      <th>Ação Realizada</th>
+                      <th>Data e Horário</th>
+                      <th>Tipo de Operação</th>
+                    </tr>
+                  </thead>
+                  <tbody id="corpo-tabela-historico-atividades">
+                    <tr><td colspan="5" class="muted">Carregando histórico de atividades...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
 
-        <section class="card" id="sec-master-filtros">
-          <h2>Pesquisar e Filtrar Barbearias</h2>
-          <div class="grid-3">
-            <div>
-              <label for="filtro-busca">Pesquisar (Nome, Responsável, Slug, E-mail, CPF)</label>
-              <input id="filtro-busca" type="text" placeholder="Ex.: Barbearia Central, slug, e-mail..." />
-            </div>
-            <div>
-              <label for="filtro-status-assinatura">Situação da Assinatura</label>
-              <select id="filtro-status-assinatura">
-                <option value="todos">Todas as situações</option>
-                <option value="ativa">Ativas</option>
-                <option value="pendente">Pendentes</option>
-                <option value="atrasada">Pagamento atrasado</option>
-                <option value="cancelada">Canceladas</option>
-                <option value="bloqueada">Bloqueadas / Suspensas</option>
-              </select>
-            </div>
-            <div>
-              <label for="filtro-vencimento">Janela de Vencimento</label>
-              <select id="filtro-vencimento">
-                <option value="todos">Qualquer vencimento</option>
-                <option value="em_5_dias">Vencendo em até 5 dias</option>
-                <option value="vencidos">Vencidas / Em atraso</option>
-              </select>
-            </div>
-          </div>
-          <div class="row-acoes" style="margin-top:12px;">
-            <button class="btn" type="button" id="btn-atualizar-lista">Atualizar Dados</button>
-            <button class="btn btn-ok" type="button" id="btn-abrir-registrar-pagamento">+ Registrar Pagamento</button>
-          </div>
-        </section>
+            <section class="card" id="sec-master-pagamentos">
+              <h2>Pagamentos Registrados (<span id="contador-pagamentos">0</span>)</h2>
+              <div class="grid-2" style="margin-bottom:12px;">
+                <div>
+                  <label for="filtro-mes-pagamento">Filtrar por Mês de Pagamento</label>
+                  <input id="filtro-mes-pagamento" type="month" />
+                </div>
+                <div>
+                  <label for="filtro-busca-pagamento">Buscar por Barbearia / Método</label>
+                  <input id="filtro-busca-pagamento" type="text" placeholder="Ex.: PIX, nome da barbearia..." />
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="tabela-cards tabela-master-pagamentos">
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Barbearia</th>
+                      <th>Plano / Ciclo</th>
+                      <th>Método</th>
+                      <th>Valor Pago</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="corpo-tabela-pagamentos">
+                    <tr><td colspan="6" class="muted">Carregando pagamentos...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
 
-        <section class="card" id="sec-master-lojas">
-          <h2>Barbearias Cadastradas (<span id="contador-lojas">0</span>)</h2>
-          <div class="table-wrap">
-            <table class="tabela-cards tabela-master-lojas">
-              <thead>
-                <tr>
-                  <th>Barbearia &amp; Plano</th>
-                  <th>Responsável &amp; Contato</th>
-                  <th>Status</th>
-                  <th>Vencimento</th>
-                  <th>Assinatura &amp; Inspeção</th>
-                  <th>Cobrança (5d / Atraso)</th>
-                </tr>
-              </thead>
-              <tbody id="corpo-tabela-lojas">
-                <tr><td colspan="6" class="muted">Carregando barbearias...</td></tr>
-              </tbody>
-            </table>
+            <section class="card" id="sec-master-auditoria">
+              <h2>Auditoria de Visualização Individual (<span id="contador-auditoria">0</span>)</h2>
+              <p class="muted" style="margin-bottom:12px;">Registro automático dos acessos somente leitura realizados pelo Administrador Master às barbearias.</p>
+              <div class="table-wrap">
+                <table class="tabela-cards tabela-master-auditoria">
+                  <thead>
+                    <tr>
+                      <th>Data / Hora</th>
+                      <th>Administrador Master</th>
+                      <th>Barbearia Visualizada</th>
+                      <th>Slug</th>
+                      <th>Modo</th>
+                    </tr>
+                  </thead>
+                  <tbody id="corpo-tabela-auditoria">
+                    <tr><td colspan="5" class="muted">Carregando registros de auditoria...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
-        </section>
-
-        <section class="card" id="secao-historico-atividades">
-          <h2>Histórico de Atividades (<span id="contador-historico-atividades">0</span>)</h2>
-          <p class="muted" style="margin-bottom:12px;">
-            Registro automático gerado no servidor (somente consulta; sem permissão de alteração ou exclusão).
-          </p>
-
-          <div class="grid-4" style="margin-bottom:12px;">
-            <div>
-              <label for="filtro-hist-barbearia">Barbearia</label>
-              <select id="filtro-hist-barbearia">
-                <option value="todas">Todas as barbearias</option>
-              </select>
-            </div>
-            <div>
-              <label for="filtro-hist-usuario">Usuário Responsável</label>
-              <input id="filtro-hist-usuario" type="text" placeholder="Filtrar por usuário ou e-mail..." />
-            </div>
-            <div>
-              <label for="filtro-hist-tipo">Tipo de Operação</label>
-              <select id="filtro-hist-tipo">
-                <option value="todos">Todas as operações</option>
-                <option value="login_acesso">Login e acesso</option>
-                <option value="criacao_agendamento">Criação de agendamento</option>
-                <option value="conclusao_agendamento">Conclusão de agendamento</option>
-                <option value="cancelamento_agendamento">Cancelamento de agendamento</option>
-                <option value="alteracao_horarios">Alteração de horários</option>
-                <option value="cadastro_barbeiro">Cadastro de barbeiro</option>
-                <option value="exclusao_barbeiro">Exclusão de barbeiro</option>
-                <option value="cadastro_servico">Cadastro de serviço</option>
-                <option value="alteracao_servico">Alteração de serviço</option>
-                <option value="alteracao_preco">Alteração de preço</option>
-                <option value="cadastro_cliente">Cadastro de cliente</option>
-                <option value="alteracao_configuracoes">Alteração de configurações</option>
-              </select>
-            </div>
-            <div>
-              <label for="filtro-hist-periodo">Período</label>
-              <select id="filtro-hist-periodo">
-                <option value="todos">Todo o período</option>
-                <option value="hoje">Hoje (Brasília)</option>
-                <option value="ultimos_7_dias">Últimos 7 dias</option>
-                <option value="mes_atual">Mês atual</option>
-                <option value="ano_atual">Ano atual</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="table-wrap">
-            <table class="tabela-cards tabela-master-atividades">
-              <thead>
-                <tr>
-                  <th>Barbearia</th>
-                  <th>Usuário Responsável</th>
-                  <th>Ação Realizada</th>
-                  <th>Data e Horário</th>
-                  <th>Tipo de Operação</th>
-                </tr>
-              </thead>
-              <tbody id="corpo-tabela-historico-atividades">
-                <tr><td colspan="5" class="muted">Carregando histórico de atividades...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="card" id="sec-master-pagamentos">
-          <h2>Pagamentos Registrados (<span id="contador-pagamentos">0</span>)</h2>
-          <div class="grid-2" style="margin-bottom:12px;">
-            <div>
-              <label for="filtro-mes-pagamento">Filtrar por Mês de Pagamento</label>
-              <input id="filtro-mes-pagamento" type="month" />
-            </div>
-            <div>
-              <label for="filtro-busca-pagamento">Buscar por Barbearia / Método</label>
-              <input id="filtro-busca-pagamento" type="text" placeholder="Ex.: PIX, nome da barbearia..." />
-            </div>
-          </div>
-          <div class="table-wrap">
-            <table class="tabela-cards tabela-master-pagamentos">
-              <thead>
-                <tr>
-                  <th>Data</th>
-                  <th>Barbearia</th>
-                  <th>Plano / Ciclo</th>
-                  <th>Método</th>
-                  <th>Valor Pago</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="corpo-tabela-pagamentos">
-                <tr><td colspan="6" class="muted">Carregando pagamentos...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="card" id="sec-master-auditoria">
-          <h2>Auditoria de Visualização Individual (<span id="contador-auditoria">0</span>)</h2>
-          <p class="muted" style="margin-bottom:12px;">Registro automático dos acessos somente leitura realizados pelo Administrador Master às barbearias.</p>
-          <div class="table-wrap">
-            <table class="tabela-cards tabela-master-auditoria">
-              <thead>
-                <tr>
-                  <th>Data / Hora</th>
-                  <th>Administrador Master</th>
-                  <th>Barbearia Visualizada</th>
-                  <th>Slug</th>
-                  <th>Modo</th>
-                </tr>
-              </thead>
-              <tbody id="corpo-tabela-auditoria">
-                <tr><td colspan="5" class="muted">Carregando registros de auditoria...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
+        </div>
       </div>
 
       <section id="visao-individual-barbearia" class="hidden" aria-live="polite">
-        <div class="card">
-          <div class="info-row" style="margin-bottom:12px;">
-            <div>
-              <span class="badge badge-warn">SOMENTE LEITURA • MODO AUDITORIA MASTER</span>
-              <h2 id="insp-nome-barbearia" style="margin-top:8px; margin-bottom:4px; font-size:1.25rem;">Barbearia</h2>
-              <p class="muted" id="insp-subtitulo-barbearia">Visualização isolada da unidade selecionada. Nenhuma alteração é permitida.</p>
-            </div>
-            <div class="row-acoes">
-              <button class="btn btn-sec" type="button" id="btn-voltar-master">Voltar ao Painel Master</button>
-            </div>
-          </div>
+        <div class="panel-shell">
+          <aside class="panel-sidebar" aria-label="Navegação da auditoria da barbearia">
+            <div class="sidebar-title">Auditoria da Unidade</div>
+            <nav class="sidebar-nav-list">
+              <a class="sidebar-nav-link ativo" href="#insp-sec-cabecalho">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span>Resumo Unidade</span>
+              </a>
+              <a class="sidebar-nav-link" href="#insp-sec-financeiro">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                <span>Financeiro</span>
+              </a>
+              <a class="sidebar-nav-link" href="#insp-sec-agenda">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                <span>Agendamentos</span>
+              </a>
+              <a class="sidebar-nav-link" href="#insp-sec-barbeiros">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                <span>Barbeiros</span>
+              </a>
+              <a class="sidebar-nav-link" href="#insp-sec-servicos">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/></svg>
+                <span>Serviços</span>
+              </a>
+              <a class="sidebar-nav-link" href="#insp-sec-clientes">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span>Clientes</span>
+              </a>
+              <a class="sidebar-nav-link" href="#insp-sec-config">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <span>Configurações</span>
+              </a>
+            </nav>
+          </aside>
 
-          <div class="resumo-box" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border); color:var(--warn);">
-            <strong>Acesso administrativo somente leitura:</strong> Você está visualizando apenas os dados desta barbearia específica sem usar credenciais do proprietário. Funções de criar, editar, excluir, cancelar ou alterar configurações estão desativadas neste modo.
-          </div>
-        </div>
+          <div class="panel-main">
+            <div class="card" id="insp-sec-cabecalho">
+              <div class="info-row" style="margin-bottom:12px;">
+                <div>
+                  <span class="badge badge-warn">SOMENTE LEITURA • MODO AUDITORIA MASTER</span>
+                  <h2 id="insp-nome-barbearia" style="margin-top:8px; margin-bottom:4px; font-size:1.25rem;">Barbearia</h2>
+                  <p class="muted" id="insp-subtitulo-barbearia">Visualização isolada da unidade selecionada. Nenhuma alteração é permitida.</p>
+                </div>
+                <div class="row-acoes">
+                  <button class="btn btn-sec" type="button" id="btn-voltar-master">Voltar ao Painel Master</button>
+                </div>
+              </div>
 
-        <div class="card">
-          <h2>Dashboard da Barbearia e Informações Financeiras</h2>
-          <div class="grid-3" style="margin-bottom:12px;">
-            <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
-              <div class="muted" style="color:var(--ok);">Faturamento Bruto (Finalizados)</div>
-              <div class="metric-value" style="color:var(--ok);" id="insp-metric-faturamento">R$ 0,00</div>
+              <div class="resumo-box" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border); color:var(--warn);">
+                <strong>Acesso administrativo somente leitura:</strong> Você está visualizando apenas os dados desta barbearia específica sem usar credenciais do proprietário. Funções de criar, editar, excluir, cancelar ou alterar configurações estão desativadas neste modo.
+              </div>
             </div>
-            <div class="resumo-box metric-card" style="margin-bottom:0;">
-              <div class="muted">Atendimentos Realizados</div>
-              <div class="metric-value" style="color:var(--navy);" id="insp-metric-finalizados">0</div>
-            </div>
-            <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border);">
-              <div class="muted" style="color:var(--warn);">Comissões Calculadas</div>
-              <div class="metric-value" style="color:var(--warn);" id="insp-metric-comissoes">R$ 0,00</div>
-            </div>
-          </div>
 
-          <div class="grid-3" style="margin-bottom:0;">
-            <div class="resumo-box metric-card" style="margin-bottom:0;">
-              <div class="muted">Receita Líquida Estimada</div>
-              <div class="metric-value" style="font-size:1.25rem; color:var(--navy);" id="insp-metric-liquida">R$ 0,00</div>
+            <div class="card" id="insp-sec-financeiro">
+              <h2>Dashboard da Barbearia e Informações Financeiras</h2>
+              <div class="grid-3" style="margin-bottom:12px;">
+                <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
+                  <div class="muted" style="color:var(--ok);">Faturamento Bruto (Finalizados)</div>
+                  <div class="metric-value" style="color:var(--ok);" id="insp-metric-faturamento">R$ 0,00</div>
+                </div>
+                <div class="resumo-box metric-card" style="margin-bottom:0;">
+                  <div class="muted">Atendimentos Realizados</div>
+                  <div class="metric-value" style="color:var(--navy);" id="insp-metric-finalizados">0</div>
+                </div>
+                <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border);">
+                  <div class="muted" style="color:var(--warn);">Comissões Calculadas</div>
+                  <div class="metric-value" style="color:var(--warn);" id="insp-metric-comissoes">R$ 0,00</div>
+                </div>
+              </div>
+
+              <div class="grid-3" style="margin-bottom:0;">
+                <div class="resumo-box metric-card" style="margin-bottom:0;">
+                  <div class="muted">Receita Líquida Estimada</div>
+                  <div class="metric-value" style="font-size:1.35rem; color:var(--navy);" id="insp-metric-liquida">R$ 0,00</div>
+                </div>
+                <div class="resumo-box metric-card" style="margin-bottom:0;">
+                  <div class="muted">Pendentes / Cancelados</div>
+                  <div class="metric-value" style="font-size:1.2rem; color:var(--navy);" id="insp-metric-pend-canc">0 / 0</div>
+                </div>
+                <div class="resumo-box metric-card" style="margin-bottom:0;">
+                  <div class="muted">Clientes / Barbeiros / Serviços</div>
+                  <div class="metric-value" style="font-size:1.2rem; color:var(--navy);" id="insp-metric-cadastros">0 / 0 / 0</div>
+                </div>
+              </div>
             </div>
-            <div class="resumo-box metric-card" style="margin-bottom:0;">
-              <div class="muted">Agendamentos Pendentes / Cancelados</div>
-              <div style="font-size:1.05rem; font-weight:800; color:var(--navy);" id="insp-metric-pend-canc">0 / 0</div>
+
+            <div class="card">
+              <h2>Relatórios da Barbearia (Somente Visualização)</h2>
+              <div class="grid-3" style="margin-bottom:12px;">
+                <div>
+                  <label for="insp-filtro-periodo">Período</label>
+                  <select id="insp-filtro-periodo">
+                    <option value="todos">Todo o período</option>
+                    <option value="hoje">Hoje (Brasília)</option>
+                    <option value="mes_atual">Mês atual</option>
+                    <option value="ano_atual">Ano atual</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="insp-filtro-barbeiro">Barbeiro</label>
+                  <select id="insp-filtro-barbeiro">
+                    <option value="todos">Todos os barbeiros</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="insp-filtro-status-ag">Status do Agendamento</label>
+                  <select id="insp-filtro-status-ag">
+                    <option value="todos">Todos os status</option>
+                    <option value="pendente">Pendente</option>
+                    <option value="finalizado">Finalizado</option>
+                    <option value="cancelado">Cancelado</option>
+                  </select>
+                </div>
+              </div>
+              <div class="resumo-box" id="insp-resumo-relatorio" style="margin-bottom:0;">
+                Resumo do recorte selecionado será exibido aqui.
+              </div>
             </div>
-            <div class="resumo-box metric-card" style="margin-bottom:0;">
-              <div class="muted">Clientes / Barbeiros / Serviços</div>
-              <div style="font-size:1.05rem; font-weight:800; color:var(--navy);" id="insp-metric-cadastros">0 / 0 / 0</div>
+
+            <div class="card" id="insp-sec-agenda">
+              <h2>Agenda de Agendamentos e Histórico de Atendimentos</h2>
+              <div class="table-wrap">
+                <table class="tabela-cards tabela-insp-agendamentos">
+                  <thead>
+                    <tr>
+                      <th>Data / Hora</th>
+                      <th>Cliente / Telefone</th>
+                      <th>Serviço</th>
+                      <th>Barbeiro / Comissão</th>
+                      <th>Valor Final</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="insp-tabela-agendamentos">
+                    <tr><td colspan="6" class="muted">Nenhum dado carregado.</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <div class="card">
-          <h2>Relatórios da Barbearia (Somente Visualização)</h2>
-          <div class="grid-3" style="margin-bottom:12px;">
-            <div>
-              <label for="insp-filtro-periodo">Período</label>
-              <select id="insp-filtro-periodo">
-                <option value="todos">Todo o período</option>
-                <option value="hoje">Hoje (Brasília)</option>
-                <option value="mes_atual">Mês atual</option>
-                <option value="ano_atual">Ano atual</option>
-              </select>
+            <div class="card" id="insp-sec-barbeiros">
+              <h2>Lista de Barbeiros da Unidade</h2>
+              <div class="table-wrap">
+                <table class="tabela-cards tabela-insp-barbeiros">
+                  <thead>
+                    <tr>
+                      <th>Barbeiro</th>
+                      <th>Especialidade / Contato</th>
+                      <th>Comissão (%)</th>
+                      <th>Atendimentos</th>
+                      <th>Faturamento</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="insp-tabela-barbeiros">
+                    <tr><td colspan="6" class="muted">Nenhum barbeiro cadastrado.</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <div>
-              <label for="insp-filtro-barbeiro">Barbeiro</label>
-              <select id="insp-filtro-barbeiro">
-                <option value="todos">Todos os barbeiros</option>
-              </select>
+
+            <div class="card" id="insp-sec-servicos">
+              <h2>Serviços e Preços Cadastrados</h2>
+              <div class="table-wrap">
+                <table class="tabela-cards tabela-insp-servicos">
+                  <thead>
+                    <tr>
+                      <th>Serviço</th>
+                      <th>Valor</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="insp-tabela-servicos">
+                    <tr><td colspan="3" class="muted">Nenhum serviço cadastrado.</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <div>
-              <label for="insp-filtro-status-ag">Status do Agendamento</label>
-              <select id="insp-filtro-status-ag">
-                <option value="todos">Todos os status</option>
-                <option value="pendente">Pendente</option>
-                <option value="finalizado">Finalizado</option>
-                <option value="cancelado">Cancelado</option>
-              </select>
+
+            <div class="card" id="insp-sec-clientes">
+              <h2>Lista de Clientes e Histórico de Atendimentos</h2>
+              <div class="table-wrap">
+                <table class="tabela-cards tabela-insp-clientes">
+                  <thead>
+                    <tr>
+                      <th>Cliente</th>
+                      <th>Telefone</th>
+                      <th>Finalizados</th>
+                      <th>Cancelados</th>
+                      <th>Pendentes</th>
+                    </tr>
+                  </thead>
+                  <tbody id="insp-tabela-clientes">
+                    <tr><td colspan="5" class="muted">Nenhum cliente cadastrado.</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-          <div class="resumo-box" id="insp-resumo-relatorio" style="margin-bottom:0;">
-            Resumo do recorte selecionado será exibido aqui.
-          </div>
-        </div>
 
-        <div class="card">
-          <h2>Agenda de Agendamentos e Histórico de Atendimentos</h2>
-          <div class="table-wrap">
-            <table class="tabela-cards tabela-insp-agendamentos">
-              <thead>
-                <tr>
-                  <th>Data / Hora</th>
-                  <th>Cliente / Telefone</th>
-                  <th>Serviço</th>
-                  <th>Barbeiro / Comissão</th>
-                  <th>Valor Final</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="insp-tabela-agendamentos">
-                <tr><td colspan="6" class="muted">Nenhum dado carregado.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+            <div class="card">
+              <h2>Histórico de Atividades da Barbearia (Somente Consulta)</h2>
+              <div class="table-wrap">
+                <table class="tabela-cards tabela-master-atividades">
+                  <thead>
+                    <tr>
+                      <th>Barbearia</th>
+                      <th>Usuário Responsável</th>
+                      <th>Ação Realizada</th>
+                      <th>Data e Horário</th>
+                      <th>Tipo de Operação</th>
+                    </tr>
+                  </thead>
+                  <tbody id="insp-tabela-historico-atividades">
+                    <tr><td colspan="5" class="muted">Nenhuma atividade registrada para esta barbearia.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
 
-        <div class="card">
-          <h2>Lista de Barbeiros da Unidade</h2>
-          <div class="table-wrap">
-            <table class="tabela-cards tabela-insp-barbeiros">
-              <thead>
-                <tr>
-                  <th>Barbeiro</th>
-                  <th>Especialidade / Contato</th>
-                  <th>Comissão (%)</th>
-                  <th>Atendimentos</th>
-                  <th>Faturamento</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="insp-tabela-barbeiros">
-                <tr><td colspan="6" class="muted">Nenhum barbeiro cadastrado.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Serviços e Preços Cadastrados</h2>
-          <div class="table-wrap">
-            <table class="tabela-cards tabela-insp-servicos">
-              <thead>
-                <tr>
-                  <th>Serviço</th>
-                  <th>Valor</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="insp-tabela-servicos">
-                <tr><td colspan="3" class="muted">Nenhum serviço cadastrado.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Lista de Clientes e Histórico de Atendimentos</h2>
-          <div class="table-wrap">
-            <table class="tabela-cards tabela-insp-clientes">
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th>Telefone</th>
-                  <th>Finalizados</th>
-                  <th>Cancelados</th>
-                  <th>Pendentes</th>
-                </tr>
-              </thead>
-              <tbody id="insp-tabela-clientes">
-                <tr><td colspan="5" class="muted">Nenhum cliente cadastrado.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Histórico de Atividades da Barbearia (Somente Consulta)</h2>
-          <div class="table-wrap">
-            <table class="tabela-cards tabela-master-atividades">
-              <thead>
-                <tr>
-                  <th>Barbearia</th>
-                  <th>Usuário Responsável</th>
-                  <th>Ação Realizada</th>
-                  <th>Data e Horário</th>
-                  <th>Tipo de Operação</th>
-                </tr>
-              </thead>
-              <tbody id="insp-tabela-historico-atividades">
-                <tr><td colspan="5" class="muted">Nenhuma atividade registrada para esta barbearia.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Configurações do Estabelecimento</h2>
-          <div class="table-wrap">
-            <table class="tabela-cards tabela-insp-config">
-              <thead>
-                <tr>
-                  <th>Parâmetro</th>
-                  <th>Valor Atual (Somente Leitura)</th>
-                </tr>
-              </thead>
-              <tbody id="insp-tabela-configuracoes">
-                <tr><td colspan="2" class="muted">Carregando configurações...</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="row-acoes" style="margin-top:14px;">
-            <button class="btn btn-sec" type="button" id="btn-voltar-master-rodape">Voltar ao Painel Master</button>
+            <div class="card" id="insp-sec-config">
+              <h2>Configurações do Estabelecimento</h2>
+              <div class="table-wrap">
+                <table class="tabela-cards tabela-insp-config">
+                  <thead>
+                    <tr>
+                      <th>Parâmetro</th>
+                      <th>Valor Atual (Somente Leitura)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="insp-tabela-configuracoes">
+                    <tr><td colspan="2" class="muted">Carregando configurações...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="row-acoes" style="margin-top:14px;">
+                <button class="btn btn-sec" type="button" id="btn-voltar-master-rodape">Voltar ao Painel Master</button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -711,11 +784,22 @@
     (function () {
       const btnSair = document.getElementById("btn-sair-master");
       const painel = document.getElementById("painel-master-conteudo");
-      if (!btnSair || !painel) return;
-      const obs = new MutationObserver(() => {
-        btnSair.style.display = painel.style.display === "none" ? "none" : "";
+      if (btnSair && painel) {
+        const obs = new MutationObserver(() => {
+          btnSair.style.display = painel.style.display === "none" ? "none" : "";
+        });
+        obs.observe(painel, { attributes: true, attributeFilter: ["style"] });
+      }
+
+      document.querySelectorAll(".sidebar-nav-list").forEach((lista) => {
+        const links = Array.from(lista.querySelectorAll(".sidebar-nav-link"));
+        links.forEach((link) => {
+          link.addEventListener("click", () => {
+            links.forEach((item) => item.classList.remove("ativo"));
+            link.classList.add("ativo");
+          });
+        });
       });
-      obs.observe(painel, { attributes: true, attributeFilter: ["style"] });
     })();
   </script>
 </body>
