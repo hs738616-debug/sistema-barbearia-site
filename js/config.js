@@ -31,20 +31,40 @@
 
   window.SERVICOS_PADRAO = ["Corte Masculino", "Barba", "Corte + Barba"];
 
-  // Plano e cobrança (usados no Painel Master e no aviso do Painel do Barbeiro)
+  // Planos e cobrança (valores oficiais carregados de public.planos_config quando disponíveis)
+  window.PLANOS_CONFIG_PADRAO = {
+    basico: {
+      codigo: "basico",
+      nome: "Plano Básico",
+      preco_mensal: 59.90,
+      limite_barbeiros: 2,
+      destaque: false,
+      descricao: "Agenda online 24h com link exclusivo (?loja=slug), até 2 barbeiros cadastrados, controle de serviços e horários, histórico básico de clientes e confirmação via WhatsApp."
+    },
+    premium: {
+      codigo: "premium",
+      nome: "Plano Premium",
+      preco_mensal: 89.90,
+      limite_barbeiros: null,
+      destaque: true,
+      descricao: "Tudo do Plano Básico + Barbeiros ilimitados, Relatório financeiro avançado e comissões automáticas, Encaixe manual rápido, Escala e pausa individual por barbeiro, Destaque prioritário no Diretório, Perfil completo (Logo, Maps e Instagram), Exportação .ics e Alertas inteligentes."
+    }
+  };
+
   window.PLANO = {
-    valor: 99.90,
+    valor: 89.90,
+    valorBasico: 59.90,
+    valorPremium: 89.90,
     pixChave: "86981785901",
     pixRecebedor: "HENRIQUE THIAGO"
   };
 
-  // Estado inicial de uma barbearia recém-cadastrada em cadastro.html.
-  // Mantém pendente até autorização do Master / confirmação de pagamento.
+  // Estado inicial de uma barbearia recém-cadastrada em cadastro.html (7 dias grátis).
   window.CADASTRO_ESTADO_INICIAL = {
-    status: "pendente",
-    status_assinatura: "pendente",
-    status_mensalidade: "pendente",
-    agendamento_ativo: false
+    status: "trial",
+    status_assinatura: "trial",
+    status_mensalidade: "trial",
+    agendamento_ativo: true
   };
 
   // Serviços criados automaticamente para toda barbearia nova
