@@ -2119,6 +2119,40 @@ table.cards-grid-view.tabela-master-lojas tbody tr td:nth-child(6)::before { con
   background: #FFFFFF;
 }
 
+.perfil-seguranca-box {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1.5px solid var(--border);
+}
+
+.perfil-seguranca-titulo {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--navy);
+  margin-bottom: 2px;
+}
+
+.cadastro-loja-link-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.cadastro-loja-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.page-public .cadastro-loja-acoes .btn,
+.page-public .cadastro-loja-acoes .btn-sm {
+  flex: 1 1 auto;
+  width: auto;
+}
+
 /* 6. RESPONSIVO TABLET & MOBILE-FIRST (360px - 960px) ----------------------- */
 @media (max-width: 960px) {
   html,
@@ -2347,6 +2381,16 @@ table.cards-grid-view.tabela-master-lojas tbody tr td:nth-child(6)::before { con
   .diretorio-card-acoes {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .cadastro-loja-acoes {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page-public .cadastro-loja-acoes .btn,
+  .page-public .cadastro-loja-acoes .btn-sm {
+    width: 100%;
   }
 
   .btn-perfil-link {
