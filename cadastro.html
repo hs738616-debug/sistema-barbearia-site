@@ -19,82 +19,36 @@
 </head>
 <body class="page-public page-cadastro">
   <div class="container">
+    <header class="site-sticky-header" aria-label="Navegação principal">
+      <a class="site-sticky-brand" href="./index.html">
+        <span class="site-sticky-mark" aria-hidden="true">A</span>
+        <span>AgendAI</span>
+      </a>
+      <div class="site-sticky-actions">
+        <a class="site-sticky-link" href="./index.html">Barbearias</a>
+        <a class="site-sticky-link" href="./planos.html">Planos</a>
+        <a class="site-sticky-link site-sticky-link-primary" href="./admin.html">Painel</a>
+      </div>
+    </header>
+
     <div class="card">
       <div class="hero-banner">
         <div class="motto-strip">Filiação • Multi-Barbearia</div>
         <h1>Cadastre sua Barbearia</h1>
       </div>
-      <p class="muted" style="margin-bottom:14px;">
-        Comece agora com <strong>7 dias grátis para testar (sem compromisso)</strong>. Escolha seu plano, valide seus dados e libere imediatamente o link de agendamento e o painel da sua barbearia.
+      <p class="muted" style="margin-bottom:12px;">
+        Comece agora com <strong>7 dias grátis para testar (sem compromisso)</strong>. Preencha os dados da sua barbearia e libere imediatamente o link de agendamento e o painel.
       </p>
       <div class="nav-links">
         <a href="./index.html">← Ver Diretório Público</a>
-        <a href="#secao-barbearias-cadastradas" id="btn-ir-barbearias-cadastro" class="btn-filiacao">Barbearias Cadastradas / Acessar Links</a>
+        <a href="./planos.html">Ver Planos e 7 Dias Grátis</a>
+        <a href="#secao-barbearias-cadastradas" id="btn-ir-barbearias-cadastro" class="btn-filiacao">Barbearias Cadastradas / Links</a>
       </div>
     </div>
 
-    <section class="card" id="secao-comparativo-planos">
-      <div class="trial-highlight-strip">
-        <strong>7 Dias Grátis para testar (sem compromisso)</strong>
-        <span>Cancele ou troque de plano quando quiser. Sem cobrança automática durante o teste.</span>
-      </div>
-
-      <h2>Escolha seu Plano para os 7 Dias Grátis</h2>
-      <p class="muted" style="margin-bottom:14px;">
-        Compare os recursos incluídos e selecione o plano ideal para o momento da sua barbearia:
-      </p>
-
-      <div class="planos-grid">
-        <article class="plano-card" id="card-plano-basico" data-plano="basico">
-          <div class="plano-card-header">
-            <span class="plano-tag">Essencial</span>
-            <h3>Plano Básico</h3>
-            <div class="plano-preco-linha">
-              <strong id="preco-card-basico">R$ 59,90</strong>
-              <span>/mês após 7 dias grátis</span>
-            </div>
-          </div>
-          <ul class="plano-beneficios">
-            <li>Agenda online 24h com link exclusivo (<code>?loja=slug</code>)</li>
-            <li>Até 2 barbeiros cadastrados</li>
-            <li>Controle de serviços e horários da barbearia</li>
-            <li>Histórico básico de clientes</li>
-            <li>Confirmação e envio via WhatsApp</li>
-          </ul>
-          <button type="button" class="btn btn-sec" id="btn-escolher-plano-basico">
-            Começar 7 dias grátis no Plano Básico
-          </button>
-        </article>
-
-        <article class="plano-card plano-card-destaque selecionado" id="card-plano-premium" data-plano="premium">
-          <div class="plano-ribbon">Mais Escolhido</div>
-          <div class="plano-card-header">
-            <span class="plano-tag plano-tag-premium">Completo</span>
-            <h3>Plano Premium</h3>
-            <div class="plano-preco-linha">
-              <strong id="preco-card-premium">R$ 89,90</strong>
-              <span>/mês após 7 dias grátis</span>
-            </div>
-          </div>
-          <ul class="plano-beneficios">
-            <li><strong>Tudo do Plano Básico</strong> +</li>
-            <li>Barbeiros ilimitados na equipe</li>
-            <li>Relatório financeiro avançado e cálculo automático de comissões por barbeiro</li>
-            <li>Encaixe manual / agendamento rápido no balcão</li>
-            <li>Escala e pausa de almoço individual por barbeiro</li>
-            <li>Destaque prioritário no Diretório Público de Barbearias</li>
-            <li>Perfil público completo (Logo, Google Maps e Instagram)</li>
-            <li>Exportação de agenda (<code>.ics</code>) + Alertas inteligentes</li>
-          </ul>
-          <button type="button" class="btn" id="btn-escolher-plano-premium">
-            Começar 7 dias grátis no Plano Premium
-          </button>
-        </article>
-      </div>
-    </section>
-
-    <div class="card">
+    <div class="card" id="card-formulario-cadastro">
       <h2>Dados da Barbearia e Autenticação</h2>
+      <div id="aviso-plano-url" class="plano-url-aviso hidden" role="status"></div>
       <form id="form-filiacao" novalidate>
         <div class="plano-selecionado-banner" id="resumo-plano-escolhido-form">
           <div>
@@ -104,6 +58,7 @@
           <div class="plano-switch-inline">
             <button type="button" class="btn btn-sec btn-sm" id="btn-form-trocar-basico">Básico</button>
             <button type="button" class="btn btn-sm" id="btn-form-trocar-premium">Premium</button>
+            <a href="./planos.html" class="site-sticky-link">Comparar planos</a>
           </div>
         </div>
         <input type="hidden" id="plano-escolhido" value="premium" />
@@ -129,8 +84,8 @@
         </div>
 
         <label for="codigo-otp-telefone">Código OTP do Telefone (se enviado)</label>
-        <div class="row-acoes" style="margin-bottom:14px;">
-          <input id="codigo-otp-telefone" type="text" inputmode="numeric" maxlength="8" placeholder="Ex.: 123456" style="margin-bottom:0;" />
+        <div class="otp-inline-row">
+          <input id="codigo-otp-telefone" type="text" inputmode="numeric" maxlength="8" placeholder="Ex.: 123456" />
           <button class="btn btn-sm" type="button" id="btn-confirmar-otp-telefone">Confirmar Telefone</button>
         </div>
 
@@ -143,8 +98,8 @@
         </div>
 
         <label for="codigo-otp-email">Código OTP do E-mail (se enviado)</label>
-        <div class="row-acoes" style="margin-bottom:16px;">
-          <input id="codigo-otp-email" type="text" inputmode="numeric" maxlength="8" placeholder="Ex.: 123456" style="margin-bottom:0;" />
+        <div class="otp-inline-row">
+          <input id="codigo-otp-email" type="text" inputmode="numeric" maxlength="8" placeholder="Ex.: 123456" />
           <button class="btn btn-sm" type="button" id="btn-confirmar-otp-email">Confirmar E-mail</button>
         </div>
 
