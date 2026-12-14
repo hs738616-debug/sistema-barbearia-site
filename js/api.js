@@ -6,13 +6,14 @@
   "use strict";
 
   const COLUNAS_LOJA_PUBLICA =
-    "id, nome, slug, telefone, whatsapp, endereco, maps_url, instagram, logo_url, status, aprovado_master, agendamento_ativo, status_assinatura, status_mensalidade, horarios_funcionamento, comissao_padrao_percentual, created_at";
+    "id, nome, slug, telefone, whatsapp, endereco, maps_url, instagram, logo_url, plano, status, aprovado_master, agendamento_ativo, status_assinatura, status_mensalidade, trial_inicio, trial_fim, assinatura_ate, horarios_funcionamento, comissao_padrao_percentual, created_at";
 
   const COLUNAS_LOJA =
-    "id, nome, slug, endereco, maps_url, instagram, logo_url, status, status_mensalidade, status_assinatura, agendamento_ativo, aprovado_master, horarios_funcionamento, comissao_padrao_percentual";
+    "id, nome, slug, endereco, maps_url, instagram, logo_url, plano, status, status_mensalidade, status_assinatura, agendamento_ativo, aprovado_master, trial_inicio, trial_fim, assinatura_ate, horarios_funcionamento, comissao_padrao_percentual";
 
   function normalizarLoja(row) {
     if (!row) return null;
+    const planoNorm = String(row.plano || "").toLowerCase().trim() === "premium" ? "premium" : "basico";
     const ativo = row.agendamento_ativo !== false && assinaturaLiberada(row);
     return {
       id: row.id,
@@ -24,7 +25,11 @@
       maps_url: row.maps_url || null,
       instagram: row.instagram || null,
       logo_url: row.logo_url || null,
+      plano: planoNorm,
       status: row.status || null,
+      trial_inicio: row.trial_inicio || null,
+      trial_fim: row.trial_fim || null,
+      assinatura_ate: row.assinatura_ate || null,
       servicos: row.servicos || null,
       horarios_funcionamento: row.horarios_funcionamento || null,
       comissao_padrao_percentual: row.comissao_padrao_percentual ?? 50,
@@ -33,6 +38,86 @@
       status_mensalidade: row.status_mensalidade,
       agendamento_ativo: ativo
     };
+  }
+
+  async function listarPlanosConfig() {
+    const padrao = window.PLANOS_CONFIG_PADRAO || {
+      basico: { codigo: "basico", nome: "Plano Básico", preco_mensal: 59.90, limite_barbeiros: 2, destaque: false },
+      premium: { codigo: "premium", nome: "Plano Premium", preco_mensal: 89.90, limite_barbeiros: null, destaque: true }
+    };
+    const resultado = {
+      basico: { ...padrao.basico },
+      premium: { ...padrao.premium },
+      lista: [{ ...padrao.basico }, { ...padrao.premium }]
+    };
+    if (!window.db) return resultado;
+
+    let rows = null;
+    try {
+      const rpcRes = await db.rpc("listar_planos_config");
+      if (!rpcRes.error && Array.isArray(rpcRes.data) && rpcRes.data.length) {
+        rows = rpcRes.data;
+      }
+    } catch (_) {}
+
+    if (!rows) {
+      try {
+        const tblRes = await db.from("planos_config").select("*").eq("ativo", true);
+        if (!tblRes.error && Array.isArray(tblRes.data) && tblRes.data.length) {
+          rows = tblRes.data;
+        }
+      } catch (_) {}
+    }
+
+    if (Array.isArray(rows)) {
+      rows.forEach((r) => {
+        const cod = String(r?.codigo || "").toLowerCase().trim();
+        if (cod === "basico" || cod === "premium") {
+          resultado[cod] = {
+            ...resultado[cod],
+            ...r,
+            codigo: cod,
+            preco_mensal: Number(r.preco_mensal ?? resultado[cod].preco_mensal)
+          };
+        }
+      });
+      resultado.lista = [resultado.basico, resultado.premium];
+    }
+
+    return resultado;
+  }
+
+  async function salvarPlanoConfigMaster(codigo, dados) {
+    if (!window.db) return { ok: false, erro: "Cliente Supabase não inicializado." };
+    const cod = String(codigo || "").toLowerCase().trim();
+    const preco = Number(dados?.preco_mensal);
+    if (!["basico", "premium"].includes(cod)) return { ok: false, erro: "Código de plano inválido." };
+    if (!Number.isFinite(preco) || preco <= 0) return { ok: false, erro: "Informe um valor mensal válido." };
+
+    try {
+      const { data, error } = await db.rpc("master_atualizar_plano_config", {
+        p_codigo: cod,
+        p_preco_mensal: Number(preco.toFixed(2)),
+        p_nome: dados?.nome ? String(dados.nome).trim() : null,
+        p_descricao: dados?.descricao ? String(dados.descricao).trim() : null
+      });
+      if (!error && data) return data;
+      if (error && !/could not find the function|does not exist/i.test(error.message || "")) {
+        return { ok: false, erro: error.message };
+      }
+    } catch (_) {}
+
+    const patch = { preco_mensal: Number(preco.toFixed(2)), atualizado_em: new Date().toISOString() };
+    if (dados?.nome) patch.nome = String(dados.nome).trim();
+    if (dados?.descricao) patch.descricao = String(dados.descricao).trim();
+    const { data: upd, error: updErr } = await db
+      .from("planos_config")
+      .update(patch)
+      .eq("codigo", cod)
+      .select()
+      .maybeSingle();
+    if (updErr) return { ok: false, erro: updErr.message };
+    return { ok: true, plano: upd };
   }
 
   async function listarBarbeariasPublicas() {
@@ -51,11 +136,13 @@
       const res = await db
         .from("barbearias_publicas")
         .select(COLUNAS_LOJA_PUBLICA)
-        .eq("aprovado_master", true)
         .eq("agendamento_ativo", true)
         .order("nome", { ascending: true });
       if (!res.error && Array.isArray(res.data)) {
-        return res.data.map(normalizarLoja).filter((l) => l && l.agendamento_ativo);
+        return res.data
+          .map(normalizarLoja)
+          .filter((l) => l && l.agendamento_ativo)
+          .sort((a, b) => (a.plano === "premium" ? 0 : 1) - (b.plano === "premium" ? 0 : 1) || a.nome.localeCompare(b.nome, "pt-BR"));
       }
     } catch (_) {}
 
@@ -423,7 +510,7 @@
   async function cadastrarBarbeariaPublica(payload) {
     if (!window.db) return { ok: false, erro: "Cliente Supabase não inicializado." };
     try {
-      const { data, error } = await db.rpc("cadastrar_barbearia_publica", {
+      let rpcRes = await db.rpc("cadastrar_barbearia_publica", {
         p_nome: payload.nome,
         p_slug: payload.slug,
         p_cpf: payload.cpf,
@@ -432,11 +519,26 @@
         p_telefone_verificado: Boolean(payload.telefone_verificado),
         p_email: payload.email,
         p_email_autenticado: Boolean(payload.email_autenticado),
-        p_servicos: Array.isArray(payload.servicos) ? payload.servicos : []
+        p_servicos: Array.isArray(payload.servicos) ? payload.servicos : [],
+        p_plano: payload.plano === "basico" ? "basico" : "premium",
+        p_senha: payload.senha || null
       });
-      if (!error && data) return data;
-      if (error && !/could not find the function|does not exist/i.test(error.message)) {
-        return { ok: false, erro: error.message };
+      if (rpcRes.error && /could not find the function|parameters/i.test(rpcRes.error.message || "")) {
+        rpcRes = await db.rpc("cadastrar_barbearia_publica", {
+          p_nome: payload.nome,
+          p_slug: payload.slug,
+          p_cpf: payload.cpf,
+          p_telefone: payload.telefone,
+          p_whatsapp: payload.whatsapp,
+          p_telefone_verificado: Boolean(payload.telefone_verificado),
+          p_email: payload.email,
+          p_email_autenticado: Boolean(payload.email_autenticado),
+          p_servicos: Array.isArray(payload.servicos) ? payload.servicos : []
+        });
+      }
+      if (!rpcRes.error && rpcRes.data) return rpcRes.data;
+      if (rpcRes.error && !/could not find the function|does not exist/i.test(rpcRes.error.message)) {
+        return { ok: false, erro: rpcRes.error.message };
       }
     } catch (err) {
       if (err?.message && !/could not find the function|does not exist/i.test(err.message)) {
@@ -968,13 +1070,13 @@
     }
   }
 
-  async function gerarPixAutomaticoAssinatura(barbeariaId, email, valor = null) {
+  async function gerarPixAutomaticoAssinatura(barbeariaId, email, valor = null, planoEscolhido = null) {
     if (!window.db || !barbeariaId) return { ok: false, fallbackManual: true };
     try {
       if (window.db.functions && typeof window.db.functions.invoke === "function") {
-        const { data, error } = await window.db.functions.invoke("criar-pix-assinatura", {
-          body: { barbearia_id: barbeariaId, email, valor }
-        });
+        const body = { barbearia_id: barbeariaId, email, valor };
+        if (planoEscolhido) body.plano_escolhido = planoEscolhido;
+        const { data, error } = await window.db.functions.invoke("criar-pix-assinatura", { body });
         if (!error && data?.ok) return data;
       }
       return { ok: false, fallbackManual: true };
@@ -995,7 +1097,7 @@
     try {
       const { data, error } = await db
         .from("barbearias_publicas")
-        .select("id, nome, slug, aprovado_master, agendamento_ativo, status_assinatura, status_mensalidade, status")
+        .select("id, nome, slug, plano, aprovado_master, agendamento_ativo, status_assinatura, status_mensalidade, status, trial_inicio, trial_fim, assinatura_ate")
         .eq("id", barbeariaId)
         .maybeSingle();
       if (!error && data) return { ok: true, ...data };
@@ -1006,6 +1108,8 @@
 
   Object.assign(window, {
     normalizarLoja,
+    listarPlanosConfig,
+    salvarPlanoConfigMaster,
     listarBarbeariasPublicas,
     buscarBarbeariaPropriaSupabase,
     buscarLojaPublica,
