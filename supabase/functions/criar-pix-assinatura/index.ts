@@ -44,7 +44,7 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceRoleKey);
     const { data: loja, error: errLoja } = await admin
       .from("barbearias")
-      .select("id, nome, slug, dono_email, email_responsavel, email, plano_nome, ciclo_cobranca, valor_mensalidade")
+      .select("id, nome, slug, dono_email, email_responsavel, email, plano, plano_nome, ciclo_cobranca, valor_mensalidade")
       .eq("id", barbeariaId)
       .maybeSingle();
 
@@ -52,14 +52,26 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ ok: false, erro: "Barbearia não encontrada." }, 404);
     }
 
-    const valorNum = Number(body?.valor ?? loja.valor_mensalidade ?? 99.9);
-    const valorFinal = Number.isFinite(valorNum) && valorNum > 0 ? Number(valorNum.toFixed(2)) : 99.9;
+    const planoBruto = String(body?.plano_escolhido ?? loja.plano ?? "basico").trim().toLowerCase();
+    const planoEscolhido = planoBruto === "premium" ? "premium" : "basico";
+
+    const { data: planoCfg } = await admin
+      .from("planos_config")
+      .select("codigo, nome, preco_mensal")
+      .eq("codigo", planoEscolhido)
+      .maybeSingle();
+
+    const valorPadrao = planoEscolhido === "premium" ? 89.9 : 59.9;
+    const planoNomeFinal = String(planoCfg?.nome || (planoEscolhido === "premium" ? "Plano Premium" : "Plano Básico"));
+    const valorConfig = Number(planoCfg?.preco_mensal ?? valorPadrao);
+    const valorFinal = Number.isFinite(valorConfig) && valorConfig > 0 ? Number(valorConfig.toFixed(2)) : valorPadrao;
+
     const payerEmail = emailEntrada || loja.dono_email || loja.email_responsavel || loja.email || "pagamento@agendabarbearia.app";
     const limiteReusoIso = new Date(Date.now() - 25 * 60 * 1000).toISOString();
 
     const { data: pixPendente } = await admin
       .from("pagamentos_assinaturas")
-      .select("pix_txid, valor_pago, pix_copia_cola, pix_qr_base64, criado_em")
+      .select("pix_txid, valor_pago, plano_escolhido, plano_nome, pix_copia_cola, pix_qr_base64, criado_em")
       .eq("barbearia_id", loja.id)
       .eq("status_pagamento", "pendente")
       .not("pix_copia_cola", "is", null)
@@ -68,15 +80,19 @@ Deno.serve(async (req: Request) => {
       .limit(1)
       .maybeSingle();
 
+    const planoPendente = String(pixPendente?.plano_escolhido || "").toLowerCase().trim();
     if (
       pixPendente?.pix_txid &&
       pixPendente?.pix_copia_cola &&
+      planoPendente === planoEscolhido &&
       Math.abs(Number(pixPendente.valor_pago ?? 0) - valorFinal) <= 0.01
     ) {
       return jsonResponse({
         ok: true,
         reused: true,
         txid: String(pixPendente.pix_txid),
+        plano_escolhido: planoEscolhido,
+        plano_nome: String(pixPendente.plano_nome || planoNomeFinal),
         valor: valorFinal,
         copia_e_cola: String(pixPendente.pix_copia_cola),
         qr_code_base64: String(pixPendente.pix_qr_base64 ?? "")
@@ -84,7 +100,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const webhookUrl = `${supabaseUrl.replace(/\/$/, "")}/functions/v1/pix-webhook`;
-    const idempotencyKey = `pix-${loja.id}-${Math.floor(Date.now() / 60000)}`;
+    const idempotencyKey = `pix-${loja.id}-${planoEscolhido}-${Math.floor(Date.now() / 60000)}`;
 
     const mpResp = await fetch("https://api.mercadopago.com/v1/payments", {
       method: "POST",
@@ -95,10 +111,15 @@ Deno.serve(async (req: Request) => {
       },
       body: JSON.stringify({
         transaction_amount: valorFinal,
-        description: `Assinatura ${loja.nome} (${loja.plano_nome || "Plano Mensal"})`,
+        description: `Assinatura ${loja.nome} (${planoNomeFinal})`,
         payment_method_id: "pix",
         external_reference: String(loja.id),
         notification_url: webhookUrl,
+        metadata: {
+          barbearia_id: String(loja.id),
+          plano_escolhido: planoEscolhido,
+          plano_nome: planoNomeFinal
+        },
         payer: {
           email: payerEmail
         }
@@ -122,7 +143,8 @@ Deno.serve(async (req: Request) => {
 
     await admin.from("pagamentos_assinaturas").insert({
       barbearia_id: loja.id,
-      plano_nome: loja.plano_nome || "Plano Mensal",
+      plano_escolhido: planoEscolhido,
+      plano_nome: planoNomeFinal,
       ciclo_cobranca: loja.ciclo_cobranca || "mensal",
       valor_pago: valorFinal,
       metodo_pagamento: "PIX Automático",
@@ -131,12 +153,14 @@ Deno.serve(async (req: Request) => {
       pix_txid: txid,
       pix_copia_cola: copiaECola || null,
       pix_qr_base64: qrBase64 || null,
-      observacao: `Cobrança PIX automática #${txid}`
+      observacao: `Cobrança PIX automática #${txid} (${planoNomeFinal})`
     });
 
     return jsonResponse({
       ok: true,
       txid,
+      plano_escolhido: planoEscolhido,
+      plano_nome: planoNomeFinal,
       valor: valorFinal,
       copia_e_cola: copiaECola,
       qr_code_base64: qrBase64
