@@ -67,19 +67,89 @@
     return String(fp);
   }
 
-  /* ---------- Assinatura / liberação da barbearia (regra ÚNICA) ---------- */
+  /* ---------- Assinatura / Trial / Plano da barbearia (regra ÚNICA) ---------- */
   const MENSALIDADE_BLOQUEADA = ["atrasado", "atrasada", "bloqueado", "bloqueada", "pendente"];
+
+  function planoDaLoja(loja) {
+    const p = String(loja?.plano || "").toLowerCase().trim();
+    if (p === "premium") return "premium";
+    if (p === "basico" || p === "básico") return "basico";
+    const nome = String(loja?.plano_nome || "").toLowerCase();
+    if (nome.includes("premium")) return "premium";
+    return "basico";
+  }
+
+  function rotuloPlano(plano) {
+    return String(plano || "").toLowerCase().trim() === "premium" ? "Plano Premium" : "Plano Básico";
+  }
+
+  function lojaEmTrial(loja) {
+    if (!loja || loja.cancelado_em) return false;
+    const st = String(loja.status || "").toLowerCase().trim();
+    const ass = String(loja.status_assinatura || "").toLowerCase().trim();
+    if (ass === "ativo" || st === "ativo" || st === "ativa") return false;
+    return st === "trial" || ass === "trial";
+  }
+
+  function diasRestantesTrial(loja) {
+    if (!loja?.trial_fim) return 0;
+    const fimMs = new Date(loja.trial_fim).getTime();
+    if (!Number.isFinite(fimMs)) return 0;
+    const diffMs = fimMs - Date.now();
+    if (diffMs <= 0) return 0;
+    return Math.max(1, Math.ceil(diffMs / 86400000));
+  }
+
+  function trialExpirado(loja) {
+    if (!loja) return false;
+    const st = String(loja.status || "").toLowerCase().trim();
+    if (st === "expirado" || st === "expirada") return true;
+    if (!lojaEmTrial(loja)) return false;
+    if (!loja.trial_fim) return true;
+    const fimMs = new Date(loja.trial_fim).getTime();
+    return !Number.isFinite(fimMs) || fimMs <= Date.now();
+  }
 
   function assinaturaLiberada(loja) {
     if (!loja) return false;
-    if (loja.aprovado_master !== true) return false;
     if (loja.agendamento_ativo === false) return false;
     if (loja.cancelado_em) return false;
     const assinatura = String(loja.status_assinatura || "").toLowerCase().trim();
     const mensalidade = String(loja.status_mensalidade || "").toLowerCase().trim();
     const stLoja = String(loja.status || "").toLowerCase().trim();
-    if (["cancelada", "cancelado", "bloqueada", "suspensa"].includes(stLoja)) return false;
-    return assinatura === "ativo" && !MENSALIDADE_BLOQUEADA.includes(mensalidade);
+    if (["cancelada", "cancelado", "bloqueada", "bloqueado", "suspensa", "suspenso", "inativo", "inativa", "expirado", "expirada"].includes(stLoja)) {
+      return false;
+    }
+    if (["cancelado", "cancelada", "suspenso", "bloqueado", "expirado"].includes(assinatura)) {
+      return false;
+    }
+
+    // 1) Assinatura paga ativa
+    if (assinatura === "ativo" || stLoja === "ativo" || stLoja === "ativa") {
+      if (["atrasado", "atrasada", "bloqueado", "bloqueada"].includes(mensalidade)) return false;
+      if (loja.assinatura_ate) {
+        const ateMs = new Date(loja.assinatura_ate).getTime();
+        if (Number.isFinite(ateMs)) return ateMs > Date.now();
+      }
+      const venc = String(loja.data_vencimento || loja.vencimento_mensalidade || "").slice(0, 10);
+      if (venc) {
+        return venc >= obterTempoBrasilia().isoDate;
+      }
+      return loja.aprovado_master === true;
+    }
+
+    // 2) Teste grátis de 7 dias
+    if (stLoja === "trial" || assinatura === "trial") {
+      if (!loja.trial_fim) return false;
+      const fimMs = new Date(loja.trial_fim).getTime();
+      return Number.isFinite(fimMs) && fimMs > Date.now();
+    }
+
+    return false;
+  }
+
+  function lojaEhPremium(loja) {
+    return planoDaLoja(loja) === "premium" && assinaturaLiberada(loja);
   }
 
   /* ---------- Leitura tolerante das colunas de agendamentos ---------- */
@@ -369,6 +439,12 @@
     badgeStatusHtml,
     rotuloFormaPagamento,
     MENSALIDADE_BLOQUEADA,
+    planoDaLoja,
+    rotuloPlano,
+    lojaEmTrial,
+    diasRestantesTrial,
+    trialExpirado,
+    lojaEhPremium,
     assinaturaLiberada,
     agData,
     agHora,
