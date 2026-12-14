@@ -78,7 +78,8 @@
       return;
     }
 
-    const logoUrl = String(loja.logo_url || "").trim();
+    const ehPremium = typeof planoDaLoja === "function" ? planoDaLoja(loja) === "premium" : String(loja.plano || "").toLowerCase() === "premium";
+    const logoUrl = ehPremium ? String(loja.logo_url || "").trim() : "";
     const valido = /^https?:\/\//i.test(logoUrl) || /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,/i.test(logoUrl);
     if (valido) {
       imgEl.src = logoUrl;
@@ -111,9 +112,10 @@
       return;
     }
 
+    const ehPremium = typeof planoDaLoja === "function" ? planoDaLoja(loja) === "premium" : String(loja.plano || "").toLowerCase() === "premium";
     const endereco = String(loja.endereco || "").trim();
-    const mapsUrl = urlExternaSegura(loja.maps_url);
-    const instaUrl = urlInstagramSegura(loja.instagram);
+    const mapsUrl = ehPremium ? urlExternaSegura(loja.maps_url) : "";
+    const instaUrl = ehPremium ? urlInstagramSegura(loja.instagram) : "";
     const whatsNum = normalizarWhatsappBr(loja.whatsapp || loja.telefone);
 
     if (endEl) {
@@ -170,32 +172,29 @@
     const container = $("lista-diretorio-lojas");
     if (!container) return;
 
-    const termo = String($("busca-diretorio-lojas")?.value || "").trim().toLowerCase();
-    const filtradas = (diretorioLojas || []).filter((loja) => {
-      if (!termo) return true;
-      const alvo = `${loja.nome || ""} ${loja.endereco || ""} ${loja.slug || ""}`.toLowerCase();
-      return alvo.includes(termo);
+    const ordenadas = [...(diretorioLojas || [])].sort((a, b) => {
+      const aPrem = String(a?.plano || "").toLowerCase() === "premium" ? 0 : 1;
+      const bPrem = String(b?.plano || "").toLowerCase() === "premium" ? 0 : 1;
+      if (aPrem !== bPrem) return aPrem - bPrem;
+      return String(a?.nome || "").localeCompare(String(b?.nome || ""), "pt-BR");
     });
 
-    if (!filtradas.length) {
-      container.innerHTML = `<p class="muted" style="grid-column:1 / -1;">${
-        diretorioLojas.length
-          ? "Nenhuma barbearia encontrada para a busca digitada."
-          : "Nenhuma barbearia ativa encontrada no momento."
-      }</p>`;
+    if (!ordenadas.length) {
+      container.innerHTML = `<p class="muted" style="grid-column:1 / -1;">Nenhuma barbearia ativa encontrada no momento.</p>`;
       return;
     }
 
-    container.innerHTML = filtradas.map((loja) => {
+    container.innerHTML = ordenadas.map((loja) => {
       const linkLoja = linkPagina("index.html", loja.slug);
-      const logoUrl = String(loja.logo_url || "").trim();
+      const ehPremium = typeof planoDaLoja === "function" ? planoDaLoja(loja) === "premium" : String(loja.plano || "").toLowerCase() === "premium";
+      const logoUrl = ehPremium ? String(loja.logo_url || "").trim() : "";
       const logoValida = /^https?:\/\//i.test(logoUrl) || /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,/i.test(logoUrl);
       const inicial = escaparHtml((loja.nome || "B").trim().charAt(0).toUpperCase());
       const avatarHtml = logoValida
         ? `<img class="diretorio-avatar" src="${escaparAttr(logoUrl)}" alt="${escaparAttr(loja.nome)}" />`
         : `<div class="diretorio-avatar diretorio-avatar-fallback" aria-hidden="true">${inicial}</div>`;
 
-      const mapsUrl = urlExternaSegura(loja.maps_url);
+      const mapsUrl = ehPremium ? urlExternaSegura(loja.maps_url) : "";
       const enderecoHtml = loja.endereco
         ? `<div class="muted diretorio-end">${escaparHtml(loja.endereco)}</div>`
         : `<div class="muted diretorio-end">Agendamento online disponível</div>`;
@@ -203,9 +202,10 @@
       const badgeStatus = loja.agendamento_ativo
         ? `<span class="pill-livre">Aberto para agendamento</span>`
         : `<span class="badge-status badge-pendente">Agenda pausada</span>`;
+      const badgeDestaque = ehPremium ? `<span class="badge-plano-premium">Destaque</span>` : "";
 
       return `
-        <article class="diretorio-card">
+        <article class="diretorio-card${ehPremium ? " diretorio-card-premium" : ""}">
           <div class="diretorio-card-top">
             ${avatarHtml}
             <div style="min-width:0; flex:1;">
@@ -213,7 +213,7 @@
               ${enderecoHtml}
             </div>
           </div>
-          <div class="diretorio-card-meta">${badgeStatus}</div>
+          <div class="diretorio-card-meta">${badgeDestaque}${badgeStatus}</div>
           <div class="diretorio-card-acoes">
             <a class="btn" href="${escaparAttr(linkLoja)}">Agendar aqui</a>
             ${mapsUrl ? `<a class="btn btn-sec btn-sm" href="${escaparAttr(mapsUrl)}" target="_blank" rel="noopener noreferrer">Mapa</a>` : ""}
@@ -651,15 +651,22 @@
       $("resumo-historico-cliente").textContent =
         `${nomeExibido} (${telefoneRaw.trim()}) — Pendentes: ${qtdPendentes} | Finalizados: ${qtdFinalizados} | Cancelados: ${qtdCancelados}`;
 
+      const ehPremium = typeof planoDaLoja === "function"
+        ? planoDaLoja(lojaAtual) === "premium"
+        : String(lojaAtual?.plano || "").toLowerCase() === "premium";
+
       $("tabela-historico-body").innerHTML = historico.length
         ? historico.map((ag) => {
             const hr = agHora(ag);
             const barbTxt = ag.barbeiro_nome ? `Barbeiro: ${ag.barbeiro_nome}` : "";
             const alteravel = podeAlterarPeloCliente(ag);
+            const btnIcsHtml = ehPremium
+              ? `<button type="button" class="btn btn-sec btn-sm" data-acao="baixar-ics-cliente" data-id="${escaparAttr(ag.id)}">Agenda (.ics)</button>`
+              : "";
             const acoesHtml = alteravel
               ? `<div class="row-acoes" style="margin-top:8px;">
                    <button type="button" class="btn btn-sec btn-sm" data-acao="remarcar-cliente" data-id="${escaparAttr(ag.id)}">Remarcar</button>
-                   <button type="button" class="btn btn-sec btn-sm" data-acao="baixar-ics-cliente" data-id="${escaparAttr(ag.id)}">Agenda (.ics)</button>
+                   ${btnIcsHtml}
                    <button type="button" class="btn btn-del btn-sm" data-acao="cancelar-cliente" data-id="${escaparAttr(ag.id)}">Cancelar</button>
                  </div>`
               : "";
@@ -852,7 +859,10 @@
       linkEl.classList.add("hidden");
     }
 
-    btnIcs?.classList.remove("hidden");
+    const ehPremium = typeof planoDaLoja === "function"
+      ? planoDaLoja(lojaAtual) === "premium"
+      : String(lojaAtual?.plano || "").toLowerCase() === "premium";
+    btnIcs?.classList.toggle("hidden", !ehPremium);
     box.classList.remove("hidden");
   }
 
@@ -1014,8 +1024,6 @@
       btn.textContent = agendamentoEmRemarcacao ? "Confirmar Remarcação" : textoOriginalBtn;
     }
   }
-
-  $("busca-diretorio-lojas")?.addEventListener("input", renderizarDiretorioLojas);
 
   $("btn-copiar-link").addEventListener("click", async () => {
     const link = $("texto-link-individual").textContent;
