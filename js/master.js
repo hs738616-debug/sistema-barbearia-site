@@ -25,6 +25,7 @@
   let auditoriaCache = [];
   let historicoAtividadesCache = [];
   let notificacoesCache = [];
+  let planosConfigMaster = null;
   let canalNotificacoesRealtime = null;
 
   let masterAutorizado = false;
@@ -42,6 +43,69 @@
   let inspHistoricoAtividades = [];
 
   const aviso = criarFeedback("feedback-master", "erro-master");
+
+  function precoPlanoConfigMaster(codigo) {
+    const cod = String(codigo || "").toLowerCase() === "premium" ? "premium" : "basico";
+    if (planosConfigMaster?.[cod]?.preco_mensal) {
+      return Number(planosConfigMaster[cod].preco_mensal);
+    }
+    return cod === "premium" ? Number(PLANO?.valorPremium ?? 89.90) : Number(PLANO?.valorBasico ?? 59.90);
+  }
+
+  function preencherCamposPlanosMaster() {
+    const b = planosConfigMaster?.basico || { nome: "Plano Básico", preco_mensal: 59.90, descricao: "" };
+    const p = planosConfigMaster?.premium || { nome: "Plano Premium", preco_mensal: 89.90, descricao: "" };
+
+    if ($("cfg-plano-basico-nome")) $("cfg-plano-basico-nome").value = b.nome || "Plano Básico";
+    if ($("cfg-plano-basico-preco")) $("cfg-plano-basico-preco").value = Number(b.preco_mensal || 59.90).toFixed(2);
+    if ($("cfg-plano-basico-desc") && b.descricao) $("cfg-plano-basico-desc").value = b.descricao;
+
+    if ($("cfg-plano-premium-nome")) $("cfg-plano-premium-nome").value = p.nome || "Plano Premium";
+    if ($("cfg-plano-premium-preco")) $("cfg-plano-premium-preco").value = Number(p.preco_mensal || 89.90).toFixed(2);
+    if ($("cfg-plano-premium-desc") && p.descricao) $("cfg-plano-premium-desc").value = p.descricao;
+
+    if ($("plano-valor")) {
+      $("plano-valor").textContent =
+        `Básico R$ ${formatarMoeda(precoPlanoConfigMaster("basico"))} • Premium R$ ${formatarMoeda(precoPlanoConfigMaster("premium"))}`;
+    }
+  }
+
+  async function salvarConfigPlanoMaster(codigo) {
+    if (modoVisualizacaoIndividual) return;
+    if (!(await verificarSessaoMaster())) return;
+    aviso.limpar();
+
+    const cod = codigo === "premium" ? "premium" : "basico";
+    const nome = $(`cfg-plano-${cod}-nome`)?.value.trim() || rotuloPlano(cod);
+    const preco = Number(String($(`cfg-plano-${cod}-preco`)?.value || "0").replace(",", "."));
+    const descricao = $(`cfg-plano-${cod}-desc`)?.value.trim() || "";
+    const btn = $(`btn-salvar-plano-${cod}`);
+
+    if (!Number.isFinite(preco) || preco <= 0) {
+      return aviso.erro(`Informe um preço mensal válido para o ${rotuloPlano(cod)}.`);
+    }
+
+    if (btn) btn.disabled = true;
+    try {
+      const res = typeof window.salvarPlanoConfigMaster === "function"
+        ? await window.salvarPlanoConfigMaster(cod, { nome, preco_mensal: preco, descricao })
+        : { ok: false, erro: "Função de configuração de planos indisponível." };
+
+      if (!res?.ok) {
+        return aviso.erro(res?.erro || `Não foi possível atualizar o ${rotuloPlano(cod)}.`);
+      }
+
+      if (typeof window.listarPlanosConfig === "function") {
+        planosConfigMaster = await window.listarPlanosConfig();
+      }
+      preencherCamposPlanosMaster();
+      aviso.ok(`${nome} atualizado para R$ ${formatarMoeda(preco)}/mês.`);
+    } catch (err) {
+      aviso.erro("Falha de rede ao salvar plano: " + (err?.message || "tente novamente."));
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
 
   function normalizarTelefone(tel) {
     const digitos = limparTelefone(tel);
@@ -96,7 +160,7 @@
   }
 
   function vencimentoDaLoja(loja) {
-    return loja?.data_vencimento || loja?.vencimento_mensalidade || null;
+    return loja?.assinatura_ate || loja?.data_vencimento || loja?.vencimento_mensalidade || null;
   }
 
   function diasAteVencimento(dataStr) {
@@ -123,6 +187,14 @@
       stLoja === "suspensa"
     ) {
       return "bloqueada";
+    }
+
+    if (trialExpirado(loja)) {
+      return "expirada";
+    }
+
+    if (lojaEmTrial(loja) && assinaturaLiberada(loja)) {
+      return "trial";
     }
 
     if (stMensalidade === "atrasado" || stMensalidade === "atrasada" || (dias !== null && dias < 0)) {
@@ -1062,6 +1134,7 @@
     if ($("label-ano-atual")) $("label-ano-atual").textContent = anoAtual;
 
     let ativas = 0;
+    let emTrial = 0;
     let pendentes = 0;
     let atrasadas = 0;
     let canceladas = 0;
@@ -1069,12 +1142,15 @@
 
     for (const loja of barbeariasCache) {
       const sit = situacaoAssinatura(loja);
-      const valorPlano = Number(loja.valor_mensalidade ?? PLANO.valor ?? 0);
+      const planoCod = planoDaLoja(loja);
+      const valorPlano = Number(loja.valor_mensalidade ?? precoPlanoConfigMaster(planoCod));
 
       if (sit === "ativa") {
         ativas += 1;
         receitaRecorrenteMensal += valorPlano;
-      } else if (sit === "pendente" || sit === "bloqueada") {
+      } else if (sit === "trial") {
+        emTrial += 1;
+      } else if (sit === "pendente" || sit === "bloqueada" || sit === "expirada") {
         pendentes += 1;
       } else if (sit === "atrasada") {
         atrasadas += 1;
@@ -1102,7 +1178,7 @@
       for (const loja of barbeariasCache) {
         const sit = situacaoAssinatura(loja);
         if (sit === "ativa") {
-          const valor = Number(loja.valor_mensalidade ?? PLANO.valor ?? 0);
+          const valor = Number(loja.valor_mensalidade ?? precoPlanoConfigMaster(planoDaLoja(loja)));
           const refData = String(loja.ultimo_pagamento_em || loja.ativado_em || loja.criado_em || "").slice(0, 10);
           if (refData.startsWith(`${anoAtual}-`)) {
             faturamentoAnual += valor;
@@ -1116,6 +1192,7 @@
 
     if ($("metric-total-lojas")) $("metric-total-lojas").textContent = String(barbeariasCache.length);
     if ($("metric-ativas")) $("metric-ativas").textContent = String(ativas);
+    if ($("metric-trial")) $("metric-trial").textContent = String(emTrial);
     if ($("metric-pendentes")) $("metric-pendentes").textContent = String(pendentes);
     if ($("metric-atrasadas")) $("metric-atrasadas").textContent = String(atrasadas);
     if ($("metric-canceladas")) $("metric-canceladas").textContent = String(canceladas);
@@ -1138,13 +1215,16 @@
 
     const senhaProvisoriaGerada = ativar && !lojaAtual.senha_hash ? gerarSenhaProvisoria(10) : null;
     const vencimentoAtual = vencimentoDaLoja(lojaAtual);
+    const novoVencimentoDt = new Date(Date.now() + 30 * 86400000);
     const novoVencimento = ativar
-      ? (vencimentoAtual || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10))
+      ? (vencimentoAtual && String(vencimentoAtual).slice(0, 10) > obterTempoBrasilia().isoDate
+          ? String(vencimentoAtual).slice(0, 10)
+          : novoVencimentoDt.toISOString().slice(0, 10))
       : vencimentoAtual;
 
     const payload = {
       status_assinatura: ativar ? "ativo" : cancelar ? "cancelado" : "suspenso",
-      status: ativar ? "ativa" : cancelar ? "cancelada" : "bloqueada",
+      status: ativar ? "ativo" : cancelar ? "cancelada" : "bloqueada",
       agendamento_ativo: ativar,
       aprovado_master: ativar
     };
@@ -1154,8 +1234,9 @@
       payload.ativado_em = lojaAtual.ativado_em || new Date().toISOString();
       payload.cancelado_em = null;
       if (novoVencimento) {
-        payload.data_vencimento = novoVencimento;
-        payload.vencimento_mensalidade = novoVencimento;
+        payload.data_vencimento = String(novoVencimento).slice(0, 10);
+        payload.vencimento_mensalidade = String(novoVencimento).slice(0, 10);
+        payload.assinatura_ate = `${String(novoVencimento).slice(0, 10)}T23:59:59Z`;
       }
       if (senhaProvisoriaGerada) {
         payload.precisa_trocar_senha = true;
@@ -1190,6 +1271,68 @@
       }
     } catch (err) {
       aviso.erro("Falha de rede ao alterar assinatura: " + (err?.message || "tente novamente."));
+    }
+  }
+
+  async function alternarPlanoRapido(id) {
+    if (modoVisualizacaoIndividual) return;
+    if (!(await verificarSessaoMaster())) return;
+    aviso.limpar();
+
+    const loja = lojaPorId(id);
+    if (!loja) return;
+
+    const atual = planoDaLoja(loja);
+    const proximo = atual === "premium" ? "basico" : "premium";
+    const preco = precoPlanoConfigMaster(proximo);
+
+    try {
+      const { error } = await salvarBarbeariaDireto(id, {
+        plano: proximo,
+        plano_nome: rotuloPlano(proximo),
+        valor_mensalidade: Number(preco.toFixed(2))
+      });
+      if (error) {
+        return aviso.erro("Erro ao alterar plano: " + error.message);
+      }
+      aviso.ok(`Plano da barbearia "${loja.nome}" alterado para ${rotuloPlano(proximo)} (R$ ${formatarMoeda(preco)}/mês).`);
+      await carregarDadosMaster();
+    } catch (err) {
+      aviso.erro("Falha de rede ao alterar plano: " + (err?.message || "tente novamente."));
+    }
+  }
+
+  async function estenderTrialRapido(id, diasExtras = 7) {
+    if (modoVisualizacaoIndividual) return;
+    if (!(await verificarSessaoMaster())) return;
+    aviso.limpar();
+
+    const loja = lojaPorId(id);
+    if (!loja) return;
+
+    const agoraMs = Date.now();
+    const fimAtualMs = loja.trial_fim ? new Date(loja.trial_fim).getTime() : 0;
+    const baseMs = Number.isFinite(fimAtualMs) && fimAtualMs > agoraMs ? fimAtualMs : agoraMs;
+    const novoFimIso = new Date(baseMs + diasExtras * 86400000).toISOString();
+
+    try {
+      const { error } = await salvarBarbeariaDireto(id, {
+        status: "trial",
+        status_assinatura: "trial",
+        status_mensalidade: "trial",
+        agendamento_ativo: true,
+        aprovado_master: true,
+        cancelado_em: null,
+        trial_inicio: loja.trial_inicio || new Date().toISOString(),
+        trial_fim: novoFimIso
+      });
+      if (error) {
+        return aviso.erro("Erro ao estender trial: " + error.message);
+      }
+      aviso.ok(`Teste grátis de "${loja.nome}" estendido até ${formatarDataBr(novoFimIso)}.`);
+      await carregarDadosMaster();
+    } catch (err) {
+      aviso.erro("Falha de rede ao estender trial: " + (err?.message || "tente novamente."));
     }
   }
 
@@ -1305,15 +1448,19 @@
     $("titulo-modal-editar-loja").textContent = `Editar — ${loja.nome}`;
     $("subtitulo-modal-editar-loja").textContent = `ID: ${loja.id}`;
 
+    const planoCod = planoDaLoja(loja);
     $("edit-loja-nome").value = loja.nome || "";
     $("edit-loja-slug").value = loja.slug || "";
     $("edit-loja-responsavel").value = loja.responsavel_nome || "";
     $("edit-loja-cpf").value = loja.cpf || loja.cpf_responsavel || "";
     $("edit-loja-telefone").value = loja.whatsapp || loja.telefone || "";
     $("edit-loja-email").value = emailDaLoja(loja);
-    $("edit-loja-plano").value = loja.plano_nome || "Plano Mensal";
+    $("edit-loja-plano").value = planoCod;
     $("edit-loja-ciclo").value = loja.ciclo_cobranca || "mensal";
-    $("edit-loja-valor").value = String(loja.valor_mensalidade ?? PLANO.valor ?? 99.90);
+    $("edit-loja-valor").value = String(loja.valor_mensalidade ?? precoPlanoConfigMaster(planoCod));
+
+    const trialFim = loja.trial_fim ? String(loja.trial_fim).slice(0, 10) : "";
+    if ($("edit-loja-trial-fim")) $("edit-loja-trial-fim").value = trialFim;
 
     const venc = vencimentoDaLoja(loja);
     $("edit-loja-vencimento").value = venc ? String(venc).slice(0, 10) : "";
@@ -1332,6 +1479,7 @@
     if (!lojaEditandoId || !(await verificarSessaoMaster())) return;
     $("erro-modal-loja").textContent = "";
 
+    const lojaAtual = lojaPorId(lojaEditandoId);
     const nome = $("edit-loja-nome").value.trim();
     const slug = gerarSlugBase($("edit-loja-slug").value || nome);
     const responsavel = $("edit-loja-responsavel").value.trim();
@@ -1339,9 +1487,11 @@
     const telRaw = $("edit-loja-telefone").value.trim();
     const telLimpo = limparTelefone(telRaw);
     const email = $("edit-loja-email").value.trim().toLowerCase();
-    const planoNome = $("edit-loja-plano").value;
+    const planoCod = $("edit-loja-plano").value === "premium" ? "premium" : "basico";
+    const planoNome = rotuloPlano(planoCod);
     const cicloCobranca = $("edit-loja-ciclo").value;
-    const valorMensalidade = Number(String($("edit-loja-valor").value || PLANO.valor).replace(",", "."));
+    const valorMensalidade = Number(String($("edit-loja-valor").value || precoPlanoConfigMaster(planoCod)).replace(",", "."));
+    const trialFimDate = $("edit-loja-trial-fim")?.value || null;
     const vencimento = $("edit-loja-vencimento").value || null;
     const situacao = $("edit-loja-situacao").value;
 
@@ -1381,10 +1531,19 @@
       return;
     }
 
+    const emTrial = situacao === "trial";
+    const expirada = situacao === "expirada";
     const ativa = situacao === "ativa";
     const cancelada = situacao === "cancelada";
     const bloqueada = situacao === "bloqueada";
     const atrasada = situacao === "atrasada";
+
+    let trialFimIso = trialFimDate ? `${trialFimDate}T23:59:59Z` : (lojaAtual?.trial_fim || null);
+    if (emTrial && (!trialFimIso || new Date(trialFimIso).getTime() <= Date.now())) {
+      trialFimIso = new Date(Date.now() + 7 * 86400000).toISOString();
+    }
+
+    const assinaturaAteIso = vencimento ? `${vencimento}T23:59:59Z` : null;
 
     const payload = {
       nome,
@@ -1397,16 +1556,39 @@
       email: email || null,
       email_responsavel: email || null,
       dono_email: email || null,
+      plano: planoCod,
       plano_nome: planoNome,
       ciclo_cobranca: cicloCobranca,
       valor_mensalidade: Number(valorMensalidade.toFixed(2)),
+      trial_fim: trialFimIso,
+      assinatura_ate: assinaturaAteIso,
       data_vencimento: vencimento,
       vencimento_mensalidade: vencimento,
-      status_assinatura: cancelada ? "cancelado" : bloqueada ? "suspenso" : (ativa || atrasada) ? "ativo" : "pendente",
-      status: cancelada ? "cancelada" : bloqueada ? "bloqueada" : ativa ? "ativa" : "pendente",
-      status_mensalidade: (bloqueada || atrasada) ? "atrasado" : ativa ? "em_dia" : "pendente",
-      agendamento_ativo: ativa,
-      aprovado_master: ativa || atrasada,
+      status_assinatura: cancelada
+        ? "cancelado"
+        : bloqueada
+          ? "suspenso"
+          : emTrial
+            ? "trial"
+            : expirada
+              ? "expirado"
+              : (ativa || atrasada)
+                ? "ativo"
+                : "pendente",
+      status: cancelada
+        ? "cancelada"
+        : bloqueada
+          ? "bloqueada"
+          : emTrial
+            ? "trial"
+            : expirada
+              ? "expirado"
+              : ativa
+                ? "ativo"
+                : "pendente",
+      status_mensalidade: (bloqueada || atrasada) ? "atrasado" : emTrial ? "trial" : ativa ? "em_dia" : "pendente",
+      agendamento_ativo: ativa || emTrial,
+      aprovado_master: ativa || atrasada || emTrial,
       ...(cancelada ? { cancelado_em: new Date().toISOString() } : { cancelado_em: null })
     };
 
@@ -1420,7 +1602,7 @@
       }
 
       fecharModalEdicao();
-      aviso.ok(`Cadastro e assinatura de "${nome}" salvos com sucesso.`);
+      aviso.ok(`Cadastro, plano e assinatura de "${nome}" salvos com sucesso.`);
       await carregarDadosMaster();
     } catch (err) {
       $("erro-modal-loja").textContent = "Falha de rede ao salvar cadastro: " + (err?.message || "tente novamente.");
@@ -1445,11 +1627,13 @@
     select.value = alvoId;
 
     const loja = lojaPorId(alvoId);
+    const planoLoja = planoDaLoja(loja);
     const bsb = obterTempoBrasilia();
-    $("pag-valor").value = String(Number(loja?.valor_mensalidade ?? PLANO.valor ?? 99.90).toFixed(2));
+    if ($("pag-plano-escolhido")) $("pag-plano-escolhido").value = planoLoja;
+    $("pag-valor").value = String(Number(loja?.valor_mensalidade ?? precoPlanoConfigMaster(planoLoja)).toFixed(2));
     $("pag-data").value = bsb.isoDate;
 
-    const baseVenc = vencimentoDaLoja(loja) && String(vencimentoDaLoja(loja)) >= bsb.isoDate
+    const baseVenc = vencimentoDaLoja(loja) && String(vencimentoDaLoja(loja)).slice(0, 10) >= bsb.isoDate
       ? new Date(`${String(vencimentoDaLoja(loja)).slice(0, 10)}T12:00:00Z`)
       : new Date(`${bsb.isoDate}T12:00:00Z`);
     baseVenc.setUTCDate(baseVenc.getUTCDate() + 30);
@@ -1470,6 +1654,8 @@
 
     const lojaId = $("pag-barbearia-id").value;
     const loja = lojaPorId(lojaId);
+    const planoEscolhido = $("pag-plano-escolhido")?.value === "basico" ? "basico" : "premium";
+    const planoNome = rotuloPlano(planoEscolhido);
     const valorPago = Number(String($("pag-valor").value || "").replace(",", "."));
     const dataPagamento = $("pag-data").value;
     const metodo = $("pag-metodo").value;
@@ -1495,7 +1681,8 @@
     try {
       const { error: errPg } = await registrarPagamentoAssinatura({
         barbearia_id: loja.id,
-        plano_nome: loja.plano_nome || "Plano Mensal",
+        plano_nome: planoNome,
+        plano_escolhido: planoEscolhido,
         ciclo_cobranca: loja.ciclo_cobranca || "mensal",
         valor_pago: Number(valorPago.toFixed(2)),
         metodo_pagamento: metodo,
@@ -1511,8 +1698,11 @@
       }
 
       const patchLoja = {
+        plano: planoEscolhido,
+        plano_nome: planoNome,
+        valor_mensalidade: Number(precoPlanoConfigMaster(planoEscolhido).toFixed(2)),
         status_assinatura: "ativo",
-        status: "ativa",
+        status: "ativo",
         status_mensalidade: "em_dia",
         agendamento_ativo: true,
         aprovado_master: true,
@@ -1523,6 +1713,7 @@
       if (novoVencimento) {
         patchLoja.data_vencimento = novoVencimento;
         patchLoja.vencimento_mensalidade = novoVencimento;
+        patchLoja.assinatura_ate = `${novoVencimento}T23:59:59Z`;
       }
 
       const { error: errLoja } = await salvarBarbeariaDireto(loja.id, patchLoja);
@@ -1532,7 +1723,7 @@
       }
 
       fecharModalPagamento();
-      aviso.ok(`Pagamento de R$ ${formatarMoeda(valorPago)} registrado para "${loja.nome}" e assinatura ativada.`);
+      aviso.ok(`Pagamento de R$ ${formatarMoeda(valorPago)} (${planoNome}) registrado para "${loja.nome}" e assinatura ativada.`);
       await carregarDadosMaster();
     } catch (err) {
       $("erro-modal-pagamento").textContent = "Falha de rede ao registrar pagamento: " + (err?.message || "tente novamente.");
@@ -1560,8 +1751,10 @@
     window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto.replace(/\*/g, ""))}`;
   }
 
-  function badgeSituacao(sit) {
-    if (sit === "ativa") return `<span class="badge badge-ok">Ativa</span>`;
+  function badgeSituacao(sit, loja) {
+    if (sit === "ativa") return `<span class="badge badge-ok">Ativa (Paga)</span>`;
+    if (sit === "trial") return `<span class="badge badge-trial">Teste Grátis (${diasRestantesTrial(loja)}d)</span>`;
+    if (sit === "expirada") return `<span class="badge badge-err">Trial Expirado</span>`;
     if (sit === "atrasada") return `<span class="badge badge-err">Pagamento Atrasado</span>`;
     if (sit === "cancelada") return `<span class="badge badge-err">Cancelada</span>`;
     if (sit === "bloqueada") return `<span class="badge badge-err">Bloqueada</span>`;
@@ -1570,6 +1763,7 @@
 
   function filtrarLojas() {
     const busca = String($("filtro-busca")?.value || "").trim().toLowerCase();
+    const filtroPlano = $("filtro-plano-master")?.value || "todos";
     const filtroSit = $("filtro-status-assinatura")?.value || "todos";
     const filtroVenc = $("filtro-vencimento")?.value || "todos";
     const mapaDuplicidades = filtroSit === "duplicadas" ? calcularMapaDuplicidades(barbeariasCache) : null;
@@ -1580,6 +1774,8 @@
       const tel = loja.whatsapp || loja.telefone || "";
       const textoAlvo = `${loja.nome || ""} ${loja.slug || ""} ${loja.responsavel_nome || ""} ${email} ${cpf} ${tel}`.toLowerCase();
       if (busca && !textoAlvo.includes(busca)) return false;
+
+      if (filtroPlano !== "todos" && planoDaLoja(loja) !== filtroPlano) return false;
 
       const sit = situacaoAssinatura(loja);
       if (filtroSit === "duplicadas") {
@@ -1609,30 +1805,43 @@
 
     tbody.innerHTML = filtradas.map((loja) => {
       const sit = situacaoAssinatura(loja);
+      const planoCod = planoDaLoja(loja);
       const venc = vencimentoDaLoja(loja);
       const dias = diasAteVencimento(venc);
       const id = escaparAttr(loja.id);
       const email = emailDaLoja(loja);
-      const planoNome = loja.plano_nome || "Plano Mensal";
+      const planoNome = rotuloPlano(planoCod);
       const ciclo = loja.ciclo_cobranca || "mensal";
-      const valor = Number(loja.valor_mensalidade ?? PLANO.valor ?? 99.90);
+      const valor = Number(loja.valor_mensalidade ?? precoPlanoConfigMaster(planoCod));
       const motivosDup = mapaDuplicidades.get(String(loja.id)) || [];
       const badgeDup = motivosDup.length
         ? `<div style="margin-top:6px;"><span class="badge badge-err">Duplicado: ${escaparHtml(motivosDup.join(", "))}</span></div>`
         : "";
+      const badgePlano = `<span class="${planoCod === "premium" ? "badge-plano-premium" : "badge-plano-basico"}">${escaparHtml(planoNome)}</span>`;
 
-      const infoDias = dias === null
-        ? `<div class="muted">Sem vencimento definido</div>`
-        : dias < 0
-          ? `<div class="muted" style="color:var(--err); font-weight:700;">${Math.abs(dias)} dia(s) em atraso</div>`
-          : `<div class="muted">${dias} dia(s) restante(s)</div>`;
+      let textoVenc = formatarDataBr(venc);
+      let infoDias = "";
+      if (sit === "trial") {
+        const diasTr = diasRestantesTrial(loja);
+        textoVenc = `Trial até ${formatarDataBr(loja.trial_fim)}`;
+        infoDias = `<div class="muted" style="color:var(--primary); font-weight:700;">Resta(m) ${diasTr} dia(s) grátis</div>`;
+      } else if (sit === "expirada") {
+        textoVenc = `Trial fim ${formatarDataBr(loja.trial_fim)}`;
+        infoDias = `<div class="muted" style="color:var(--err); font-weight:700;">Teste de 7 dias expirado</div>`;
+      } else if (dias === null) {
+        infoDias = `<div class="muted">Sem vencimento definido</div>`;
+      } else if (dias < 0) {
+        infoDias = `<div class="muted" style="color:var(--err); font-weight:700;">${Math.abs(dias)} dia(s) em atraso</div>`;
+      } else {
+        infoDias = `<div class="muted">${dias} dia(s) restante(s)</div>`;
+      }
 
       return `
         <tr>
           <td>
             <strong>${escaparHtml(loja.nome || "-")}</strong>
             <div class="muted">Slug: ${escaparHtml(loja.slug || "-")}</div>
-            <div class="muted">Plano: <strong>${escaparHtml(planoNome)}</strong> (${escaparHtml(ciclo)})</div>
+            <div style="margin-top:4px;">${badgePlano} <span class="muted">(${escaparHtml(ciclo)})</span></div>
             <div class="muted">Valor: <strong>R$ ${formatarMoeda(valor)}</strong></div>
           </td>
           <td>
@@ -1640,9 +1849,9 @@
             <div class="muted">${escaparHtml(loja.whatsapp || loja.telefone || "-")}</div>
             <div class="muted">${escaparHtml(email || "-")}</div>
           </td>
-          <td>${badgeSituacao(sit)}${badgeDup}</td>
+          <td>${badgeSituacao(sit, loja)}${badgeDup}</td>
           <td>
-            <div><strong>${escaparHtml(formatarDataBr(venc))}</strong></div>
+            <div><strong>${escaparHtml(textoVenc)}</strong></div>
             ${infoDias}
           </td>
           <td>
@@ -1652,6 +1861,8 @@
               <button class="btn btn-sm btn-warn" type="button" data-acao="bloquear" data-id="${id}">Bloquear</button>
             </div>
             <div class="actions">
+              <button class="btn btn-sm btn-sec" type="button" data-acao="alternar-plano" data-id="${id}">${planoCod === "premium" ? "Mudar p/ Básico" : "Subir p/ Premium"}</button>
+              <button class="btn btn-sm btn-sec" type="button" data-acao="estender-trial" data-id="${id}">+7d Trial</button>
               <button class="btn btn-sm btn-err" type="button" data-acao="cancelar" data-id="${id}">Cancelar</button>
               <button class="btn btn-sm btn-sec" type="button" data-acao="editar" data-id="${id}">Editar / Plano</button>
               <button class="btn btn-sm btn-sec" type="button" data-acao="pagar" data-id="${id}">+ Pagamento</button>
@@ -1761,7 +1972,7 @@
       if (typeof window.masterSincronizarVencimentosRpc === "function") {
         await window.masterSincronizarVencimentosRpc();
       }
-      const [resLojas, resPagamentos, resAuditoria, resHistorico, resNotificacoes] = await Promise.all([
+      const [resLojas, resPagamentos, resAuditoria, resHistorico, resNotificacoes, resPlanos] = await Promise.all([
         listarBarbearias("criado_em", false),
         typeof window.listarPagamentosAssinaturas === "function"
           ? window.listarPagamentosAssinaturas()
@@ -1774,12 +1985,20 @@
           : Promise.resolve({ data: [], error: null }),
         typeof window.listarCentralNotificacoes === "function"
           ? window.listarCentralNotificacoes({ limite: 250 })
-          : Promise.resolve({ data: [], error: null })
+          : Promise.resolve({ data: [], error: null }),
+        typeof window.listarPlanosConfig === "function"
+          ? window.listarPlanosConfig()
+          : Promise.resolve(null)
       ]);
 
       if (resLojas.error) {
         if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="muted">Erro ao carregar barbearias.</td></tr>`;
         return aviso.erro("Erro ao carregar barbearias: " + resLojas.error.message);
+      }
+
+      if (resPlanos) {
+        planosConfigMaster = resPlanos;
+        preencherCamposPlanosMaster();
       }
 
       barbeariasCache = Array.isArray(resLojas.data) ? resLojas.data : [];
@@ -1809,6 +2028,8 @@
     if (acao === "visualizar") abrirVisualizacaoBarbearia(id);
     else if (acao === "ativar") alterarSituacaoRapida(id, "ativa");
     else if (acao === "bloquear") alterarSituacaoRapida(id, "bloqueada");
+    else if (acao === "alternar-plano") alternarPlanoRapido(id);
+    else if (acao === "estender-trial") estenderTrialRapido(id, 7);
     else if (acao === "cancelar") alterarSituacaoRapida(id, "cancelada");
     else if (acao === "editar") abrirModalEdicao(id);
     else if (acao === "pagar") abrirModalPagamento(id);
@@ -1851,8 +2072,11 @@
   $("filtro-hist-periodo")?.addEventListener("change", renderizarTabelaHistoricoAtividades);
 
   $("filtro-busca")?.addEventListener("input", renderizarTabelaLojas);
+  $("filtro-plano-master")?.addEventListener("change", renderizarTabelaLojas);
   $("filtro-status-assinatura")?.addEventListener("change", renderizarTabelaLojas);
   $("filtro-vencimento")?.addEventListener("change", renderizarTabelaLojas);
+  $("btn-salvar-plano-basico")?.addEventListener("click", () => salvarConfigPlanoMaster("basico"));
+  $("btn-salvar-plano-premium")?.addEventListener("click", () => salvarConfigPlanoMaster("premium"));
   $("btn-atualizar-lista")?.addEventListener("click", carregarDadosMaster);
   $("btn-abrir-registrar-pagamento")?.addEventListener("click", () => abrirModalPagamento(""));
   $("btn-copiar-acesso-gerado")?.addEventListener("click", async () => {
@@ -1877,14 +2101,24 @@
 
   $("btn-fechar-modal-loja")?.addEventListener("click", fecharModalEdicao);
   $("btn-salvar-modal-loja")?.addEventListener("click", salvarEdicaoLoja);
+  $("edit-loja-plano")?.addEventListener("change", (e) => {
+    const preco = precoPlanoConfigMaster(e.target.value);
+    if ($("edit-loja-valor")) $("edit-loja-valor").value = preco.toFixed(2);
+  });
 
   $("btn-fechar-modal-pagamento")?.addEventListener("click", fecharModalPagamento);
   $("btn-confirmar-pagamento")?.addEventListener("click", confirmarPagamentoAssinatura);
   $("pag-barbearia-id")?.addEventListener("change", (e) => {
     const loja = lojaPorId(e.target.value);
     if (loja) {
-      $("pag-valor").value = String(Number(loja.valor_mensalidade ?? PLANO.valor ?? 99.90).toFixed(2));
+      const planoLoja = planoDaLoja(loja);
+      if ($("pag-plano-escolhido")) $("pag-plano-escolhido").value = planoLoja;
+      $("pag-valor").value = String(Number(loja.valor_mensalidade ?? precoPlanoConfigMaster(planoLoja)).toFixed(2));
     }
+  });
+  $("pag-plano-escolhido")?.addEventListener("change", (e) => {
+    const preco = precoPlanoConfigMaster(e.target.value);
+    if ($("pag-valor")) $("pag-valor").value = preco.toFixed(2);
   });
 
   if ($("form-login-master")) $("form-login-master").addEventListener("submit", processarLoginMaster);
@@ -1926,7 +2160,7 @@
     });
   }
 
-  $("plano-valor").textContent = `R$ ${formatarMoeda(PLANO.valor)}`;
+  preencherCamposPlanosMaster();
   $("plano-pix").textContent = `${PLANO.pixRecebedor} (${PLANO.pixChave})`;
 
   if (urlIndicaRecuperacaoSenha()) {
