@@ -25,7 +25,7 @@
         <h1>Cadastre sua Barbearia</h1>
       </div>
       <p class="muted" style="margin-bottom:14px;">
-        Preencha os dados da barbearia e do responsável, valide CPF, e-mail e telefone e envie sua solicitação. Após a aprovação do cadastro, seus links individuais e sua senha provisória serão liberados.
+        Comece agora com <strong>7 dias grátis para testar (sem compromisso)</strong>. Escolha seu plano, valide seus dados e libere imediatamente o link de agendamento e o painel da sua barbearia.
       </p>
       <div class="nav-links">
         <a href="./index.html">← Ver Diretório Público</a>
@@ -33,9 +33,81 @@
       </div>
     </div>
 
+    <section class="card" id="secao-comparativo-planos">
+      <div class="trial-highlight-strip">
+        <strong>7 Dias Grátis para testar (sem compromisso)</strong>
+        <span>Cancele ou troque de plano quando quiser. Sem cobrança automática durante o teste.</span>
+      </div>
+
+      <h2>Escolha seu Plano para os 7 Dias Grátis</h2>
+      <p class="muted" style="margin-bottom:14px;">
+        Compare os recursos incluídos e selecione o plano ideal para o momento da sua barbearia:
+      </p>
+
+      <div class="planos-grid">
+        <article class="plano-card" id="card-plano-basico" data-plano="basico">
+          <div class="plano-card-header">
+            <span class="plano-tag">Essencial</span>
+            <h3>Plano Básico</h3>
+            <div class="plano-preco-linha">
+              <strong id="preco-card-basico">R$ 59,90</strong>
+              <span>/mês após 7 dias grátis</span>
+            </div>
+          </div>
+          <ul class="plano-beneficios">
+            <li>Agenda online 24h com link exclusivo (<code>?loja=slug</code>)</li>
+            <li>Até 2 barbeiros cadastrados</li>
+            <li>Controle de serviços e horários da barbearia</li>
+            <li>Histórico básico de clientes</li>
+            <li>Confirmação e envio via WhatsApp</li>
+          </ul>
+          <button type="button" class="btn btn-sec" id="btn-escolher-plano-basico">
+            Começar 7 dias grátis no Plano Básico
+          </button>
+        </article>
+
+        <article class="plano-card plano-card-destaque selecionado" id="card-plano-premium" data-plano="premium">
+          <div class="plano-ribbon">Mais Escolhido</div>
+          <div class="plano-card-header">
+            <span class="plano-tag plano-tag-premium">Completo</span>
+            <h3>Plano Premium</h3>
+            <div class="plano-preco-linha">
+              <strong id="preco-card-premium">R$ 89,90</strong>
+              <span>/mês após 7 dias grátis</span>
+            </div>
+          </div>
+          <ul class="plano-beneficios">
+            <li><strong>Tudo do Plano Básico</strong> +</li>
+            <li>Barbeiros ilimitados na equipe</li>
+            <li>Relatório financeiro avançado e cálculo automático de comissões por barbeiro</li>
+            <li>Encaixe manual / agendamento rápido no balcão</li>
+            <li>Escala e pausa de almoço individual por barbeiro</li>
+            <li>Destaque prioritário no Diretório Público de Barbearias</li>
+            <li>Perfil público completo (Logo, Google Maps e Instagram)</li>
+            <li>Exportação de agenda (<code>.ics</code>) + Alertas inteligentes</li>
+          </ul>
+          <button type="button" class="btn" id="btn-escolher-plano-premium">
+            Começar 7 dias grátis no Plano Premium
+          </button>
+        </article>
+      </div>
+    </section>
+
     <div class="card">
       <h2>Dados da Barbearia e Autenticação</h2>
       <form id="form-filiacao" novalidate>
+        <div class="plano-selecionado-banner" id="resumo-plano-escolhido-form">
+          <div>
+            <span class="muted">Plano selecionado para os 7 dias grátis:</span>
+            <strong id="texto-plano-selecionado-form">Plano Premium — R$ 89,90/mês após o teste</strong>
+          </div>
+          <div class="plano-switch-inline">
+            <button type="button" class="btn btn-sec btn-sm" id="btn-form-trocar-basico">Básico</button>
+            <button type="button" class="btn btn-sm" id="btn-form-trocar-premium">Premium</button>
+          </div>
+        </div>
+        <input type="hidden" id="plano-escolhido" value="premium" />
+
         <label for="nome-barbearia">Nome da Barbearia</label>
         <input id="nome-barbearia" type="text" required placeholder="Ex.: Barbearia Estilo Clássico" />
 
@@ -76,20 +148,31 @@
           <button class="btn btn-sm" type="button" id="btn-confirmar-otp-email">Confirmar E-mail</button>
         </div>
 
-        <button class="btn" type="submit" id="btn-cadastrar-barbearia">Solicitar Cadastro da Barbearia</button>
+        <div class="grid-2">
+          <div>
+            <label for="senha-barbearia">Crie sua senha do Painel (mín. 6 caracteres)</label>
+            <input id="senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Mínimo 6 caracteres" />
+          </div>
+          <div>
+            <label for="confirmar-senha-barbearia">Confirme a senha</label>
+            <input id="confirmar-senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Repita a senha" />
+          </div>
+        </div>
+
+        <button class="btn" type="submit" id="btn-cadastrar-barbearia">Começar 7 dias grátis no Plano Premium</button>
       </form>
 
       <div id="box-erro-filiacao" class="box-erro hidden" role="alert"></div>
 
       <div id="box-resultado-filiacao" class="box-resultado hidden" role="status">
-        <strong style="color:var(--ok); font-size:1rem;">Solicitação registrada com sucesso!</strong>
+        <strong style="color:var(--ok); font-size:1rem;">Barbearia ativada em Teste Grátis de 7 dias!</strong>
         <p class="muted" id="resumo-barbearia-criada" style="margin-top:4px;"></p>
         <p class="muted" id="aviso-autorizacao-master" style="margin-top:6px;"></p>
         <p class="box-aviso hidden" id="aviso-servicos-iniciais"></p>
 
         <div id="bloco-pagamento-aprovacao" class="resumo-box hidden" style="margin-top:12px; margin-bottom:0;">
-          <div style="font-weight:800; color:var(--navy);">Próxima etapa: Pagamento da Assinatura &amp; Aprovação</div>
-          <div><strong>Plano Base:</strong> <span id="cadastro-plano-valor">R$ 99,90</span>/mês</div>
+          <div style="font-weight:800; color:var(--navy);">Ativar / Antecipar Assinatura via PIX</div>
+          <div><strong>Plano Selecionado:</strong> <span id="cadastro-plano-valor">R$ 89,90</span>/mês</div>
           <div><strong>Chave PIX (Telefone):</strong> <span id="cadastro-pix-chave">86981785901</span> • <strong>Recebedor:</strong> <span id="cadastro-pix-recebedor">HENRIQUE THIAGO</span></div>
           <div id="box-pix-automatico" class="pix-qr-box hidden">
             <strong style="color:var(--navy); font-size:0.9rem;">PIX Automático (QR Code / Copia e Cola)</strong>
@@ -102,7 +185,7 @@
             <button type="button" class="btn btn-ok btn-sm" id="btn-verificar-liberacao-cadastro">Já paguei — verificar liberação</button>
           </div>
           <p class="muted" id="aviso-verificacao-pix-auto" style="margin-top:8px;">
-            Após realizar o pagamento via PIX Copia e Cola, esta tela verifica automaticamente a liberação da sua assinatura para exibir os links na hora (ou envie o comprovante ao Master caso pague na chave telefone).
+            Após realizar o pagamento via PIX Copia e Cola, esta tela verifica automaticamente a liberação da sua assinatura.
           </p>
         </div>
 
