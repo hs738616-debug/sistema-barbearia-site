@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="description" content="Política de Privacidade e proteção de dados da plataforma AgendAI para barbearias e clientes." />
+  <title>Política de Privacidade — AgendAI</title>
+  <meta name="theme-color" content="#123B70" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="page-public page-landing">
+  <div class="lp-shell">
+    <header class="lp-header" aria-label="Navegação principal">
+      <a class="site-sticky-brand" href="./planos.html">
+        <span class="site-sticky-mark" aria-hidden="true">A</span>
+        <span>AgendAI</span>
+      </a>
+      <div class="lp-header-actions">
+        <a class="lp-btn-ghost" href="./admin.html">Painel</a>
+        <a class="btn btn-sm lp-cta-header" href="./cadastro.html">Testar 7 Dias Grátis</a>
+      </div>
+    </header>
+
+    <main>
+      <article class="card" style="margin-top:12px;">
+        <div class="hero-banner">
+          <div class="motto-strip">Transparência &amp; Segurança</div>
+          <h1>Política de Privacidade</h1>
+        </div>
+
+        <div class="lp-privacy-content">
+          <h2>1. Dados coletados na plataforma</h2>
+          <p>O AgendAI coleta apenas os dados necessários para o funcionamento do agendamento online e gestão da barbearia: nome, telefone/WhatsApp, e-mail de acesso, CPF/CNPJ para validação única do teste grátis de 7 dias e histórico de atendimentos vinculados à unidade.</p>
+
+          <h2>2. Isolamento por barbearia (RLS)</h2>
+          <p>Todos os agendamentos, clientes, barbeiros, serviços e lançamentos financeiros ficam isolados por identificador da loja (<code>barbearia_id</code>) com controle de acesso em nível de linha no banco de dados.</p>
+
+          <h2>3. Uso de WhatsApp, OTP e pagamentos via PIX</h2>
+          <p>Os códigos de verificação (OTP) são utilizados exclusivamente para autenticar o cadastro da barbearia. Os pagamentos de assinatura via PIX são processados com integração segura ao Mercado Pago, sem armazenamento de dados de cartão de crédito.</p>
+
+          <h2>4. Seus direitos</h2>
+          <p>O responsável pela barbearia pode atualizar os dados da loja pelo painel administrativo ou solicitar esclarecimentos e remoção cadastral diretamente pelos canais de atendimento da plataforma.</p>
+        </div>
+
+        <div class="nav-links" style="margin-top:16px;">
+          <a href="./planos.html">← Voltar para Planos</a>
+          <a class="btn-filiacao" href="./cadastro.html">Ir para Cadastro</a>
+        </div>
+      </article>
+    </main>
+
+    <footer class="lp-footer">
+      <div class="lp-footer-brand">
+        <strong>AgendAI</strong>
+        <span>Agendamento online e gestão para barbearias</span>
+      </div>
+      <nav class="lp-footer-links" aria-label="Links do rodapé">
+        <a href="./planos.html">Planos e Teste Grátis</a>
+        <a href="./cadastro.html">Cadastrar Barbearia</a>
+        <a href="./admin.html">Painel da Barbearia</a>
+      </nav>
+    </footer>
+  </div>
+</body>
+</html>
