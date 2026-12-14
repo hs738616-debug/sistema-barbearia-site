@@ -125,7 +125,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: pgExistente } = await admin
       .from("pagamentos_assinaturas")
-      .select("id, barbearia_id, status_pagamento, valor_pago")
+      .select("id, barbearia_id, status_pagamento, valor_pago, plano_escolhido, plano_nome")
       .eq("pix_txid", txid)
       .maybeSingle();
 
@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: loja } = await admin
       .from("barbearias")
-      .select("id, nome, slug, plano_nome, ciclo_cobranca, valor_mensalidade, senha_hash, senha_provisoria, data_vencimento, vencimento_mensalidade, ativado_em")
+      .select("id, nome, slug, plano, plano_nome, ciclo_cobranca, valor_mensalidade, senha_hash, senha_provisoria, data_vencimento, vencimento_mensalidade, assinatura_ate, ativado_em")
       .eq("id", barbeariaId)
       .maybeSingle();
 
@@ -152,8 +152,21 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ ok: false, erro: "Barbearia não encontrada." }, 404);
     }
 
+    const metaPlano = String(pgExistente?.plano_escolhido ?? mpData?.metadata?.plano_escolhido ?? loja.plano ?? "basico").trim().toLowerCase();
+    const planoAtivado = metaPlano === "premium" ? "premium" : "basico";
+
+    const { data: planoCfg } = await admin
+      .from("planos_config")
+      .select("codigo, nome, preco_mensal")
+      .eq("codigo", planoAtivado)
+      .maybeSingle();
+
+    const planoNomeFinal = String(
+      pgExistente?.plano_nome || planoCfg?.nome || (planoAtivado === "premium" ? "Plano Premium" : "Plano Básico")
+    );
+    const valorPlanoCfg = Number(planoCfg?.preco_mensal ?? (planoAtivado === "premium" ? 89.9 : 59.9));
     const valorPago = Number(mpData.transaction_amount ?? 0);
-    const valorEsperado = Number(pgExistente?.valor_pago ?? loja.valor_mensalidade ?? 99.9);
+    const valorEsperado = Number(pgExistente?.valor_pago ?? valorPlanoCfg ?? loja.valor_mensalidade ?? 59.9);
     if (!Number.isFinite(valorPago) || valorPago <= 0 || valorPago + 0.01 < valorEsperado) {
       return jsonResponse({
         ok: false,
@@ -161,27 +174,34 @@ Deno.serve(async (req: Request) => {
       }, 400);
     }
 
-    const hojeIso = new Date().toISOString().slice(0, 10);
+    const agora = new Date();
+    const hojeIso = agora.toISOString().slice(0, 10);
+    const ateAtualMs = loja.assinatura_ate ? new Date(loja.assinatura_ate).getTime() : 0;
     const vencAtual = String(loja.data_vencimento || loja.vencimento_mensalidade || "");
-    const baseDate = vencAtual >= hojeIso ? new Date(`${vencAtual.slice(0, 10)}T12:00:00Z`) : new Date(`${hojeIso}T12:00:00Z`);
-    baseDate.setUTCDate(baseDate.getUTCDate() + 30);
-    const novoVenc = baseDate.toISOString().slice(0, 10);
+    const vencMs = vencAtual >= hojeIso ? new Date(`${vencAtual.slice(0, 10)}T23:59:59Z`).getTime() : 0;
+    const baseMs = Math.max(agora.getTime(), Number.isFinite(ateAtualMs) ? ateAtualMs : 0, Number.isFinite(vencMs) ? vencMs : 0);
+    const assinaturaAteDate = new Date(baseMs + 30 * 24 * 60 * 60 * 1000);
+    const assinaturaAteIso = assinaturaAteDate.toISOString();
+    const novoVenc = assinaturaAteIso.slice(0, 10);
 
     if (pgExistente?.id) {
       await admin
         .from("pagamentos_assinaturas")
         .update({
           status_pagamento: "pago",
+          plano_escolhido: planoAtivado,
+          plano_nome: planoNomeFinal,
           data_pagamento: hojeIso,
           referencia_vencimento: novoVenc,
           valor_pago: valorPago,
-          observacao: `PIX #${txid} confirmado automaticamente`
+          observacao: `PIX #${txid} confirmado automaticamente (${planoNomeFinal})`
         })
         .eq("id", pgExistente.id);
     } else {
       await admin.from("pagamentos_assinaturas").insert({
         barbearia_id: loja.id,
-        plano_nome: loja.plano_nome || "Plano Mensal",
+        plano_escolhido: planoAtivado,
+        plano_nome: planoNomeFinal,
         ciclo_cobranca: loja.ciclo_cobranca || "mensal",
         valor_pago: valorPago,
         metodo_pagamento: "PIX Automático",
@@ -189,21 +209,25 @@ Deno.serve(async (req: Request) => {
         data_pagamento: hojeIso,
         referencia_vencimento: novoVenc,
         pix_txid: txid,
-        observacao: `PIX #${txid} confirmado automaticamente`
+        observacao: `PIX #${txid} confirmado automaticamente (${planoNomeFinal})`
       });
     }
 
     const patchLoja: Record<string, unknown> = {
       status_assinatura: "ativo",
-      status: "ativa",
+      status: "ativo",
       status_mensalidade: "em_dia",
       agendamento_ativo: true,
       aprovado_master: true,
+      plano: planoAtivado,
+      plano_nome: planoNomeFinal,
+      valor_mensalidade: Number.isFinite(valorPlanoCfg) && valorPlanoCfg > 0 ? valorPlanoCfg : valorPago,
       cancelado_em: null,
+      assinatura_ate: assinaturaAteIso,
       data_vencimento: novoVenc,
       vencimento_mensalidade: novoVenc,
-      ativado_em: loja.ativado_em || new Date().toISOString(),
-      ultimo_pagamento_em: new Date().toISOString(),
+      ativado_em: loja.ativado_em || agora.toISOString(),
+      ultimo_pagamento_em: agora.toISOString(),
       ultimo_valor_pago: valorPago
     };
 
@@ -218,11 +242,17 @@ Deno.serve(async (req: Request) => {
       categoria: "pagamentos",
       barbearia_nome: loja.nome,
       titulo: "PIX automático confirmado",
-      descricao: `Pagamento PIX #${txid} (R$ ${valorPago.toFixed(2)}) aprovado para "${loja.nome}". Assinatura ativada até ${novoVenc}.`,
+      descricao: `Pagamento PIX #${txid} (${planoNomeFinal} — R$ ${valorPago.toFixed(2)}) aprovado para "${loja.nome}". Assinatura ativa até ${novoVenc}.`,
       lida: false
     });
 
-    return jsonResponse({ ok: true, barbearia_id: loja.id, novo_vencimento: novoVenc });
+    return jsonResponse({
+      ok: true,
+      barbearia_id: loja.id,
+      plano: planoAtivado,
+      assinatura_ate: assinaturaAteIso,
+      novo_vencimento: novoVenc
+    });
   } catch (err) {
     return jsonResponse({
       ok: false,
