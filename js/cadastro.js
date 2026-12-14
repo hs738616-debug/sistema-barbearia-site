@@ -16,6 +16,11 @@
   let cadastroEmMonitoramento = null;
   let tentativasMonitoramentoPix = 0;
   let barbeariasCadastradasLista = [];
+  let planoSelecionado = "premium";
+  let planosConfigMapa = {
+    basico: { codigo: "basico", nome: "Plano Básico", preco_mensal: 59.90 },
+    premium: { codigo: "premium", nome: "Plano Premium", preco_mensal: 89.90 }
+  };
 
   function normalizarEmail(email) {
     return String(email || "").trim().toLowerCase();
@@ -117,6 +122,54 @@
 
   function obterClienteSupabase() {
     return window.db || window.sb || null;
+  }
+
+  function atualizarUiSelecaoPlano(fazerScroll = false) {
+    const cod = planoSelecionado === "basico" ? "basico" : "premium";
+    const cfg = planosConfigMapa[cod] || planosConfigMapa.premium;
+    const precoFmt = formatarMoeda(cfg.preco_mensal);
+
+    if ($("plano-escolhido")) $("plano-escolhido").value = cod;
+    $("card-plano-basico")?.classList.toggle("selecionado", cod === "basico");
+    $("card-plano-premium")?.classList.toggle("selecionado", cod === "premium");
+
+    const btnFormBas = $("btn-form-trocar-basico");
+    const btnFormPrem = $("btn-form-trocar-premium");
+    if (btnFormBas) {
+      btnFormBas.className = cod === "basico" ? "btn btn-sm" : "btn btn-sec btn-sm";
+    }
+    if (btnFormPrem) {
+      btnFormPrem.className = cod === "premium" ? "btn btn-sm" : "btn btn-sec btn-sm";
+    }
+
+    if ($("preco-card-basico")) $("preco-card-basico").textContent = `R$ ${formatarMoeda(planosConfigMapa.basico.preco_mensal)}`;
+    if ($("preco-card-premium")) $("preco-card-premium").textContent = `R$ ${formatarMoeda(planosConfigMapa.premium.preco_mensal)}`;
+
+    if ($("texto-plano-selecionado-form")) {
+      $("texto-plano-selecionado-form").textContent = `${cfg.nome} — R$ ${precoFmt}/mês após 7 dias grátis`;
+    }
+    if ($("btn-cadastrar-barbearia") && !cadastrando) {
+      $("btn-cadastrar-barbearia").textContent = `Começar 7 dias grátis no ${cfg.nome}`;
+    }
+
+    if (fazerScroll) {
+      $("form-filiacao")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => $("nome-barbearia")?.focus(), 250);
+    }
+  }
+
+  async function carregarPrecosPlanosCadastro() {
+    if (typeof window.listarPlanosConfig !== "function") {
+      atualizarUiSelecaoPlano(false);
+      return;
+    }
+    try {
+      const res = await window.listarPlanosConfig();
+      if (res?.basico && res?.premium) {
+        planosConfigMapa = { basico: res.basico, premium: res.premium };
+      }
+    } catch (_) {}
+    atualizarUiSelecaoPlano(false);
   }
 
   function atualizarPrevia() {
@@ -370,8 +423,9 @@
     boxCopia?.classList.add("hidden");
 
     try {
-      const valorPlano = Number(registro?.valor_mensalidade ?? PLANO?.valor ?? 99.90);
-      const resPix = await window.gerarPixAutomaticoAssinatura(registro.id, emailPadrao, valorPlano);
+      const planoCod = String(registro?.plano || planoSelecionado || "premium").toLowerCase() === "basico" ? "basico" : "premium";
+      const valorPlano = Number(registro?.valor_mensalidade ?? planosConfigMapa[planoCod]?.preco_mensal ?? 89.90);
+      const resPix = await window.gerarPixAutomaticoAssinatura(registro.id, emailPadrao, valorPlano, planoCod);
       if (!resPix?.ok) return;
 
       let temConteudo = false;
@@ -398,20 +452,26 @@
   function atualizarExibicaoPosCadastro(registro, nomePadrao, slugPadrao, emailPadrao) {
     const nomeCriado = registro?.nome || nomePadrao;
     const slugCriado = registro?.slug || slugPadrao;
-    const aprovado = Boolean(registro?.aprovado_master) || registro?.status_assinatura === "ativo";
+    const planoCod = String(registro?.plano || planoSelecionado || "premium").toLowerCase() === "basico" ? "basico" : "premium";
+    const planoNome = registro?.plano_nome || planosConfigMapa[planoCod]?.nome || (planoCod === "premium" ? "Plano Premium" : "Plano Básico");
+    const emTrial = String(registro?.status || "").toLowerCase() === "trial" || String(registro?.status_assinatura || "").toLowerCase() === "trial";
+    const aprovado = Boolean(registro?.aprovado_master) || String(registro?.status_assinatura || "").toLowerCase() === "ativo" || emTrial;
     const blocoLinks = $("bloco-links-aprovados");
     const blocoPagamento = $("bloco-pagamento-aprovacao");
 
     $("resumo-barbearia-criada").textContent =
-      `Unidade "${nomeCriado}" (${slugCriado}) registrada com e-mail "${emailPadrao}".`;
+      `Unidade "${nomeCriado}" (${slugCriado}) ativada no ${planoNome} com o e-mail "${emailPadrao}".`;
 
     const avisoMaster = $("aviso-autorizacao-master");
     if (aprovado) {
       const linkCliente = linkPagina("index.html", slugCriado, true);
       const linkAdmin = linkPagina("admin.html", slugCriado, true);
+      const trialFimTxt = registro?.trial_fim ? formatarDataBr(String(registro.trial_fim).slice(0, 10)) : "";
 
       if (avisoMaster) {
-        avisoMaster.textContent = "Cadastro aprovado! Seus links individuais e o acesso ao painel já estão disponíveis.";
+        avisoMaster.textContent = emTrial
+          ? `Seu período de 7 dias grátis no ${planoNome} está ativo${trialFimTxt ? ` até ${trialFimTxt}` : ""}! Seus links e o painel já estão liberados.`
+          : `Assinatura ativa no ${planoNome}! Seus links individuais e o acesso ao painel já estão disponíveis.`;
       }
       $("url-cliente-gerada").textContent = linkCliente;
       $("url-cliente-gerada").href = linkCliente;
@@ -422,11 +482,12 @@
       blocoPagamento?.classList.add("hidden");
       blocoLinks?.classList.remove("hidden");
     } else {
+      const precoPlano = Number(registro?.valor_mensalidade ?? planosConfigMapa[planoCod]?.preco_mensal ?? 89.90);
       if (avisoMaster) {
         avisoMaster.textContent =
-          "Cadastro pendente de pagamento e aprovação no painel Master. Após a liberação, seus links individuais e senha provisória serão enviados.";
+          "Cadastro pendente de pagamento e aprovação no painel Master. Após a liberação, seus links individuais serão liberados.";
       }
-      if ($("cadastro-plano-valor")) $("cadastro-plano-valor").textContent = `R$ ${formatarMoeda(PLANO?.valor ?? 99.90)}`;
+      if ($("cadastro-plano-valor")) $("cadastro-plano-valor").textContent = `${planoNome} — R$ ${formatarMoeda(precoPlano)}`;
       if ($("cadastro-pix-chave")) $("cadastro-pix-chave").textContent = PLANO?.pixChave || "-";
       if ($("cadastro-pix-recebedor")) $("cadastro-pix-recebedor").textContent = PLANO?.pixRecebedor || "-";
       blocoPagamento?.classList.remove("hidden");
@@ -506,6 +567,9 @@
     const telefone = $("telefone-barbearia").value.trim();
     const email = normalizarEmail($("email-barbearia").value);
     const codigoEmail = String($("codigo-otp-email").value || "").trim();
+    const senha = String($("senha-barbearia")?.value || "");
+    const confirmarSenha = String($("confirmar-senha-barbearia")?.value || "");
+    const planoFinal = ($("plano-escolhido")?.value || planoSelecionado) === "basico" ? "basico" : "premium";
 
     if (!nome || nome.length < 2) return mostrarErro("Informe o nome completo da barbearia.");
     if (!cpfOuCnpjValido(doc)) return mostrarErro("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.");
@@ -517,17 +581,30 @@
     if (!emailAutenticado || emailAutenticadoValor !== email) {
       return mostrarErro("Confirme seu e-mail antes de concluir: clique em 'Enviar Código OTP do E-mail' e valide o código ou link enviado para sua caixa de entrada.");
     }
+    if (senha.length < 6) {
+      return mostrarErro("Crie uma senha de pelo menos 6 caracteres para acessar o Painel do Barbeiro.");
+    }
+    if (senha !== confirmarSenha) {
+      return mostrarErro("A confirmação da senha não confere.");
+    }
 
     const btn = $("btn-cadastrar-barbearia");
-    const textoOriginalBtn = btn.textContent || "Solicitar Cadastro da Barbearia";
+    const textoOriginalBtn = btn.textContent || "Começar 7 dias grátis";
     cadastrando = true;
     btn.disabled = true;
-    btn.textContent = "Enviando solicitação...";
+    btn.textContent = "Ativando seus 7 dias grátis...";
 
     try {
       const checagem = await verificarDuplicidadeCpfEmail(doc, email, telefone);
       if (checagem?.duplicado) {
         return mostrarErro(checagem.mensagem);
+      }
+
+      const sbClient = obterClienteSupabase();
+      if (sbClient?.auth && typeof sbClient.auth.updateUser === "function") {
+        try {
+          await sbClient.auth.updateUser({ password: senha });
+        } catch (_) {}
       }
 
       const slugBase = gerarSlugBase(slugEntrada || nome);
@@ -550,8 +627,10 @@
         dono_email: email,
         email_autenticado: emailAutenticado,
         ...(ownerIdAutenticado ? { owner_id: ownerIdAutenticado } : {}),
-        aprovado_master: false,
-        precisa_trocar_senha: true,
+        plano: planoFinal,
+        senha,
+        aprovado_master: true,
+        precisa_trocar_senha: false,
         servicos: servicosIniciais,
         ...estadoInicial
       };
@@ -563,7 +642,10 @@
 
       const criada = resCadastro.barbearia || null;
       atualizarExibicaoPosCadastro(criada, nome, slugFinal, email);
-      iniciarMonitoramentoAprovacao(criada, nome, slugFinal, email);
+      const emTrial = String(criada?.status || "").toLowerCase() === "trial" || String(criada?.status_assinatura || "").toLowerCase() === "trial";
+      if (!emTrial) {
+        iniciarMonitoramentoAprovacao(criada, nome, slugFinal, email);
+      }
 
       const avisoServicos = $("aviso-servicos-iniciais");
       avisoServicos.classList.add("hidden");
@@ -578,16 +660,37 @@
 
       boxOk.classList.remove("hidden");
       e.target.reset();
+      planoSelecionado = planoFinal;
+      atualizarUiSelecaoPlano(false);
       atualizarPrevia();
+      carregarBarbeariasCadastradas();
       boxOk.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (err) {
       mostrarErro("Erro ao cadastrar barbearia: " + traduzirErroCadastro(err?.message || String(err)));
     } finally {
       cadastrando = false;
       btn.disabled = false;
-      btn.textContent = textoOriginalBtn;
+      atualizarUiSelecaoPlano(false);
+      if (!btn.textContent) btn.textContent = textoOriginalBtn;
     }
   }
+
+  $("btn-escolher-plano-basico")?.addEventListener("click", () => {
+    planoSelecionado = "basico";
+    atualizarUiSelecaoPlano(true);
+  });
+  $("btn-escolher-plano-premium")?.addEventListener("click", () => {
+    planoSelecionado = "premium";
+    atualizarUiSelecaoPlano(true);
+  });
+  $("btn-form-trocar-basico")?.addEventListener("click", () => {
+    planoSelecionado = "basico";
+    atualizarUiSelecaoPlano(false);
+  });
+  $("btn-form-trocar-premium")?.addEventListener("click", () => {
+    planoSelecionado = "premium";
+    atualizarUiSelecaoPlano(false);
+  });
 
   $("cpf-responsavel").addEventListener("input", (e) => {
     e.target.value = formatarCpfOuCnpj(e.target.value);
@@ -775,6 +878,7 @@
     });
   }
 
+  carregarPrecosPlanosCadastro();
   sincronizarSessaoAuthEmail();
   atualizarPrevia();
   carregarBarbeariasCadastradas();
