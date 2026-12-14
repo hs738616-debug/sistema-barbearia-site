@@ -22,7 +22,7 @@
     <header class="topbar">
       <div>
         <h1>Painel Master — Controle da Plataforma</h1>
-        <p class="muted">Plano base: <strong id="plano-valor">R$ 99,90</strong> • Recebedor PIX: <strong id="plano-pix">-</strong></p>
+        <p class="muted">Planos: <strong id="plano-valor">Básico R$ 59,90 • Premium R$ 89,90</strong> • Recebedor PIX: <strong id="plano-pix">-</strong></p>
       </div>
       <nav class="actions" aria-label="Navegação do painel master">
         <button class="notif-bell-btn" type="button" id="btn-sino-notificacoes" aria-label="Abrir Central de Notificações">
@@ -97,6 +97,10 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
                 <span>Resumo Geral</span>
               </a>
+              <a class="sidebar-nav-link" href="#sec-master-planos">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                <span>Planos e Preços</span>
+              </a>
               <a class="sidebar-nav-link" href="#sec-master-lojas">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
                 <span>Barbearias</span>
@@ -136,16 +140,20 @@
                   <div class="metric-value" style="color:var(--navy);" id="metric-total-lojas">0</div>
                 </div>
                 <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
-                  <div class="muted" style="color:var(--ok);">Ativas</div>
+                  <div class="muted" style="color:var(--ok);">Assinaturas Ativas</div>
                   <div class="metric-value" style="color:var(--ok);" id="metric-ativas">0</div>
                 </div>
-                <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border);">
-                  <div class="muted" style="color:var(--warn);">Pendentes</div>
-                  <div class="metric-value" style="color:var(--warn);" id="metric-pendentes">0</div>
+                <div class="resumo-box metric-card" style="margin-bottom:0; background:#EFF6FF; border-color:var(--border-blue);">
+                  <div class="muted" style="color:var(--primary);">Em Teste Grátis (7d)</div>
+                  <div class="metric-value" style="color:var(--primary);" id="metric-trial">0</div>
                 </div>
               </div>
 
               <div class="grid-3" style="margin-bottom:14px;">
+                <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border);">
+                  <div class="muted" style="color:var(--warn);">Pendentes / Expiradas</div>
+                  <div class="metric-value" style="color:var(--warn);" id="metric-pendentes">0</div>
+                </div>
                 <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--err-bg); border-color:var(--err-border);">
                   <div class="muted" style="color:var(--err);">Pagamento Atrasado</div>
                   <div class="metric-value" style="color:var(--err);" id="metric-atrasadas">0</div>
@@ -154,13 +162,13 @@
                   <div class="muted">Canceladas</div>
                   <div class="metric-value" style="color:var(--navy);" id="metric-canceladas">0</div>
                 </div>
+              </div>
+
+              <div class="grid-3" style="margin-bottom:0;">
                 <div class="resumo-box metric-card" style="margin-bottom:0;">
                   <div class="muted">Previsão Mensal (Ativas)</div>
                   <div class="metric-value" style="font-size:1.35rem; color:var(--navy);" id="metric-receita-recorrente">R$ 0,00</div>
                 </div>
-              </div>
-
-              <div class="grid-2" style="margin-bottom:0;">
                 <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--ok-bg); border-color:var(--ok-border);">
                   <div class="muted" style="color:var(--ok);">Faturamento Mensal (<span id="label-mes-atual">Mês atual</span>)</div>
                   <div class="metric-value" style="color:var(--ok);" id="metric-faturamento-mensal">R$ 0,00</div>
@@ -172,18 +180,64 @@
               </div>
             </section>
 
+            <section class="card" id="sec-master-planos">
+              <div class="card-header-soft">
+                <h2>Configuração de Planos e Preços</h2>
+                <p class="muted">Defina os valores mensais oficiais para Plano Básico e Plano Premium. As alterações refletem na página de cadastro e no pagamento PIX.</p>
+              </div>
+              <div class="grid-2">
+                <div class="resumo-box" style="margin-bottom:0;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+                    <strong style="color:var(--navy);">Plano Básico</strong>
+                    <span class="badge-plano-basico">Até 2 barbeiros</span>
+                  </div>
+                  <label for="cfg-plano-basico-nome">Nome de Exibição</label>
+                  <input id="cfg-plano-basico-nome" type="text" value="Plano Básico" />
+                  <label for="cfg-plano-basico-preco">Valor Mensal (R$)</label>
+                  <input id="cfg-plano-basico-preco" type="number" step="0.01" min="1" value="59.90" />
+                  <label for="cfg-plano-basico-desc">Resumo / Descrição</label>
+                  <input id="cfg-plano-basico-desc" type="text" value="Agenda online 24h, até 2 barbeiros, serviços e histórico básico." />
+                  <button class="btn btn-ok btn-sm" type="button" id="btn-salvar-plano-basico">Salvar Plano Básico</button>
+                </div>
+
+                <div class="resumo-box" style="margin-bottom:0; background:#EFF6FF; border-color:var(--border-blue);">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+                    <strong style="color:var(--navy);">Plano Premium</strong>
+                    <span class="badge-plano-premium">Mais Escolhido</span>
+                  </div>
+                  <label for="cfg-plano-premium-nome">Nome de Exibição</label>
+                  <input id="cfg-plano-premium-nome" type="text" value="Plano Premium" />
+                  <label for="cfg-plano-premium-preco">Valor Mensal (R$)</label>
+                  <input id="cfg-plano-premium-preco" type="number" step="0.01" min="1" value="89.90" />
+                  <label for="cfg-plano-premium-desc">Resumo / Descrição</label>
+                  <input id="cfg-plano-premium-desc" type="text" value="Barbeiros ilimitados, comissões, encaixe manual, escala, destaque no diretório e alertas." />
+                  <button class="btn btn-ok btn-sm" type="button" id="btn-salvar-plano-premium">Salvar Plano Premium</button>
+                </div>
+              </div>
+            </section>
+
             <section class="card" id="sec-master-filtros">
               <h2>Pesquisar e Filtrar Barbearias</h2>
-              <div class="grid-3">
+              <div class="grid-4">
                 <div>
-                  <label for="filtro-busca">Pesquisar (Nome, Responsável, Slug, E-mail, CPF)</label>
+                  <label for="filtro-busca">Pesquisar (Nome, Slug, E-mail, CPF)</label>
                   <input id="filtro-busca" type="text" placeholder="Ex.: Barbearia Central, slug, e-mail..." />
                 </div>
                 <div>
-                  <label for="filtro-status-assinatura">Situação da Assinatura</label>
+                  <label for="filtro-plano-master">Plano</label>
+                  <select id="filtro-plano-master">
+                    <option value="todos">Todos os planos</option>
+                    <option value="basico">Plano Básico</option>
+                    <option value="premium">Plano Premium</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="filtro-status-assinatura">Situação / Trial</label>
                   <select id="filtro-status-assinatura">
                     <option value="todos">Todas as situações</option>
-                    <option value="ativa">Ativas</option>
+                    <option value="trial">Em Teste Grátis (7 dias)</option>
+                    <option value="expirada">Trial Expirado</option>
+                    <option value="ativa">Ativas (Pagas)</option>
                     <option value="pendente">Pendentes</option>
                     <option value="atrasada">Pagamento atrasado</option>
                     <option value="cancelada">Canceladas</option>
@@ -688,13 +742,10 @@
 
       <div class="grid-3">
         <div>
-          <label for="edit-loja-plano">Plano</label>
+          <label for="edit-loja-plano">Plano da Assinatura</label>
           <select id="edit-loja-plano">
-            <option value="Plano Mensal">Plano Mensal</option>
-            <option value="Plano Trimestral">Plano Trimestral</option>
-            <option value="Plano Semestral">Plano Semestral</option>
-            <option value="Plano Anual">Plano Anual</option>
-            <option value="Plano Personalizado">Plano Personalizado</option>
+            <option value="basico">Plano Básico</option>
+            <option value="premium">Plano Premium</option>
           </select>
         </div>
         <div>
@@ -712,20 +763,26 @@
         </div>
       </div>
 
-      <div class="grid-2" style="margin-top:8px;">
+      <div class="grid-3" style="margin-top:8px;">
         <div>
-          <label for="edit-loja-vencimento">Data de Vencimento</label>
-          <input id="edit-loja-vencimento" type="date" />
-        </div>
-        <div>
-          <label for="edit-loja-situacao">Situação da Assinatura</label>
+          <label for="edit-loja-situacao">Situação / Trial</label>
           <select id="edit-loja-situacao">
-            <option value="ativa">Ativa</option>
+            <option value="trial">Teste Grátis (7 dias)</option>
+            <option value="expirada">Trial Expirado</option>
+            <option value="ativa">Ativa (Paga)</option>
             <option value="pendente">Pendente</option>
             <option value="atrasada">Pagamento atrasado</option>
             <option value="bloqueada">Bloqueada</option>
             <option value="cancelada">Cancelada</option>
           </select>
+        </div>
+        <div>
+          <label for="edit-loja-trial-fim">Fim do Teste Grátis (Trial)</label>
+          <input id="edit-loja-trial-fim" type="date" />
+        </div>
+        <div>
+          <label for="edit-loja-vencimento">Vencimento / Assinatura Até</label>
+          <input id="edit-loja-vencimento" type="date" />
         </div>
       </div>
 
@@ -741,10 +798,21 @@
   <div id="modal-registrar-pagamento" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-pagamento">
     <div class="modal-card">
       <h2 id="titulo-modal-pagamento">Registrar Pagamento de Assinatura</h2>
-      <p class="muted" style="margin-bottom:14px;">Ao confirmar o pagamento, ele entra no faturamento mensal/anual e atualiza o vencimento da assinatura.</p>
+      <p class="muted" style="margin-bottom:14px;">Ao confirmar o pagamento, ele entra no faturamento mensal/anual, define o plano e ativa a assinatura.</p>
 
-      <label for="pag-barbearia-id">Barbearia</label>
-      <select id="pag-barbearia-id"></select>
+      <div class="grid-2">
+        <div>
+          <label for="pag-barbearia-id">Barbearia</label>
+          <select id="pag-barbearia-id"></select>
+        </div>
+        <div>
+          <label for="pag-plano-escolhido">Plano Ativado / Renovado</label>
+          <select id="pag-plano-escolhido">
+            <option value="basico">Plano Básico</option>
+            <option value="premium">Plano Premium</option>
+          </select>
+        </div>
+      </div>
 
       <div class="grid-2">
         <div>
