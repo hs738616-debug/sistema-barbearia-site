@@ -1106,6 +1106,177 @@
     return null;
   }
 
+  function chaveLocalDespesas(barbeariaId) {
+    return `barbearia_despesas_v1_${String(barbeariaId || "default")}`;
+  }
+
+  function chaveLocalResgates(barbeariaId) {
+    return `barbearia_fidelidade_resgates_v1_${String(barbeariaId || "default")}`;
+  }
+
+  function erroFuncaoOuTabelaAusente(err) {
+    const msg = String(err?.message || err || "");
+    const code = String(err?.code || "");
+    return code === "42P01" || code === "PGRST205" || code === "PGRST202" ||
+      /could not find the function|does not exist|schema cache/i.test(msg);
+  }
+
+  function lerResgatesFidelidadeLocais(barbeariaId) {
+    try {
+      const raw = localStorage.getItem(chaveLocalResgates(barbeariaId));
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function lerDespesasLocais(barbeariaId) {
+    try {
+      const raw = localStorage.getItem(chaveLocalDespesas(barbeariaId));
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function salvarDespesasLocais(barbeariaId, lista) {
+    try {
+      localStorage.setItem(chaveLocalDespesas(barbeariaId), JSON.stringify(lista || []));
+    } catch (_) {}
+  }
+
+  async function adminListarDespesas(barbeariaId, token) {
+    if (!barbeariaId) return { ok: true, despesas: [], origem: "local" };
+    if (window.db) {
+      try {
+        const { data, error } = await db.rpc("admin_listar_despesas", {
+          p_barbearia_id: barbeariaId,
+          p_token: token || null
+        });
+        if (!error && data?.ok) {
+          const lista = Array.isArray(data.despesas) ? data.despesas : [];
+          return { ok: true, despesas: lista, origem: "supabase" };
+        }
+        if (error && !erroFuncaoOuTabelaAusente(error)) {
+          return { ok: false, erro: error.message, despesas: [] };
+        }
+      } catch (err) {
+        if (!erroFuncaoOuTabelaAusente(err)) {
+          return { ok: false, erro: err?.message || "Erro ao listar despesas.", despesas: [] };
+        }
+      }
+    }
+    return { ok: true, despesas: lerDespesasLocais(barbeariaId), origem: "local" };
+  }
+
+  async function adminSalvarDespesa(barbeariaId, dados, token) {
+    if (!barbeariaId) return { ok: false, erro: "Barbearia não selecionada." };
+    const payload = {
+      descricao: String(dados?.descricao || "").trim(),
+      categoria: String(dados?.categoria || "Operacional").trim() || "Operacional",
+      valor: Number(Number(dados?.valor || 0).toFixed(2)),
+      data: String(dados?.data || "").slice(0, 10),
+      observacao: String(dados?.observacao || "").trim() || null
+    };
+    if (!payload.descricao || !Number.isFinite(payload.valor) || payload.valor <= 0) {
+      return { ok: false, erro: "Informe descrição e valor maior que zero." };
+    }
+
+    if (window.db) {
+      try {
+        const { data, error } = await db.rpc("admin_salvar_despesa", {
+          p_barbearia_id: barbeariaId,
+          p_descricao: payload.descricao,
+          p_categoria: payload.categoria,
+          p_valor: payload.valor,
+          p_data: payload.data,
+          p_observacao: payload.observacao,
+          p_token: token || null
+        });
+        if (!error && data) return { ...data, origem: "supabase" };
+        if (error && !erroFuncaoOuTabelaAusente(error)) {
+          return { ok: false, erro: error.message };
+        }
+      } catch (err) {
+        if (!erroFuncaoOuTabelaAusente(err)) {
+          return { ok: false, erro: err?.message || "Erro ao salvar despesa." };
+        }
+      }
+    }
+
+    const nova = {
+      id: `local-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      barbearia_id: barbeariaId,
+      ...payload,
+      criado_em: new Date().toISOString()
+    };
+    const atuais = lerDespesasLocais(barbeariaId);
+    atuais.unshift(nova);
+    salvarDespesasLocais(barbeariaId, atuais);
+    return { ok: true, despesa: nova, origem: "local" };
+  }
+
+  async function adminExcluirDespesa(barbeariaId, despesaId, token) {
+    if (!barbeariaId || !despesaId) return { ok: false, erro: "Despesa inválida." };
+    if (window.db && !String(despesaId).startsWith("local-")) {
+      try {
+        const { data, error } = await db.rpc("admin_excluir_despesa", {
+          p_barbearia_id: barbeariaId,
+          p_despesa_id: despesaId,
+          p_token: token || null
+        });
+        if (!error && data) return { ...data, origem: "supabase" };
+        if (error && !erroFuncaoOuTabelaAusente(error)) {
+          return { ok: false, erro: error.message };
+        }
+      } catch (err) {
+        if (!erroFuncaoOuTabelaAusente(err)) {
+          return { ok: false, erro: err?.message || "Erro ao excluir despesa." };
+        }
+      }
+    }
+    const atuais = lerDespesasLocais(barbeariaId).filter((d) => String(d.id) !== String(despesaId));
+    salvarDespesasLocais(barbeariaId, atuais);
+    return { ok: true, origem: "local" };
+  }
+
+  async function adminResgatarFidelidadeCliente(barbeariaId, telefone, token) {
+    if (!barbeariaId) return { ok: false, erro: "Barbearia inválida." };
+    const telLimpo = limparTelefone(telefone);
+    if (telLimpo.length < 8) return { ok: false, erro: "Telefone inválido para resgate." };
+
+    if (window.db) {
+      try {
+        const { data, error } = await db.rpc("admin_resgatar_fidelidade_cliente", {
+          p_barbearia_id: barbeariaId,
+          p_telefone: telLimpo,
+          p_token: token || null
+        });
+        if (!error && data?.ok) {
+          const mapa = lerResgatesFidelidadeLocais(barbeariaId);
+          mapa[telLimpo] = Number(data.fidelidade_resgates || 0);
+          try { localStorage.setItem(chaveLocalResgates(barbeariaId), JSON.stringify(mapa)); } catch (_) {}
+          return data;
+        }
+        if (error && !erroFuncaoOuTabelaAusente(error)) {
+          return { ok: false, erro: error.message };
+        }
+      } catch (err) {
+        if (!erroFuncaoOuTabelaAusente(err)) {
+          return { ok: false, erro: err?.message || "Erro ao registrar resgate." };
+        }
+      }
+    }
+
+    const mapa = lerResgatesFidelidadeLocais(barbeariaId);
+    mapa[telLimpo] = Number(mapa[telLimpo] || 0) + 1;
+    try {
+      localStorage.setItem(chaveLocalResgates(barbeariaId), JSON.stringify(mapa));
+    } catch (_) {}
+    return { ok: true, fidelidade_resgates: mapa[telLimpo], origem: "local" };
+  }
+
   Object.assign(window, {
     normalizarLoja,
     listarPlanosConfig,
@@ -1148,6 +1319,11 @@
     adminSalvarServicoRpc,
     adminExcluirServicoRpc,
     adminAtualizarAgendamentoRpc,
+    adminListarDespesas,
+    adminSalvarDespesa,
+    adminExcluirDespesa,
+    adminResgatarFidelidadeCliente,
+    lerResgatesFidelidadeLocais,
     resolverBarbeariaIdPorSlug,
     buscarServicosCadastrados,
     listarServicos,
