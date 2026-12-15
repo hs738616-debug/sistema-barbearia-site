@@ -23,15 +23,6 @@
   let servicoEmEdicao = null;
   let barbeiroEmEdicao = null;
   let modalNovoAgAberto = false;
-  let modalPixAberto = false;
-  let timerPollingPixAdmin = null;
-  let tentativasPixAdmin = 0;
-  let pixBaselineVencimento = "";
-  let pixBaselineAssinaturaAte = "";
-  let pixBaselinePlano = "basico";
-  let pixEstavaLiberado = false;
-  let pixPlanoSelecionado = "premium";
-  let pixGeracaoToken = 0;
   let planosConfigCache = null;
   let idsPendentesConhecidos = new Set();
   let agendaInicialCarregada = false;
@@ -207,17 +198,11 @@
   function fecharModalBarbeiro() { barbeiroEmEdicao = null; fecharModal("modal-barbeiro"); }
 
   function pararPollingPixAdmin() {
-    if (timerPollingPixAdmin) {
-      clearInterval(timerPollingPixAdmin);
-      timerPollingPixAdmin = null;
-    }
-    tentativasPixAdmin = 0;
+    window.AdminPix?.pararPolling();
   }
 
   function fecharModalPixAdmin() {
-    modalPixAberto = false;
-    pararPollingPixAdmin();
-    fecharModal("modal-pix-renovacao");
+    window.AdminPix?.fecharModalPix();
   }
 
   function barbeiroPorId(id) {
@@ -354,6 +339,7 @@
     if ($("metric-pag-credito")) $("metric-pag-credito").textContent = `R$ ${formatarMoeda(totCredito)}`;
     if ($("metric-pag-debito")) $("metric-pag-debito").textContent = `R$ ${formatarMoeda(totDebito)}`;
 
+    window.AdminCaixa?.atualizarResumoERenderizar({ faturamento, comissoes: totalComissoes });
     renderizarTabelaBarbeiros(Array.from(statsPorBarbeiro.values()));
   }
 
@@ -681,6 +667,9 @@
     document.querySelectorAll('input[name="dia-funcionamento"]').forEach((chk) => {
       chk.checked = diasConfig.includes(Number(chk.value));
     });
+
+    window.AdminRecursos?.hidratarChipsBloqueio();
+    window.AdminRecursos?.carregarCamposFidelidade(barbeariaAtual);
   }
 
   async function salvarHorariosBarbearia(event) {
@@ -714,6 +703,10 @@
       return aviso.erro("Selecione pelo menos um dia da semana de funcionamento.");
     }
 
+    const fidelidadePreservada = barbeariaAtual?.horarios_funcionamento?.fidelidade
+      || window.AdminRecursos?.lerConfigFidelidade(barbeariaAtual)
+      || { ativo: true, meta_cortes: 10, premio: "1 Corte Grátis" };
+
     const horariosConfig = {
       abertura,
       fechamento,
@@ -721,7 +714,8 @@
       bloqueados,
       dias_semana: diasSemana,
       datas_bloqueadas: datasBloqueadas,
-      antecedencia_cancelamento_horas: antecedenciaHoras
+      antecedencia_cancelamento_horas: antecedenciaHoras,
+      fidelidade: fidelidadePreservada
     };
     const btn = $("btn-salvar-horarios");
     operacaoEmAndamento = true;
@@ -871,14 +865,21 @@
       abrirModalPixRenovacao("premium");
       return;
     }
+    const periodo = $("filtro-periodo-relatorio")?.value || "todos";
     const lista = obterAgendamentosFiltradosRelatorio();
     const linhas = [
       ["Data", "Hora", "Cliente", "Telefone", "Servico", "Barbeiro", "Valor Final (R$)", "Comissao (R$)", "Forma de Pagamento", "Status", "Observacao"].join(";")
     ];
 
+    let fatTotal = 0;
+    let comTotal = 0;
     for (const ag of lista) {
       const valorFinal = agValorFinal(ag);
       const com = valorComissaoAgendamento(ag, valorFinal);
+      if (normalizarStatus(ag.status) === "finalizado") {
+        fatTotal += valorFinal;
+        comTotal += com;
+      }
       const cols = [
         agData(ag),
         agHora(ag),
@@ -893,6 +894,10 @@
         ag.observacao || ""
       ].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`);
       linhas.push(cols.join(";"));
+    }
+
+    if (window.AdminCaixa?.obterLinhasCsv) {
+      linhas.push(...window.AdminCaixa.obterLinhasCsv(fatTotal, comTotal, periodo));
     }
 
     const blob = new Blob(["\uFEFF" + linhas.join("\n")], { type: "text/csv;charset=utf-8;" });
@@ -1233,49 +1238,13 @@
   }
 
   function renderizarTabelaClientes() {
-    const tbody = $("corpo-tabela-clientes");
-    const busca = String($("filtro-cliente-admin").value || "").trim().toLowerCase();
-    const buscaNum = limparTelefone(busca);
-    const filtroStatus = $("filtro-status-historico").value || "todos";
-    const mapa = new Map();
-
-    for (const c of clientesLista) {
-      const key = limparTelefone(c.telefone_limpo || c.telefone || "");
-      if (key) mapa.set(key, { nome: c.nome || "Cliente", telefone: c.telefone || key, telLimpo: key, finalizados: 0, cancelados: 0, faltou: 0, pendentes: 0 });
+    if (window.AdminRecursos?.renderizarClientesEReativacao) {
+      window.AdminRecursos.renderizarClientesEReativacao({
+        barbeariaAtual,
+        clientesLista,
+        agendamentosLista
+      });
     }
-    for (const ag of agendamentosLista) {
-      const telRaw = agTelefone(ag);
-      const key = limparTelefone(telRaw) || `sem-tel-${ag.id}`;
-      if (!mapa.has(key)) mapa.set(key, { nome: agNome(ag), telefone: telRaw || "Sem telefone", telLimpo: key, finalizados: 0, cancelados: 0, faltou: 0, pendentes: 0 });
-      const st = normalizarStatus(ag.status);
-      const item = mapa.get(key);
-      if (st === "finalizado") item.finalizados += 1;
-      else if (st === "faltou") item.faltou += 1;
-      else if (st === "cancelado") item.cancelados += 1;
-      else item.pendentes += 1;
-    }
-
-    const lista = Array.from(mapa.values()).filter((cli) => {
-      if (busca && !cli.nome.toLowerCase().includes(busca) && !(buscaNum && cli.telLimpo.includes(buscaNum))) return false;
-      if (filtroStatus === "finalizado") return cli.finalizados > 0;
-      if (filtroStatus === "faltou") return cli.faltou > 0;
-      if (filtroStatus === "cancelado") return cli.cancelados > 0;
-      if (filtroStatus === "pendente") return cli.pendentes > 0;
-      return true;
-    });
-
-    tbody.innerHTML = lista.length
-      ? lista.map((cli) => `
-          <tr>
-            <td><strong>${escaparHtml(cli.nome)}</strong><div class="muted">${escaparHtml(cli.telefone)}</div></td>
-            <td><span class="badge-status badge-finalizado">${cli.finalizados}</span></td>
-            <td>
-              <span class="badge-status badge-cancelado">${cli.cancelados}</span>
-              ${cli.faltou > 0 ? `<span class="badge-status badge-faltou">${cli.faltou} falta(s)</span>` : ""}
-            </td>
-            <td><button class="btn btn-sec btn-sm" type="button" data-acao="historico" data-tel="${escaparAttr(cli.telLimpo)}">Ver Histórico</button></td>
-          </tr>`).join("")
-      : `<tr><td colspan="4" class="muted">Nenhum cliente encontrado com o filtro atual.</td></tr>`;
   }
 
   function renderizarTabelaServicos() {
@@ -1609,136 +1578,29 @@
     return liberado;
   }
 
-  async function verificarStatusPixAdmin(exibirPendente = false) {
-    if (!barbeariaAtual?.id || typeof window.consultarStatusAprovacaoCadastro !== "function") return;
-    const st = await window.consultarStatusAprovacaoCadastro(barbeariaAtual.id);
-    if (!st?.ok) return;
-
-    const vencNovo = String(st.data_vencimento || st.vencimento_mensalidade || "").slice(0, 10);
-    const ateNovo = String(st.assinatura_ate || "");
-    const statusAss = String(st.status_assinatura || "").toLowerCase();
-    const statusLoja = String(st.status || "").toLowerCase();
-    const planoNovo = planoDaLoja(st);
-
-    const agoraLiberado = (statusAss === "ativo" || statusLoja === "ativo" || statusLoja === "ativa") &&
-      !MENSALIDADE_BLOQUEADA.includes(String(st.status_mensalidade || "").toLowerCase());
-
-    const mudouPlano = Boolean(pixEstavaLiberado && agoraLiberado && planoNovo !== pixBaselinePlano);
-    const renovou = (!pixEstavaLiberado && agoraLiberado) ||
-      (vencNovo && vencNovo > pixBaselineVencimento) ||
-      (ateNovo && pixBaselineAssinaturaAte && ateNovo > pixBaselineAssinaturaAte) ||
-      mudouPlano;
-
-    if (renovou) {
-      pararPollingPixAdmin();
-      const dtExibir = ateNovo || vencNovo;
-      if ($("status-pix-admin")) {
-        $("status-pix-admin").textContent =
-          `Pagamento confirmado! ${rotuloPlano(planoNovo)} liberado${dtExibir ? ` até ${formatarDataBr(dtExibir)}` : ""}.`;
-      }
-      if ($("erro-pix-admin")) $("erro-pix-admin").textContent = "";
-      await carregarDadosBarbeariaAtual();
-      setTimeout(() => {
-        if (modalPixAberto) fecharModalPixAdmin();
-      }, 2200);
-      return;
-    }
-
-    if (exibirPendente && $("erro-pix-admin")) {
-      $("erro-pix-admin").textContent = "Pagamento ainda não compensado. Assim que o PIX for confirmado, o acesso e o plano serão atualizados automaticamente.";
-    }
+  function sincronizarContextoPixAdmin() {
+    window.AdminPix?.configurar({
+      obterLoja: () => barbeariaAtual,
+      obterEmail: () => sessaoEmail,
+      obterPrecoPlano: obterPrecoPlanoAdmin,
+      carregarPlanos: carregarPlanosConfigAdmin,
+      recarregarDados: () => carregarDadosBarbeariaAtual()
+    });
   }
 
-  function atualizarBotoesPlanosPixModal() {
-    const precoBasico = obterPrecoPlanoAdmin("basico");
-    const precoPremium = obterPrecoPlanoAdmin("premium");
-    if ($("pix-preco-basico")) $("pix-preco-basico").textContent = `R$ ${formatarMoeda(precoBasico)}/mês`;
-    if ($("pix-preco-premium")) $("pix-preco-premium").textContent = `R$ ${formatarMoeda(precoPremium)}/mês`;
-
-    $("btn-pix-plano-basico")?.classList.toggle("ativo", pixPlanoSelecionado === "basico");
-    $("btn-pix-plano-premium")?.classList.toggle("ativo", pixPlanoSelecionado === "premium");
+  async function verificarStatusPixAdmin(exibirPendente = false) {
+    sincronizarContextoPixAdmin();
+    return window.AdminPix?.verificarStatus(exibirPendente);
   }
 
   async function gerarPixParaPlanoModal(planoCodigo) {
-    if (!barbeariaAtual?.id) return;
-    pixPlanoSelecionado = String(planoCodigo || "").toLowerCase() === "basico" ? "basico" : "premium";
-    atualizarBotoesPlanosPixModal();
-
-    const valor = obterPrecoPlanoAdmin(pixPlanoSelecionado);
-    const email = sessaoEmail || barbeariaAtual.dono_email || barbeariaAtual.email || "";
-    const tokenAtual = ++pixGeracaoToken;
-
-    $("admin-pix-plano-info").textContent =
-      `Barbearia: ${barbeariaAtual.nome} • ${rotuloPlano(pixPlanoSelecionado)}: R$ ${formatarMoeda(valor)} (+30 dias). Liberação automática via PIX.`;
-    $("admin-pix-chave").textContent = PLANO?.pixChave || "-";
-    $("admin-pix-recebedor").textContent = PLANO?.pixRecebedor || "-";
-    $("status-pix-admin").textContent = "";
-    $("erro-pix-admin").textContent = "";
-
-    $("admin-pix-loading").classList.remove("hidden");
-    $("admin-pix-qr-box").classList.add("hidden");
-    $("admin-pix-qr").classList.add("hidden");
-    $("admin-pix-copia-cola").classList.add("hidden");
-
-    try {
-      const resPix = typeof window.gerarPixAutomaticoAssinatura === "function"
-        ? await window.gerarPixAutomaticoAssinatura(barbeariaAtual.id, email, valor, pixPlanoSelecionado)
-        : { ok: false };
-
-      if (tokenAtual !== pixGeracaoToken || !modalPixAberto) return;
-
-      $("admin-pix-loading").classList.add("hidden");
-
-      if (resPix?.ok && (resPix.qr_code_base64 || resPix.copia_e_cola)) {
-        if (resPix.qr_code_base64) {
-          $("admin-pix-qr").src = resPix.qr_code_base64.startsWith("data:")
-            ? resPix.qr_code_base64
-            : `data:image/png;base64,${resPix.qr_code_base64}`;
-          $("admin-pix-qr").classList.remove("hidden");
-        }
-        if (resPix.copia_e_cola) {
-          $("admin-pix-copia-cola").textContent = resPix.copia_e_cola;
-          $("admin-pix-copia-cola").classList.remove("hidden");
-        }
-        $("admin-pix-qr-box").classList.remove("hidden");
-      } else {
-        $("erro-pix-admin").textContent =
-          "QR Code automático indisponível no momento — utilize a Chave PIX alternativa abaixo e avise o administrador se precisar.";
-      }
-    } catch (_) {
-      if (tokenAtual !== pixGeracaoToken || !modalPixAberto) return;
-      $("admin-pix-loading").classList.add("hidden");
-      $("erro-pix-admin").textContent = "Não foi possível gerar o QR Code agora. Utilize a Chave PIX abaixo.";
-    }
+    sincronizarContextoPixAdmin();
+    return window.AdminPix?.gerarParaPlano(planoCodigo);
   }
 
   async function abrirModalPixRenovacao(planoPreferido = null) {
-    if (!barbeariaAtual?.id) return;
-    modalPixAberto = true;
-    pararPollingPixAdmin();
-
-    await carregarPlanosConfigAdmin();
-
-    pixEstavaLiberado = assinaturaLiberada(barbeariaAtual) && !lojaEmTrial(barbeariaAtual);
-    pixBaselineVencimento = String(barbeariaAtual.data_vencimento || barbeariaAtual.vencimento_mensalidade || "").slice(0, 10);
-    pixBaselineAssinaturaAte = String(barbeariaAtual.assinatura_ate || "");
-    pixBaselinePlano = planoDaLoja(barbeariaAtual);
-
-    const planoInicial = planoPreferido === "basico" || planoPreferido === "premium"
-      ? planoPreferido
-      : (pixBaselinePlano === "basico" ? "basico" : "premium");
-
-    abrirModal("modal-pix-renovacao");
-    await gerarPixParaPlanoModal(planoInicial);
-
-    timerPollingPixAdmin = setInterval(() => {
-      tentativasPixAdmin += 1;
-      if (!modalPixAberto || tentativasPixAdmin > 150) {
-        pararPollingPixAdmin();
-        return;
-      }
-      verificarStatusPixAdmin(false);
-    }, 6000);
+    sincronizarContextoPixAdmin();
+    return window.AdminPix?.abrirModalPix(planoPreferido);
   }
 
   function filtrarAgendaLista() {
@@ -1873,7 +1735,8 @@
     try {
       const [res] = await Promise.all([
         adminCarregarDadosRpc(barbeariaAtual.id, sessaoToken),
-        carregarPlanosConfigAdmin()
+        carregarPlanosConfigAdmin(),
+        window.AdminCaixa ? window.AdminCaixa.carregarDespesas(barbeariaAtual.id, sessaoToken) : Promise.resolve([])
       ]);
       if (!res?.ok) {
         if (/expirada|não autorizada/i.test(res?.erro || "")) {
@@ -2256,6 +2119,8 @@
   async function sairDoPainel() {
     aviso.limpar();
     pararPollingPixAdmin();
+    window.AdminRecursos?.fecharModalQrCode();
+    window.AdminCaixa?.limpar();
     emModoRecuperacaoAdmin = false;
     emailRecuperacaoAuth = "";
     try {
@@ -2617,16 +2482,139 @@
     else if (btn.dataset.acao === "excluir") removerServico(btn.dataset.id);
   });
 
-  $("corpo-tabela-clientes").addEventListener("click", (e) => {
-    const btn = e.target.closest('button[data-acao="historico"]');
-    if (btn) abrirHistoricoModal(btn.dataset.tel);
+  $("corpo-tabela-clientes")?.addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-acao]");
+    if (!btn) return;
+    const acao = btn.dataset.acao;
+    if (acao === "historico") {
+      abrirHistoricoModal(btn.dataset.tel);
+    } else if (acao === "resgatar-fidelidade") {
+      const tel = btn.dataset.tel;
+      const nome = btn.dataset.nome || "este cliente";
+      if (!tel || !barbeariaAtual?.id) return;
+      if (!window.confirm(`Confirmar resgate do prêmio de fidelidade para ${nome}?`)) return;
+      btn.disabled = true;
+      try {
+        const res = await adminResgatarFidelidadeCliente(barbeariaAtual.id, tel, sessaoToken);
+        if (!res?.ok) {
+          aviso.erro(res?.erro || "Não foi possível registrar o resgate.");
+          return;
+        }
+        const cli = clientesLista.find((c) => limparTelefone(c.telefone_limpo || c.telefone) === limparTelefone(tel));
+        if (cli) cli.fidelidade_resgates = Number(res.fidelidade_resgates || 0);
+        aviso.ok(`Prêmio de fidelidade resgatado para ${nome}!`);
+        renderizarTabelaClientes();
+      } catch (err) {
+        aviso.erro("Falha ao registrar resgate: " + (err?.message || "tente novamente."));
+      } finally {
+        btn.disabled = false;
+      }
+    }
   });
+
+  $("btn-ver-clientes-sumidos")?.addEventListener("click", () => {
+    if ($("filtro-status-historico")) {
+      $("filtro-status-historico").value = "sumidos_30";
+      renderizarTabelaClientes();
+    }
+  });
+
+  $("form-nova-despesa")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!window.AdminCaixa) return;
+    await window.AdminCaixa.salvarNovaDespesa({
+      barbeariaAtual,
+      sessaoToken,
+      aviso,
+      onAtualizar: atualizarRelatoriosEComissoes
+    });
+  });
+
+  $("corpo-tabela-despesas")?.addEventListener("click", async (e) => {
+    const btn = e.target.closest('button[data-acao="excluir-despesa"]');
+    if (!btn || !window.AdminCaixa) return;
+    if (!window.confirm("Confirmar exclusão desta despesa do fechamento de caixa?")) return;
+    await window.AdminCaixa.excluirDespesa({
+      barbeariaAtual,
+      sessaoToken,
+      id: btn.dataset.id,
+      aviso,
+      onAtualizar: atualizarRelatoriosEComissoes
+    });
+  });
+
+  $("btn-add-data-bloqueada")?.addEventListener("click", () => {
+    window.AdminRecursos?.adicionarDataBloqueada(aviso);
+  });
+  $("btn-add-hora-bloqueada")?.addEventListener("click", () => {
+    window.AdminRecursos?.adicionarHoraBloqueada(aviso);
+  });
+  ["lista-chips-datas-bloqueadas", "lista-chips-horas-bloqueadas"].forEach((idCont) => {
+    $(idCont)?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-chip-tipo]");
+      if (!btn) return;
+      window.AdminRecursos?.removerChipBloqueio(btn.dataset.chipTipo, btn.dataset.chipValor);
+    });
+  });
+
+  $("form-fidelidade-barbearia")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!window.AdminRecursos) return;
+    await window.AdminRecursos.salvarFidelidadeBarbearia({
+      barbeariaAtual,
+      sessaoToken,
+      aviso,
+      onSalvo: (novoCfg) => {
+        if (barbeariaAtual) barbeariaAtual.horarios_funcionamento = novoCfg;
+        renderizarTabelaClientes();
+      }
+    });
+  });
+
+  $("btn-abrir-qrcode-admin")?.addEventListener("click", () => {
+    if (!barbeariaAtual?.slug) {
+      aviso.erro("Carregue sua barbearia primeiro para gerar o QR Code.");
+      return;
+    }
+    window.AdminRecursos?.abrirModalQrCode(barbeariaAtual);
+  });
+  $("btn-fechar-qrcode")?.addEventListener("click", () => window.AdminRecursos?.fecharModalQrCode());
+  $("btn-baixar-qrcode-png")?.addEventListener("click", () => window.AdminRecursos?.baixarQrCodePng());
+  $("btn-imprimir-qrcode")?.addEventListener("click", () => window.AdminRecursos?.imprimirCartazQrCode());
+  $("btn-copiar-link-qrcode")?.addEventListener("click", () => window.AdminRecursos?.copiarLinkQrCode());
+
+  const sidebarLinksAdmin = Array.from(document.querySelectorAll(".sidebar-nav-link"));
+  sidebarLinksAdmin.forEach((link) => {
+    link.addEventListener("click", () => {
+      sidebarLinksAdmin.forEach((item) => item.classList.remove("ativo"));
+      link.classList.add("ativo");
+      if (window.innerWidth <= 960 && typeof link.scrollIntoView === "function") {
+        link.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      }
+    });
+  });
+
+  const btnCopiarAdmin = $("btn-copiar-link-admin");
+  const linkAgAdmin = $("link-agendamento");
+  if (btnCopiarAdmin && linkAgAdmin) {
+    btnCopiarAdmin.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(linkAgAdmin.href);
+        const original = btnCopiarAdmin.textContent;
+        btnCopiarAdmin.textContent = "Link Copiado!";
+        setTimeout(() => { btnCopiarAdmin.textContent = original; }, 2200);
+      } catch (_) {
+        aviso.ok("Link de agendamento: " + linkAgAdmin.href);
+      }
+    });
+  }
 
   [
     ["modal-desconto", fecharModalDesconto],
     ["modal-finalizar-agendamento", fecharModalFinalizar],
     ["modal-novo-agendamento", fecharModalNovoAgendamento],
     ["modal-pix-renovacao", fecharModalPixAdmin],
+    ["modal-qrcode-loja", () => window.AdminRecursos?.fecharModalQrCode()],
     ["modal-historico", fecharHistoricoModal],
     ["modal-servico", fecharModalServico],
     ["modal-barbeiro", fecharModalBarbeiro]
@@ -2640,6 +2628,7 @@
       fecharModalFinalizar();
       fecharModalNovoAgendamento();
       fecharModalPixAdmin();
+      window.AdminRecursos?.fecharModalQrCode();
       fecharHistoricoModal();
       fecharModalServico();
       fecharModalBarbeiro();
@@ -2647,6 +2636,8 @@
   });
 
   function podeAtualizarAgendaAutomaticamente() {
+    const pixAberto = Boolean(window.AdminPix?.estaAberto());
+    const qrAberto = Boolean(window.AdminRecursos?.estaModalQrAberto());
     return Boolean(
       barbeariaAtual?.id &&
       !trocaSenhaObrigatoria &&
@@ -2656,7 +2647,8 @@
       !servicoEmEdicao &&
       !barbeiroEmEdicao &&
       !modalNovoAgAberto &&
-      !modalPixAberto &&
+      !pixAberto &&
+      !qrAberto &&
       document.visibilityState !== "hidden"
     );
   }
@@ -2671,7 +2663,7 @@
     if (!document.hidden && podeAtualizarAgendaAutomaticamente() && (Date.now() - ultimoRefreshAutoMs) > 10000) {
       carregarDadosBarbeariaAtual({ silencioso: true });
     }
-    if (!document.hidden && modalPixAberto) {
+    if (!document.hidden && window.AdminPix?.estaAberto()) {
       verificarStatusPixAdmin(false);
     }
   });
@@ -2689,6 +2681,8 @@
     emModoRecuperacaoAdmin = true;
   }
 
+  sincronizarContextoPixAdmin();
+  window.AdminCaixa?.definirDataPadrao();
   atualizarBotaoSomAlerta();
   restaurarSessaoSeValida();
 })();
