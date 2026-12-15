@@ -615,6 +615,83 @@
     $("box-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  function calcularDadosFidelidadeCliente(totalFinalizados, resgates, loja) {
+    const cfg = loja?.horarios_funcionamento?.fidelidade;
+    if (cfg && cfg.ativo === false) {
+      return { ativo: false };
+    }
+    const meta = Math.max(3, Math.min(20, Number(cfg?.meta_cortes || 10)));
+    const premio = String(cfg?.premio || "1 Corte Grátis").trim() || "1 Corte Grátis";
+    const total = Math.max(0, Number(totalFinalizados || 0));
+    const qtdResgates = Math.max(0, Number(resgates || 0));
+    const disponivel = Math.max(0, total - qtdResgates * meta);
+    const premioPronto = disponivel >= meta;
+    const resgatesDisponiveis = Math.floor(disponivel / meta);
+    const selosNoCartao = premioPronto ? meta : disponivel;
+    const faltam = premioPronto ? 0 : meta - selosNoCartao;
+    const percentual = Math.min(100, Math.round((selosNoCartao / meta) * 100));
+    return {
+      ativo: true,
+      meta,
+      premio,
+      total,
+      qtdResgates,
+      selosNoCartao,
+      faltam,
+      premioPronto,
+      resgatesDisponiveis,
+      percentual
+    };
+  }
+
+  function renderizarCartaoFidelidadeCliente(info) {
+    const box = $("box-fidelidade-cliente");
+    if (!box) return;
+    if (!info || !info.ativo) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+
+    const selosHtml = Array.from({ length: info.meta }, (_, idx) => {
+      const num = idx + 1;
+      const marcado = num <= info.selosNoCartao;
+      const ultimo = num === info.meta;
+      const cls = [
+        "fidelidade-selo",
+        marcado ? "marcado" : "",
+        ultimo ? "ultimo" : ""
+      ].filter(Boolean).join(" ");
+      const conteudo = marcado ? "✓" : (ultimo ? "★" : String(num));
+      const label = marcado ? `Selo ${num} concluído` : `Selo ${num} pendente`;
+      return `<span class="${cls}" title="${escaparAttr(label)}" aria-label="${escaparAttr(label)}">${conteudo}</span>`;
+    }).join("");
+
+    const badgeStatus = info.premioPronto
+      ? `<span class="badge-status badge-finalizado">${info.resgatesDisponiveis > 1 ? `${info.resgatesDisponiveis}x Prêmios liberados` : "Prêmio liberado"}</span>`
+      : `<span class="fidelidade-contagem">${info.selosNoCartao}/${info.meta} selos</span>`;
+
+    const subtitulo = info.premioPronto
+      ? `Parabéns! Você completou ${info.meta} atendimentos e pode resgatar: <strong>${escaparHtml(info.premio)}</strong> na recepção.`
+      : `Complete <strong>${info.meta}</strong> atendimentos finalizados para ganhar <strong>${escaparHtml(info.premio)}</strong>. Faltam <strong>${info.faltam}</strong>.`;
+
+    box.innerHTML = `
+      <div class="fidelidade-topo">
+        <div>
+          <h3 class="fidelidade-titulo">Cartão Fidelidade Digital</h3>
+          <p class="fidelidade-sub">${subtitulo}</p>
+        </div>
+        ${badgeStatus}
+      </div>
+      <div class="fidelidade-progresso-track" role="progressbar" aria-valuenow="${info.selosNoCartao}" aria-valuemin="0" aria-valuemax="${info.meta}">
+        <div class="fidelidade-progresso-fill" style="width:${info.percentual}%"></div>
+      </div>
+      <div class="fidelidade-selos-grid">${selosHtml}</div>
+      ${info.qtdResgates > 0 ? `<div class="fidelidade-rodape">Prêmios já resgatados nesta unidade: ${info.qtdResgates}</div>` : ""}
+    `;
+    box.classList.remove("hidden");
+  }
+
   async function carregarHistoricoCliente(telefoneRaw, exibirCard = false) {
     const telLimpo = limparTelefone(telefoneRaw);
     const boxStatus = $("box-status-cliente");
@@ -622,6 +699,7 @@
 
     if (!lojaAtual?.id || telLimpo.length < 8) {
       boxStatus.classList.add("hidden");
+      renderizarCartaoFidelidadeCliente(null);
       if (!exibirCard) boxHist.classList.add("hidden");
       return;
     }
@@ -640,16 +718,33 @@
       const qtdCancelados = historico.filter((a) => normalizarStatus(a.status) === "cancelado").length;
       const qtdPendentes = historico.filter((a) => normalizarStatus(a.status) === "pendente").length;
 
+      const totalFinalizados = Number(cli?.total_finalizados ?? qtdFinalizados);
+      const resgatesLocais = typeof lerResgatesFidelidadeLocais === "function"
+        ? Number(lerResgatesFidelidadeLocais(lojaAtual.id)?.[telLimpo] || 0)
+        : 0;
+      const resgates = cli && cli.fidelidade_resgates != null
+        ? Number(cli.fidelidade_resgates)
+        : resgatesLocais;
+      const infoFidelidade = calcularDadosFidelidadeCliente(totalFinalizados, resgates, lojaAtual);
+
       boxStatus.classList.remove("hidden");
-      $("texto-status-cliente").textContent = (cli || historico.length > 0)
-        ? `Cadastro: ${nomeExibido} • ${qtdPendentes} pendente(s) • ${qtdFinalizados} finalizado(s)`
-        : "Novo cliente — seu cadastro e histórico serão iniciados ao confirmar.";
+      if (cli || historico.length > 0) {
+        const resumoFid = infoFidelidade.ativo
+          ? ` · Fidelidade: ${infoFidelidade.premioPronto ? "Prêmio liberado!" : `${infoFidelidade.selosNoCartao}/${infoFidelidade.meta}`}`
+          : "";
+        $("texto-status-cliente").textContent =
+          `${nomeExibido} · ${qtdPendentes} pendente(s) · ${totalFinalizados} finalizado(s)${resumoFid}`;
+      } else {
+        $("texto-status-cliente").textContent = "Novo cliente — seu cadastro e cartão fidelidade serão iniciados ao confirmar.";
+      }
 
       if (!exibirCard && boxHist.classList.contains("hidden")) return;
 
       boxHist.classList.remove("hidden");
       $("resumo-historico-cliente").textContent =
-        `${nomeExibido} (${telefoneRaw.trim()}) — Pendentes: ${qtdPendentes} | Finalizados: ${qtdFinalizados} | Cancelados: ${qtdCancelados}`;
+        `${nomeExibido} (${telefoneRaw.trim()}) — Pendentes: ${qtdPendentes} · Finalizados: ${qtdFinalizados} · Cancelados: ${qtdCancelados}`;
+
+      renderizarCartaoFidelidadeCliente(infoFidelidade);
 
       const ehPremium = typeof planoDaLoja === "function"
         ? planoDaLoja(lojaAtual) === "premium"
@@ -671,7 +766,7 @@
                  </div>`
               : "";
             return `<tr>
-              <td><strong>${escaparHtml(formatarDataBr(agData(ag)))}</strong> ${hr ? `• ${escaparHtml(hr)}` : ""}</td>
+              <td><strong>${escaparHtml(formatarDataBr(agData(ag)))}</strong> ${hr ? `· ${escaparHtml(hr)}` : ""}</td>
               <td><div>${escaparHtml(agServico(ag))}</div>${barbTxt ? `<div class="muted">${escaparHtml(barbTxt)}</div>` : ""}</td>
               <td><strong>R$ ${formatarMoeda(agValorFinal(ag))}</strong></td>
               <td>${badgeStatusHtml(ag.status)}${acoesHtml}</td>
@@ -681,6 +776,7 @@
     } catch (err) {
       console.warn("Falha ao carregar histórico do cliente:", err);
       boxStatus.classList.add("hidden");
+      renderizarCartaoFidelidadeCliente(null);
       if (exibirCard) {
         boxHist.classList.remove("hidden");
         $("tabela-historico-body").innerHTML =
