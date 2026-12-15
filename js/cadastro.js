@@ -16,7 +16,9 @@
   let cadastroEmMonitoramento = null;
   let tentativasMonitoramentoPix = 0;
   let barbeariasCadastradasLista = [];
-  let planoSelecionado = "premium";
+  const planoUrlParam = String(new URLSearchParams(window.location.search).get("plano") || "").toLowerCase().trim();
+  const temParametroPlanoUrl = planoUrlParam === "basico" || planoUrlParam === "premium";
+  let planoSelecionado = planoUrlParam === "basico" ? "basico" : "premium";
   let planosConfigMapa = {
     basico: { codigo: "basico", nome: "Plano Básico", preco_mensal: 59.90 },
     premium: { codigo: "premium", nome: "Plano Premium", preco_mensal: 89.90 }
@@ -148,12 +150,22 @@
     if ($("texto-plano-selecionado-form")) {
       $("texto-plano-selecionado-form").textContent = `${cfg.nome} — R$ ${precoFmt}/mês após 7 dias grátis`;
     }
+    const avisoPlanoUrl = $("aviso-plano-url");
+    if (avisoPlanoUrl) {
+      if (temParametroPlanoUrl) {
+        const nomeCurto = cod === "basico" ? "Básico" : "Premium";
+        avisoPlanoUrl.textContent = `Plano selecionado: ${nomeCurto} — 7 dias grátis ativados`;
+        avisoPlanoUrl.classList.remove("hidden");
+      } else {
+        avisoPlanoUrl.classList.add("hidden");
+      }
+    }
     if ($("btn-cadastrar-barbearia") && !cadastrando) {
       $("btn-cadastrar-barbearia").textContent = `Começar 7 dias grátis no ${cfg.nome}`;
     }
 
     if (fazerScroll) {
-      $("form-filiacao")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      ($("card-formulario-cadastro") || $("form-filiacao"))?.scrollIntoView({ behavior: "smooth", block: "start" });
       setTimeout(() => $("nome-barbearia")?.focus(), 250);
     }
   }
@@ -882,4 +894,13 @@
   sincronizarSessaoAuthEmail();
   atualizarPrevia();
   carregarBarbeariasCadastradas();
+
+  if (temParametroPlanoUrl) {
+    setTimeout(() => {
+      ($("card-formulario-cadastro") || $("form-filiacao"))?.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+    }, 180);
+  }
 })();
