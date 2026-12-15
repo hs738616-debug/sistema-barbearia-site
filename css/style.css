@@ -3862,6 +3862,286 @@ table.cards-grid-view.tabela-master-lojas tbody tr td:nth-child(6)::before { con
   }
 }
 
+/* ==========================================================================
+   Cartão Fidelidade Digital, Chips de Bloqueio, Despesas, QR Code e Impressão
+   ========================================================================== */
+.fidelidade-card {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 100%);
+}
+
+.fidelidade-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.fidelidade-titulo {
+  margin: 0 0 3px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--navy);
+}
+
+.fidelidade-sub {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-soft);
+  line-height: 1.45;
+}
+
+.fidelidade-contagem {
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--navy);
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
+.fidelidade-progresso-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.fidelidade-progresso-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1D4ED8 0%, #123B70 100%);
+  transition: width 0.25s ease;
+}
+
+.fidelidade-selos-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fidelidade-selo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px dashed #CBD5E1;
+  background: #FFFFFF;
+  color: #64748B;
+  font-size: 0.86rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.fidelidade-selo.marcado {
+  border-style: solid;
+  border-color: #1D4ED8;
+  background: #123B70;
+  color: #FFFFFF;
+}
+
+.fidelidade-selo.ultimo:not(.marcado) {
+  border-color: #93C5FD;
+  color: #1D4ED8;
+  background: #F0F7FF;
+}
+
+.fidelidade-rodape {
+  margin-top: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.inline-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.inline-add-row input {
+  flex: 1 1 auto;
+  margin-bottom: 0;
+}
+
+.inline-add-row .btn {
+  flex-shrink: 0;
+  min-height: 44px;
+}
+
+.chips-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  min-height: 28px;
+}
+
+.chips-vazio {
+  font-size: 0.82rem;
+}
+
+.chip-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 8px;
+  border: 1px solid #BFDBFE;
+  background: #EFF6FF;
+  color: var(--navy);
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--navy);
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.chip-remove:hover {
+  background: #DBEAFE;
+}
+
+.caixa-despesas-box {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.alerta-sumidos-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-bg);
+}
+
+.alerta-sumidos-bar strong {
+  display: block;
+  color: var(--warn);
+  font-size: 0.92rem;
+  margin-bottom: 2px;
+}
+
+.modal-card-qrcode {
+  max-width: 440px;
+  text-align: center;
+}
+
+.qr-poster-box {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #FFFFFF;
+}
+
+.qr-canvas-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #FFFFFF;
+  margin: 4px auto 10px;
+}
+
+.qr-canvas-wrap canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.qr-url-texto {
+  font-size: 0.78rem;
+  color: var(--text-soft);
+  word-break: break-all;
+}
+
+.modal-actions-wrap {
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+@media (max-width: 640px) {
+  .fidelidade-topo,
+  .alerta-sumidos-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .inline-add-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .modal-actions-wrap .btn {
+    flex: 1 1 46%;
+    min-height: 44px;
+  }
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+  }
+
+  .topbar,
+  .panel-sidebar,
+  .modal-backdrop:not(.aberto),
+  .no-print-qr,
+  #banner-trial-admin,
+  .unit-header-actions {
+    display: none !important;
+  }
+
+  body.imprimindo-qrcode .container,
+  body.imprimindo-qrcode .modal-backdrop:not(#modal-qrcode-loja) {
+    display: none !important;
+  }
+
+  body.imprimindo-qrcode #modal-qrcode-loja {
+    position: static !important;
+    display: block !important;
+    background: #FFFFFF !important;
+    padding: 0 !important;
+  }
+
+  body.imprimindo-qrcode .modal-card-qrcode {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 24px auto !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
