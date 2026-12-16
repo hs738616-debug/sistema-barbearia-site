@@ -18,6 +18,73 @@
 
   const escaparAttr = (texto) => escaparHtml(texto).replace(/'/g, "&#39;");
 
+  function sanitizarUrlHttps(raw, { permitirDataImagem = false } = {}) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    if (/^https:\/\//i.test(s)) return s;
+    if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(s)) return s;
+    if (permitirDataImagem && /^data:image\/(png|jpeg|jpg|webp);base64,[a-z0-9+/=]+$/i.test(s)) {
+      return s;
+    }
+    return "";
+  }
+
+  function iconeSvg(nome, classeExtra = "") {
+    const cls = ["ui-svg-icon", classeExtra].filter(Boolean).join(" ");
+    const base = `class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`;
+    const caminhos = {
+      bell: `<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>`,
+      store: `<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>`,
+      "credit-card": `<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>`,
+      bolt: `<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>`,
+      calendar: `<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>`,
+      scissors: `<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>`,
+      users: `<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>`,
+      search: `<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>`,
+      wallet: `<path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M16 14h.01"/><path d="M4 7V5a2 2 0 0 1 2-2h12"/>`,
+      check: `<polyline points="20 6 9 17 4 12"/>`
+    };
+    return `<svg ${base}>${caminhos[nome] || caminhos.bolt}</svg>`;
+  }
+
+  function skeletonTabelaHtml(colunas = 4, linhas = 3) {
+    const cols = Math.max(1, Number(colunas || 4));
+    const rows = Math.max(1, Number(linhas || 3));
+    return Array.from({ length: rows }, () => {
+      const celulas = Array.from({ length: cols }, (_, idx) =>
+        `<td><span class="skeleton-line ${idx === 0 ? "w-lg" : "w-md"}"></span></td>`
+      ).join("");
+      return `<tr class="skeleton-row" aria-hidden="true">${celulas}</tr>`;
+    }).join("");
+  }
+
+  function skeletonCardsHtml(qtd = 3) {
+    return Array.from({ length: Math.max(1, Number(qtd || 3)) }, () => `
+      <div class="diretorio-card skeleton-card" aria-hidden="true">
+        <div class="diretorio-card-top">
+          <div class="skeleton-avatar"></div>
+          <div style="flex:1;">
+            <span class="skeleton-line w-lg"></span>
+            <span class="skeleton-line w-md" style="margin-top:8px;"></span>
+          </div>
+        </div>
+        <span class="skeleton-line w-sm" style="margin-top:12px;"></span>
+        <span class="skeleton-line w-full" style="height:40px; margin-top:12px; border-radius:10px;"></span>
+      </div>`
+    ).join("");
+  }
+
+  function estadoVazioHtml({ titulo = "Nenhum registro", descricao = "", icone = "calendar", acaoId = "", acaoTexto = "", colspan = 0 } = {}) {
+    const corpo = `
+      <div class="empty-state-box">
+        <div class="empty-state-icon">${iconeSvg(icone, "ui-svg-icon-lg")}</div>
+        <strong class="empty-state-title">${escaparHtml(titulo)}</strong>
+        ${descricao ? `<p class="empty-state-desc">${escaparHtml(descricao)}</p>` : ""}
+        ${acaoId && acaoTexto ? `<button type="button" class="btn btn-sec btn-sm" id="${escaparAttr(acaoId)}">${escaparHtml(acaoTexto)}</button>` : ""}
+      </div>`;
+    return colspan > 0 ? `<tr><td colspan="${Number(colspan)}">${corpo}</td></tr>` : corpo;
+  }
+
   function formatarDataBr(dataStr) {
     if (!dataStr) return "Não definido";
     const partes = String(dataStr).slice(0, 10).split("-");
@@ -324,12 +391,54 @@
   function iniciarPwaSuporte() {
     if (typeof window === "undefined" || typeof document === "undefined") return;
 
+    let avisoAtualizacaoExibido = false;
+    function exibirAvisoAtualizacaoPwa(reg) {
+      if (avisoAtualizacaoExibido || document.getElementById("pwa-update-banner")) return;
+      avisoAtualizacaoExibido = true;
+      const toast = document.createElement("div");
+      toast.id = "pwa-update-banner";
+      toast.className = "pwa-update-toast";
+      toast.setAttribute("role", "status");
+      toast.innerHTML = `
+        <span>Nova versão do sistema disponível.</span>
+        <button type="button" class="btn btn-sm" id="btn-pwa-atualizar-agora">Atualizar agora</button>
+      `;
+      document.body.appendChild(toast);
+      document.getElementById("btn-pwa-atualizar-agora")?.addEventListener("click", () => {
+        if (reg?.waiting) {
+          reg.waiting.postMessage({ type: "SKIP_WAITING" });
+        } else {
+          window.location.reload();
+        }
+      });
+    }
+
     if ("serviceWorker" in navigator) {
+      let recarregandoSw = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (recarregandoSw) return;
+        recarregandoSw = true;
+        window.location.reload();
+      });
+
       window.addEventListener("load", () => {
         navigator.serviceWorker
           .register("./sw.js")
           .then((reg) => {
-            if (reg && typeof reg.update === "function") {
+            if (!reg) return;
+            if (reg.waiting && navigator.serviceWorker.controller) {
+              exibirAvisoAtualizacaoPwa(reg);
+            }
+            reg.addEventListener("updatefound", () => {
+              const novoWorker = reg.installing;
+              if (!novoWorker) return;
+              novoWorker.addEventListener("statechange", () => {
+                if (novoWorker.state === "installed" && navigator.serviceWorker.controller) {
+                  exibirAvisoAtualizacaoPwa(reg);
+                }
+              });
+            });
+            if (typeof reg.update === "function") {
               reg.update().catch(() => {});
             }
           })
@@ -440,6 +549,11 @@
     formatarMoeda,
     escaparHtml,
     escaparAttr,
+    sanitizarUrlHttps,
+    iconeSvg,
+    skeletonTabelaHtml,
+    skeletonCardsHtml,
+    estadoVazioHtml,
     formatarDataBr,
     gerarSlugBase,
     normalizarStatus,
