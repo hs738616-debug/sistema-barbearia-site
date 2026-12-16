@@ -27,7 +27,7 @@
     premium: { codigo: "premium", nome: "Plano Premium", preco_mensal: 89.90 }
   };
 
-  function salvarSessaoBarbearia(dados) {
+  function salvarSessaoBarbearia(dados, persistirLocal = false) {
     const serializado = JSON.stringify({
       email: dados.email,
       lojaId: dados.lojaId,
@@ -36,10 +36,14 @@
       authSupabase: Boolean(dados.authSupabase)
     });
     try {
-      localStorage.setItem(CHAVE_SESSAO_BARBEIRO, serializado);
+      sessionStorage.setItem(CHAVE_SESSAO_BARBEIRO, serializado);
     } catch (_) {}
     try {
-      sessionStorage.setItem(CHAVE_SESSAO_BARBEIRO, serializado);
+      if (persistirLocal) {
+        localStorage.setItem(CHAVE_SESSAO_BARBEIRO, serializado);
+      } else {
+        localStorage.removeItem(CHAVE_SESSAO_BARBEIRO);
+      }
     } catch (_) {}
   }
 
@@ -814,10 +818,10 @@
       const linkAgendamentoAbs = linkPagina("index.html", slug, true);
       const linkAdminRel = linkPagina("admin.html", slug);
 
-      const logoUrl = String(loja.logo_url || "").trim();
-      const logoValida =
-        /^https?:\/\//i.test(logoUrl) ||
-        /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,/i.test(logoUrl);
+      const logoUrl = typeof sanitizarUrlHttps === "function"
+        ? sanitizarUrlHttps(loja.logo_url, { permitirDataImagem: true })
+        : "";
+      const logoValida = Boolean(logoUrl);
       const inicial = escaparHtml((loja.nome || "B").trim().charAt(0).toUpperCase());
       const avatarHtml = logoValida
         ? `<img class="diretorio-avatar" src="${escaparAttr(logoUrl)}" alt="${escaparAttr(loja.nome)}" />`
@@ -866,7 +870,9 @@
     if (!container || typeof window.listarBarbeariasPublicas !== "function") return;
 
     if (btnAtualizar) btnAtualizar.disabled = true;
-    container.innerHTML = `<p class="muted" style="grid-column:1 / -1;">Carregando barbearias ativas...</p>`;
+    container.innerHTML = typeof skeletonCardsHtml === "function"
+      ? skeletonCardsHtml(3)
+      : `<p class="muted" style="grid-column:1 / -1;">Carregando barbearias ativas...</p>`;
 
     try {
       const lista = await window.listarBarbeariasPublicas();
@@ -998,13 +1004,14 @@
         if (sbClient?.auth && typeof sbClient.auth.signInWithPassword === "function") {
           await sbClient.auth.signInWithPassword({ email, password: senha }).catch(() => {});
         }
+        const manterConectado = Boolean($("manter-conectado-acesso")?.checked);
         salvarSessaoBarbearia({
           email,
           lojaId: resRpc.barbearia.id,
           slug: resRpc.barbearia.slug,
           token: resRpc.token || null,
           authSupabase: false
-        });
+        }, manterConectado);
         mostrarOkAcesso(`Bem-vindo! Abrindo o painel de ${resRpc.barbearia.nome}...`);
         window.location.replace(linkPagina("admin.html", resRpc.barbearia.slug));
         return;
@@ -1029,13 +1036,14 @@
               await sbClient.auth.signOut().catch(() => {});
               return mostrarErroAcesso("Esta barbearia encontra-se bloqueada ou cancelada. Contate o suporte da plataforma.");
             }
+            const manterConectado = Boolean($("manter-conectado-acesso")?.checked);
             salvarSessaoBarbearia({
               email,
               lojaId: lojaProp.id,
               slug: lojaProp.slug,
               token: null,
               authSupabase: true
-            });
+            }, manterConectado);
             mostrarOkAcesso(`Bem-vindo! Abrindo o painel de ${lojaProp.nome}...`);
             window.location.replace(linkPagina("admin.html", lojaProp.slug));
             return;
