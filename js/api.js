@@ -1205,8 +1205,11 @@
       }
     }
 
+    const sufixoSeguro = window.crypto?.randomUUID
+      ? window.crypto.randomUUID().slice(0, 8)
+      : Array.from(window.crypto.getRandomValues(new Uint32Array(1)))[0].toString(36);
     const nova = {
-      id: `local-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      id: `local-${Date.now()}-${sufixoSeguro}`,
       barbearia_id: barbeariaId,
       ...payload,
       criado_em: new Date().toISOString()
