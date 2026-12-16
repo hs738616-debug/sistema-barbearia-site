@@ -6,16 +6,16 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="description" content="Cadastre sua barbearia e receba um link de agendamento online para seus clientes." />
   <title>Filiação — Cadastre sua Barbearia</title>
-  <meta name="theme-color" content="#123B70" />
+  <meta name="theme-color" content="#f5f3ee" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="AgendAI" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body class="page-public page-cadastro">
@@ -165,7 +165,7 @@
         <p class="box-aviso hidden" id="aviso-servicos-iniciais"></p>
 
         <div id="bloco-pagamento-aprovacao" class="resumo-box hidden" style="margin-top:12px; margin-bottom:0;">
-          <div style="font-weight:800; color:var(--navy);">Ativar / Antecipar Assinatura via PIX</div>
+          <div style="font-weight:500; color:var(--navy);">Ativar / Antecipar Assinatura via PIX</div>
           <div><strong>Plano Selecionado:</strong> <span id="cadastro-plano-valor">R$ 89,90</span>/mês</div>
           <div><strong>Chave PIX (Telefone):</strong> <span id="cadastro-pix-chave">86981785901</span> • <strong>Recebedor:</strong> <span id="cadastro-pix-recebedor">HENRIQUE THIAGO</span></div>
           <div id="box-pix-automatico" class="pix-qr-box hidden">
@@ -215,7 +215,7 @@
       <label for="busca-barbearias-cadastro">Buscar por nome ou cidade / endereço</label>
       <input id="busca-barbearias-cadastro" type="search" placeholder="Ex.: Barbearia Central, Centro, Teresina..." />
 
-      <div id="contador-barbearias-cadastro" class="muted" style="margin-bottom:10px; font-weight:700;"></div>
+      <div id="contador-barbearias-cadastro" class="muted" style="margin-bottom:10px; font-weight:500;"></div>
 
       <div id="lista-barbearias-cadastro" class="diretorio-grid">
         <p class="muted">Carregando barbearias ativas...</p>
