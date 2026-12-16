@@ -100,7 +100,14 @@
             </td>
           </tr>
         `).join("")
-      : `<tr><td colspan="4" class="muted">Nenhuma despesa lançada neste período.</td></tr>`;
+      : (typeof estadoVazioHtml === "function"
+          ? estadoVazioHtml({
+              colspan: 4,
+              icone: "wallet",
+              titulo: "Nenhuma despesa lançada neste período",
+              descricao: "Registre seus gastos operacionais acima para acompanhar o lucro real."
+            })
+          : `<tr><td colspan="4" class="muted">Nenhuma despesa lançada neste período.</td></tr>`);
   }
 
   async function salvarNovaDespesa({ barbeariaAtual, sessaoToken, aviso, onAtualizar }) {
