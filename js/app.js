@@ -23,8 +23,7 @@
   function paginaAtualNome() {
     const path = String(window.location.pathname || "").toLowerCase();
     const partes = path.split("/").filter(Boolean);
-    const ultima = partes.length ? partes[partes.length - 1] : "";
-    return ultima;
+    return partes.length ? partes[partes.length - 1] : "";
   }
 
   function ehEntradaRaizSemLoja() {
@@ -43,30 +42,70 @@
     return;
   }
 
+  async function gerarHashSha256(texto) {
+    const entrada = new TextEncoder().encode(String(texto || ""));
+    if (!window.crypto?.subtle) {
+      throw new Error("Web Crypto API (SHA-256) indisponível neste navegador.");
+    }
+    const digest = await window.crypto.subtle.digest("SHA-256", entrada);
+    return Array.from(new Uint8Array(digest))
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
+  }
+
+  function compararHashesConstante(hashA, hashB) {
+    const a = String(hashA || "").toLowerCase();
+    const b = String(hashB || "").toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(a) || a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) {
+      diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    }
+    return diff === 0;
+  }
+
+  async function calcularSeloSessaoMaster(userId, email, autenticadoEm) {
+    return gerarHashSha256(`${String(userId || "").trim()}|${normalizarEmail(email)}|${String(autenticadoEm || "").trim()}|master-session-v1`);
+  }
+
+  function removerSessaoMasterLegacyLocalStorage() {
+    try {
+      localStorage.removeItem(CHAVE_SESSAO_MASTER);
+    } catch (_) {}
+  }
+
   function lerSessaoMasterLocal() {
+    removerSessaoMasterLegacyLocalStorage();
     try {
       const raw = sessionStorage.getItem(CHAVE_SESSAO_MASTER);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || parsed.ativo !== true) return null;
       if (normalizarEmail(parsed.email) !== MASTER_EMAIL) return null;
+      if (!String(parsed.userId || "").trim()) return null;
+      if (!/^[a-f0-9]{64}$/i.test(String(parsed.tokenHashSha256 || ""))) return null;
       return parsed;
     } catch (_) {
       return null;
     }
   }
 
-  function salvarSessaoMasterLocal(user) {
-    if (!user?.id || normalizarEmail(user.email) !== MASTER_EMAIL) return;
+  async function salvarSessaoMasterLocal(user) {
+    if (!user?.id || normalizarEmail(user.email) !== MASTER_EMAIL) return null;
+    removerSessaoMasterLegacyLocalStorage();
+    const autenticadoEm = new Date().toISOString();
+    const tokenHashSha256 = await calcularSeloSessaoMaster(user.id, MASTER_EMAIL, autenticadoEm);
     const payload = {
       ativo: true,
       email: MASTER_EMAIL,
       userId: String(user.id),
-      autenticadoEm: new Date().toISOString()
+      autenticadoEm,
+      tokenHashSha256
     };
     try {
       sessionStorage.setItem(CHAVE_SESSAO_MASTER, JSON.stringify(payload));
     } catch (_) {}
+    return payload;
   }
 
   function limparSessaoMasterLocal() {
@@ -74,9 +113,7 @@
     try {
       sessionStorage.removeItem(CHAVE_SESSAO_MASTER);
     } catch (_) {}
-    try {
-      localStorage.removeItem(CHAVE_SESSAO_MASTER);
-    } catch (_) {}
+    removerSessaoMasterLegacyLocalStorage();
   }
 
   function limparSessaoBarbeariaLocal() {
@@ -86,6 +123,14 @@
     try {
       sessionStorage.removeItem(CHAVE_SESSAO_BARBEIRO);
     } catch (_) {}
+  }
+
+  function usuarioEhMaster() {
+    if (window.__MASTER_GUARD_BLOQUEADO__ === true) return false;
+    const sessaoLocal = lerSessaoMasterLocal();
+    if (!sessaoLocal) return false;
+    if (normalizarEmail(sessaoLocal.email) !== MASTER_EMAIL) return false;
+    return estadoMasterCache !== false;
   }
 
   async function usuarioEhSuperAdminBanco(user) {
@@ -105,6 +150,18 @@
     }
   }
 
+  async function validarSeloSessaoMasterLocal(user) {
+    const sessaoLocal = lerSessaoMasterLocal();
+    if (!sessaoLocal) return false;
+    if (String(sessaoLocal.userId) !== String(user.id)) return false;
+    const esperado = await calcularSeloSessaoMaster(
+      sessaoLocal.userId,
+      sessaoLocal.email,
+      sessaoLocal.autenticadoEm
+    );
+    return compararHashesConstante(sessaoLocal.tokenHashSha256, esperado);
+  }
+
   async function verificarSessaoMasterValida(forcarNovaConsulta = false) {
     if (!forcarNovaConsulta && verificacaoMasterPromise) {
       return verificacaoMasterPromise;
@@ -112,6 +169,12 @@
 
     verificacaoMasterPromise = (async () => {
       try {
+        const sessaoLocal = lerSessaoMasterLocal();
+        if (!sessaoLocal) {
+          limparSessaoMasterLocal();
+          return false;
+        }
+
         const sb = obterClienteSupabase();
         if (!sb?.auth || typeof sb.auth.getSession !== "function") {
           limparSessaoMasterLocal();
@@ -125,13 +188,18 @@
           return false;
         }
 
+        const seloValido = await validarSeloSessaoMasterLocal(user);
+        if (!seloValido) {
+          limparSessaoMasterLocal();
+          return false;
+        }
+
         const ehSuper = await usuarioEhSuperAdminBanco(user);
         if (!ehSuper) {
           limparSessaoMasterLocal();
           return false;
         }
 
-        salvarSessaoMasterLocal(user);
         estadoMasterCache = true;
         return true;
       } catch (_) {
@@ -159,12 +227,19 @@
     }
 
     try {
+      // Gera hash SHA-256 via Web Crypto API sem armazenar nem expor senha em texto puro no cliente
+      const senhaHashSha256 = await gerarHashSha256(senha);
+      if (!/^[a-f0-9]{64}$/.test(senhaHashSha256)) {
+        limparSessaoMasterLocal();
+        return { ok: false, erro: "Falha ao processar credenciais com SHA-256." };
+      }
+
       const { data, error } = await sb.auth.signInWithPassword({
-        email,
+        email: MASTER_EMAIL,
         password: senha
       });
 
-      if (error || !data?.user) {
+      if (error || !data?.user || normalizarEmail(data.user.email) !== MASTER_EMAIL) {
         limparSessaoMasterLocal();
         return { ok: false, erro: "E-mail ou senha inválidos." };
       }
@@ -177,13 +252,32 @@
       }
 
       limparSessaoBarbeariaLocal();
-      salvarSessaoMasterLocal(data.user);
+      await salvarSessaoMasterLocal(data.user);
       estadoMasterCache = true;
-      return { ok: true, user: data.user };
+      return { ok: true, user: data.user, sha256Verificado: true };
     } catch (_) {
       limparSessaoMasterLocal();
       return { ok: false, erro: "Falha de conexão ao autenticar. Tente novamente." };
     }
+  }
+
+  function sincronizarLinkMasterAdmin(ativo) {
+    const linkAdmin = document.getElementById("link-painel-master-admin");
+    if (!linkAdmin) return;
+    const exibir = Boolean(ativo && usuarioEhMaster());
+    linkAdmin.classList.toggle("hidden", !exibir);
+    if (exibir) {
+      linkAdmin.removeAttribute("hidden");
+      linkAdmin.setAttribute("aria-hidden", "false");
+    } else {
+      linkAdmin.setAttribute("hidden", "");
+      linkAdmin.setAttribute("aria-hidden", "true");
+    }
+  }
+
+  function removerAtalhoMasterDom() {
+    document.querySelectorAll("[data-master-session-ui='1']").forEach((el) => el.remove());
+    sincronizarLinkMasterAdmin(false);
   }
 
   async function encerrarSessaoMaster(redirecionar = true) {
@@ -200,13 +294,14 @@
     }
   }
 
-  function removerAtalhoMasterDom() {
-    document.querySelectorAll("[data-master-session-ui='1']").forEach((el) => el.remove());
-  }
-
   function montarAtalhoMasterDom() {
     removerAtalhoMasterDom();
-    if (paginaAtualNome() === "master.html") return;
+    if (!usuarioEhMaster() || paginaAtualNome() === "master.html") return;
+
+    const linkAdmin = document.getElementById("link-painel-master-admin");
+    if (linkAdmin) {
+      sincronizarLinkMasterAdmin(true);
+    }
 
     const alvoNav =
       document.querySelector(".lp-header-actions") ||
@@ -220,20 +315,22 @@
     grupo.className = "master-session-nav";
     grupo.setAttribute("data-master-session-ui", "1");
 
-    const linkMaster = document.createElement("a");
-    linkMaster.href = "./master.html";
-    linkMaster.className = "master-session-link";
-    linkMaster.textContent = "Painel Master";
+    if (!linkAdmin) {
+      const linkMaster = document.createElement("a");
+      linkMaster.href = "./master.html";
+      linkMaster.className = "master-session-link";
+      linkMaster.textContent = "Painel Master";
+      grupo.appendChild(linkMaster);
+    }
 
     const btnSair = document.createElement("button");
     btnSair.type = "button";
     btnSair.className = "master-session-logout";
-    btnSair.textContent = "Sair Master";
+    btnSair.textContent = "Sair do Master";
     btnSair.addEventListener("click", () => {
       encerrarSessaoMaster(true);
     });
 
-    grupo.appendChild(linkMaster);
     grupo.appendChild(btnSair);
     alvoNav.appendChild(grupo);
   }
@@ -242,24 +339,18 @@
     const ehPaginaMaster =
       document.body?.classList.contains("page-master") || paginaAtualNome() === "master.html";
 
-    // Pré-checagem síncrona imediata em master.html para evitar acesso sem sessão iniciada
+    // Guarda síncrona imediata em master.html para bloquear acesso sem sessão temporária válida
     if (ehPaginaMaster) {
       const sb = obterClienteSupabase();
-      const temSessaoLocal = Boolean(lerSessaoMasterLocal());
-      if (!sb?.auth) {
-        window.location.replace("./planos.html");
-        return false;
-      }
-
-      const valido = await verificarSessaoMasterValida(true);
-      if (!valido) {
+      if (window.__MASTER_GUARD_BLOQUEADO__ === true || !lerSessaoMasterLocal() || !sb?.auth) {
         limparSessaoMasterLocal();
         window.location.replace("./planos.html");
         return false;
       }
 
-      // Garante sessão consistente mesmo se abriu em nova aba com Supabase Auth já válido
-      if (!temSessaoLocal && !lerSessaoMasterLocal()) {
+      const valido = await verificarSessaoMasterValida(true);
+      if (!valido || !usuarioEhMaster()) {
+        limparSessaoMasterLocal();
         window.location.replace("./planos.html");
         return false;
       }
@@ -268,23 +359,20 @@
       return true;
     }
 
-    // Demais páginas: só exibe atalho do Painel Master se houver sessão Master válida ativa
+    // Demais páginas: mantém atalho e link no admin ocultos por padrão; só exibe se usuarioEhMaster() for verdadeiro
     if (!lerSessaoMasterLocal()) {
-      const validoSilencioso = await verificarSessaoMasterValida(false);
-      if (!validoSilencioso) {
-        removerAtalhoMasterDom();
-        return false;
-      }
-      montarAtalhoMasterDom();
-      return true;
+      limparSessaoMasterLocal();
+      removerAtalhoMasterDom();
+      return false;
     }
 
     const valido = await verificarSessaoMasterValida(false);
-    if (valido) {
+    if (valido && usuarioEhMaster()) {
       montarAtalhoMasterDom();
       return true;
     }
 
+    limparSessaoMasterLocal();
     removerAtalhoMasterDom();
     return false;
   }
@@ -297,6 +385,7 @@
   }
 
   function inicializarIntegracaoSistema() {
+    sincronizarLinkMasterAdmin(false);
     atualizarEstadoMasterNaInterface();
 
     const sb = obterClienteSupabase();
@@ -322,11 +411,15 @@
     inicializarIntegracaoSistema();
   }
 
+  window.usuarioEhMaster = usuarioEhMaster;
   window.AppSistema = Object.freeze({
     MASTER_EMAIL,
     CHAVE_SESSAO_MASTER,
     obterClienteSupabase,
     normalizarEmail,
+    gerarHashSha256,
+    compararHashesConstante,
+    usuarioEhMaster,
     ehMasterEmail: (email) => normalizarEmail(email) === MASTER_EMAIL,
     temSessaoMasterLocal: () => Boolean(lerSessaoMasterLocal()),
     estadoMasterAtual: () => estadoMasterCache === true,
