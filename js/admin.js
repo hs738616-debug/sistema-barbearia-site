@@ -153,7 +153,7 @@
     } else if (autenticado && trocarSenha) {
       if (tituloTroca) tituloTroca.textContent = "Alterar Senha de Acesso";
       $("descricao-troca-senha").textContent = obrigatoria
-        ? "Você entrou com a senha provisória autorizada pelo Master. Defina sua nova senha para liberar o painel."
+        ? "Você entrou com a senha provisória enviada pelo suporte. Defina sua nova senha para liberar o painel."
         : "Altere a senha de acesso desta barbearia quando desejar.";
     }
   }
@@ -175,7 +175,7 @@
         ? "Informe o e-mail cadastrado da barbearia para receber um link de redefinição de senha diretamente na sua caixa de entrada."
         : slugParam
           ? `Entre com o e-mail cadastrado e a senha da barbearia vinculada ao identificador "${slugParam}".`
-          : "Entre com o e-mail cadastrado e a senha (ou senha provisória autorizada pelo Master) da barbearia vinculada a este link.";
+          : "Entre com o e-mail cadastrado e a senha (ou senha provisória enviada pelo suporte) da barbearia vinculada a este link.";
     }
 
     if (mostrar) {
@@ -1829,6 +1829,9 @@
 
     if (!email || !emailValido(email)) return aviso.erro("Informe um e-mail válido.");
     if (!senha) return aviso.erro("Informe sua senha ou senha provisória.");
+    if (window.AppSistema?.ehMasterEmail(email)) {
+      return aviso.erro("E-mail ou senha inválidos para esta barbearia.");
+    }
 
     const btn = $("btn-entrar-admin");
     const textoOriginalBtn = btn.textContent || "Entrar no Painel";
@@ -1897,7 +1900,7 @@
             ["cancelado", "cancelada", "suspenso", "bloqueado"].includes(stAss);
           if (bloqueadaOuCancelada) {
             await sbClient.auth.signOut().catch(() => {});
-            return aviso.erro("Esta barbearia encontra-se bloqueada ou cancelada. Contate o suporte Master.");
+            return aviso.erro("Esta barbearia encontra-se bloqueada ou cancelada. Contate o suporte da plataforma.");
           }
 
           barbeariaAtual = lojaProp;
