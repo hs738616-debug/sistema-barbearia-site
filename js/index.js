@@ -53,16 +53,17 @@
   }
 
   function urlExternaSegura(raw) {
+    if (typeof sanitizarUrlHttps === "function") {
+      return sanitizarUrlHttps(raw, { permitirDataImagem: false });
+    }
     const s = String(raw || "").trim();
-    if (!s) return "";
-    if (/^https?:\/\//i.test(s)) return s;
-    return "";
+    return /^https:\/\//i.test(s) ? s : "";
   }
 
   function urlInstagramSegura(raw) {
     const s = String(raw || "").trim();
     if (!s) return "";
-    if (/^https?:\/\//i.test(s)) return s;
+    if (/^https?:\/\//i.test(s)) return urlExternaSegura(s);
     const handle = s.replace(/^@+/, "").replace(/[^a-zA-Z0-9._]/g, "");
     return handle ? `https://instagram.com/${handle}` : "";
   }
@@ -79,9 +80,10 @@
     }
 
     const ehPremium = typeof planoDaLoja === "function" ? planoDaLoja(loja) === "premium" : String(loja.plano || "").toLowerCase() === "premium";
-    const logoUrl = ehPremium ? String(loja.logo_url || "").trim() : "";
-    const valido = /^https?:\/\//i.test(logoUrl) || /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,/i.test(logoUrl);
-    if (valido) {
+    const logoUrl = ehPremium && typeof sanitizarUrlHttps === "function"
+      ? sanitizarUrlHttps(loja.logo_url, { permitirDataImagem: true })
+      : "";
+    if (logoUrl) {
       imgEl.src = logoUrl;
       imgEl.alt = `Logo de ${loja.nome}`;
       imgEl.classList.remove("hidden");
@@ -164,33 +166,58 @@
     $("loja-nome").textContent = titulo;
     $("loja-info").textContent = info;
     $("box-form").classList.add("hidden");
+    $("barra-resumo-mobile")?.classList.add("hidden");
     $("box-bloqueio").classList.remove("hidden");
     $("motivo-bloqueio").textContent = motivo;
   }
 
   function renderizarDiretorioLojas() {
     const container = $("lista-diretorio-lojas");
+    const contador = $("contador-diretorio-lojas");
     if (!container) return;
 
-    const ordenadas = [...(diretorioLojas || [])].sort((a, b) => {
-      const aPrem = String(a?.plano || "").toLowerCase() === "premium" ? 0 : 1;
-      const bPrem = String(b?.plano || "").toLowerCase() === "premium" ? 0 : 1;
-      if (aPrem !== bPrem) return aPrem - bPrem;
-      return String(a?.nome || "").localeCompare(String(b?.nome || ""), "pt-BR");
-    });
+    const termo = String($("busca-diretorio-lojas")?.value || "").trim().toLowerCase();
+    const ordenadas = [...(diretorioLojas || [])]
+      .filter((loja) => {
+        if (!termo) return true;
+        const alvo = `${loja?.nome || ""} ${loja?.endereco || ""} ${loja?.slug || ""}`.toLowerCase();
+        return alvo.includes(termo);
+      })
+      .sort((a, b) => {
+        const aPrem = String(a?.plano || "").toLowerCase() === "premium" ? 0 : 1;
+        const bPrem = String(b?.plano || "").toLowerCase() === "premium" ? 0 : 1;
+        if (aPrem !== bPrem) return aPrem - bPrem;
+        return String(a?.nome || "").localeCompare(String(b?.nome || ""), "pt-BR");
+      });
+
+    if (contador) {
+      const total = Array.isArray(diretorioLojas) ? diretorioLojas.length : 0;
+      contador.textContent = total
+        ? `${ordenadas.length} de ${total} barbearia(s) disponível(is)`
+        : "";
+    }
 
     if (!ordenadas.length) {
-      container.innerHTML = `<p class="muted" style="grid-column:1 / -1;">Nenhuma barbearia ativa encontrada no momento.</p>`;
+      container.innerHTML = `<div style="grid-column:1 / -1;">${
+        typeof estadoVazioHtml === "function"
+          ? estadoVazioHtml({
+              icone: "search",
+              titulo: termo ? "Nenhuma barbearia encontrada" : "Nenhuma barbearia ativa no momento",
+              descricao: termo ? "Tente buscar por outro nome, bairro ou cidade." : "Cadastre sua barbearia em Planos para começar com 7 dias grátis."
+            })
+          : `<p class="muted">Nenhuma barbearia ativa encontrada no momento.</p>`
+      }</div>`;
       return;
     }
 
     container.innerHTML = ordenadas.map((loja) => {
       const linkLoja = linkPagina("index.html", loja.slug);
       const ehPremium = typeof planoDaLoja === "function" ? planoDaLoja(loja) === "premium" : String(loja.plano || "").toLowerCase() === "premium";
-      const logoUrl = ehPremium ? String(loja.logo_url || "").trim() : "";
-      const logoValida = /^https?:\/\//i.test(logoUrl) || /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,/i.test(logoUrl);
+      const logoUrl = ehPremium && typeof sanitizarUrlHttps === "function"
+        ? sanitizarUrlHttps(loja.logo_url, { permitirDataImagem: true })
+        : "";
       const inicial = escaparHtml((loja.nome || "B").trim().charAt(0).toUpperCase());
-      const avatarHtml = logoValida
+      const avatarHtml = logoUrl
         ? `<img class="diretorio-avatar" src="${escaparAttr(logoUrl)}" alt="${escaparAttr(loja.nome)}" />`
         : `<div class="diretorio-avatar diretorio-avatar-fallback" aria-hidden="true">${inicial}</div>`;
 
@@ -236,6 +263,7 @@
     $("nav-inicio")?.classList.add("hidden");
     $("box-link-individual")?.classList.add("hidden");
     $("box-perfil-loja-detalhes")?.classList.add("hidden");
+    $("barra-resumo-mobile")?.classList.add("hidden");
     renderizarLogoBarbearia(null);
 
     $("box-form")?.classList.add("hidden");
@@ -244,7 +272,11 @@
     $("secao-diretorio-lojas")?.classList.remove("hidden");
 
     const lista = $("lista-diretorio-lojas");
-    if (lista) lista.innerHTML = `<p class="muted">Carregando barbearias disponíveis...</p>`;
+    if (lista) {
+      lista.innerHTML = typeof skeletonCardsHtml === "function"
+        ? skeletonCardsHtml(3)
+        : `<p class="muted">Carregando barbearias disponíveis...</p>`;
+    }
 
     try {
       diretorioLojas = await listarBarbeariasPublicas();
@@ -464,11 +496,72 @@
     });
   }
 
+  function atualizarPassosEResumoMobile() {
+    const servNome = String($("servico")?.value || "").trim();
+    const barbEl = $("barbeiro-agendamento");
+    const temBarbSelect = barbEl && !$("box-barbeiro-agendamento")?.classList.contains("hidden");
+    const barbTexto = temBarbSelect ? (barbEl.selectedOptions?.[0]?.textContent?.split(" — ")[0] || "Qualquer") : "Disponível";
+    const dataIso = String($("data")?.value || "").trim();
+    const horaVal = String($("hora")?.value || "").trim();
+    const telVal = String($("cliente-telefone")?.value || "").trim();
+    const nomeVal = String($("cliente-nome")?.value || "").trim();
+
+    const passo1Ok = Boolean(servNome);
+    const passo2Ok = passo1Ok && (!temBarbSelect || Boolean(barbEl.value !== undefined));
+    const passo3Ok = Boolean(dataIso && horaVal);
+    const passo4Ok = limparTelefone(telVal).length >= 8 && nomeVal.length >= 2;
+
+    let passoAtual = 1;
+    if (passo1Ok && !passo3Ok) passoAtual = 3;
+    if (passo1Ok && passo3Ok && !passo4Ok) passoAtual = 4;
+    if (passo1Ok && passo3Ok && passo4Ok) passoAtual = 4;
+
+    document.querySelectorAll("#agendamento-passos .booking-step").forEach((li) => {
+      const n = Number(li.getAttribute("data-step") || 0);
+      const concluido =
+        (n === 1 && passo1Ok) ||
+        (n === 2 && passo1Ok && passo2Ok) ||
+        (n === 3 && passo3Ok) ||
+        (n === 4 && passo4Ok);
+      li.classList.toggle("concluido", concluido);
+      li.classList.toggle("ativo", n === passoAtual && !concluido);
+    });
+
+    const barra = $("barra-resumo-mobile");
+    if (!barra) return;
+    const exibirBarra = !emModoDiretorio && !linkInvalido && !$("box-form")?.classList.contains("hidden");
+    barra.classList.toggle("hidden", !exibirBarra);
+    if (!exibirBarra) return;
+
+    const itemSrv = servicosCarregadosDaLoja.find((s) => s.nome.toLowerCase() === servNome.toLowerCase());
+    const precoTxt = itemSrv ? ` · R$ ${formatarMoeda(itemSrv.valor ?? itemSrv.preco ?? 0)}` : "";
+
+    if ($("mobile-resumo-servico")) {
+      $("mobile-resumo-servico").textContent = servNome ? `${servNome}${precoTxt}` : "1. Escolha um serviço";
+    }
+    if ($("mobile-resumo-detalhe")) {
+      if (dataIso && horaVal) {
+        $("mobile-resumo-detalhe").textContent = `${formatarDataBr(dataIso)} às ${horaVal} · ${barbTexto}`;
+      } else if (dataIso) {
+        $("mobile-resumo-detalhe").textContent = `${formatarDataBr(dataIso)} · Selecione um horário`;
+      } else {
+        $("mobile-resumo-detalhe").textContent = "Selecione data e horário disponíveis";
+      }
+    }
+    const btnResumo = $("btn-resumo-mobile-acao");
+    if (btnResumo) {
+      btnResumo.textContent = (passo1Ok && passo3Ok && passo4Ok)
+        ? (agendamentoEmRemarcacao ? "Remarcar" : "Confirmar")
+        : (!passo1Ok ? "Ver serviços" : (!passo3Ok ? "Ver horários" : "Finalizar"));
+    }
+  }
+
   function selecionarHora(hora) {
     $("hora").value = hora;
     document.querySelectorAll("#tabela-horarios-body .hora-btn[data-hora]").forEach((btn) => {
       btn.classList.toggle("selecionada", btn.dataset.hora === hora);
     });
+    atualizarPassosEResumoMobile();
   }
 
   function renderizarTabelaHorarios(disponiveis, forcarReset = false) {
@@ -482,7 +575,15 @@
 
     if (forcarReset || !disponiveis.includes(inputHora.value)) inputHora.value = "";
     if (!disponiveis.length) {
-      tbody.innerHTML = `<tr><td colspan="3" class="muted">Sem horários disponíveis nesta data. Escolha outro dia ou outro profissional.</td></tr>`;
+      tbody.innerHTML = typeof estadoVazioHtml === "function"
+        ? estadoVazioHtml({
+            colspan: 3,
+            icone: "calendar",
+            titulo: "Nenhum horário livre nesta data",
+            descricao: "Escolha outro dia ou altere o barbeiro selecionado."
+          })
+        : `<tr><td colspan="3" class="muted">Sem horários disponíveis nesta data. Escolha outro dia ou outro profissional.</td></tr>`;
+      atualizarPassosEResumoMobile();
       return;
     }
 
@@ -495,12 +596,14 @@
           <td><button type="button" class="hora-btn${ativa}" data-hora="${hora}">Escolher ${hora}</button></td>
         </tr>`;
     }).join("");
+    atualizarPassosEResumoMobile();
   }
 
   function mensagemNaGrade(texto) {
     $("hora").value = "";
     ultimaAssinaturaGrade = "";
     $("tabela-horarios-body").innerHTML = `<tr><td colspan="3" class="muted">${escaparHtml(texto)}</td></tr>`;
+    atualizarPassosEResumoMobile();
   }
 
   async function carregarTabelaHorarios(forcarReset = false) {
@@ -524,7 +627,9 @@
       }
 
       if (!ultimaAssinaturaGrade) {
-        $("tabela-horarios-body").innerHTML = `<tr><td colspan="3" class="muted">Verificando disponibilidade...</td></tr>`;
+        $("tabela-horarios-body").innerHTML = typeof skeletonTabelaHtml === "function"
+          ? skeletonTabelaHtml(3, 4)
+          : `<tr><td colspan="3" class="muted">Verificando disponibilidade...</td></tr>`;
       }
 
       const barbeiroId = $("barbeiro-agendamento")?.value || null;
@@ -1153,14 +1258,45 @@
     carregarTabelaHorarios(true);
   });
 
+  $("busca-diretorio-lojas")?.addEventListener("input", renderizarDiretorioLojas);
+
   $("cliente-telefone").addEventListener("blur", (e) => carregarHistoricoCliente(e.target.value, false));
+  $("cliente-telefone").addEventListener("input", atualizarPassosEResumoMobile);
+  $("cliente-nome").addEventListener("input", atualizarPassosEResumoMobile);
   $("btn-ver-historico-cliente").addEventListener("click", () => carregarHistoricoCliente($("cliente-telefone").value, true));
   $("servico").addEventListener("change", () => {
     atualizarDestaqueTabelaPrecos();
+    atualizarPassosEResumoMobile();
     carregarTabelaHorarios(true);
   });
-  $("barbeiro-agendamento")?.addEventListener("change", () => carregarTabelaHorarios(true));
+  $("barbeiro-agendamento")?.addEventListener("change", () => {
+    atualizarPassosEResumoMobile();
+    carregarTabelaHorarios(true);
+  });
   ["change", "input", "blur"].forEach((ev) => $("data").addEventListener(ev, aoAlterarData));
+
+  $("btn-resumo-mobile-acao")?.addEventListener("click", () => {
+    const servNome = String($("servico")?.value || "").trim();
+    const horaVal = String($("hora")?.value || "").trim();
+    const telVal = limparTelefone($("cliente-telefone")?.value);
+    const nomeVal = String($("cliente-nome")?.value || "").trim();
+    if (!servNome) {
+      $("servico")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      $("servico")?.focus();
+      return;
+    }
+    if (!horaVal) {
+      $("tabela-horarios-body")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (telVal.length < 8 || nomeVal.length < 2) {
+      $("cliente-telefone")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (telVal.length < 8) $("cliente-telefone")?.focus();
+      else $("cliente-nome")?.focus();
+      return;
+    }
+    $("form-agendamento")?.requestSubmit?.() || $("btn-submit")?.click();
+  });
 
   $("tabela-horarios-body").addEventListener("click", (e) => {
     const btn = e.target.closest(".hora-btn[data-hora]");
@@ -1205,5 +1341,5 @@
   setInterval(cicloTempoRealBrasilia, 15000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) cicloTempoRealBrasilia(); });
 
-  carregarLoja();
+  carregarLoja().then(() => atualizarPassosEResumoMobile());
 })();
