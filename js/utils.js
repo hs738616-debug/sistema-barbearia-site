@@ -326,7 +326,14 @@
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker
+          .register("./sw.js")
+          .then((reg) => {
+            if (reg && typeof reg.update === "function") {
+              reg.update().catch(() => {});
+            }
+          })
+          .catch(() => {});
       });
     }
 
@@ -356,7 +363,8 @@
       document.querySelector(".topbar .nav-group") ||
       document.querySelector(".topbar .actions") ||
       document.getElementById("nav-barbearia") ||
-      document.querySelector(".page-cadastro .card");
+      document.querySelector(".page-cadastro .card") ||
+      document.querySelector(".lp-header-actions");
 
     if (!containerNav) return;
 
