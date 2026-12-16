@@ -16,13 +16,32 @@
   let cadastroEmMonitoramento = null;
   let tentativasMonitoramentoPix = 0;
   let barbeariasCadastradasLista = [];
-  const planoUrlParam = String(new URLSearchParams(window.location.search).get("plano") || "").toLowerCase().trim();
+  let autenticandoAcesso = false;
+  const CHAVE_SESSAO_BARBEIRO = "barbearia_admin_sessao_v1";
+  const urlParamsAtual = new URLSearchParams(window.location.search);
+  const planoUrlParam = String(urlParamsAtual.get("plano") || "").toLowerCase().trim();
   const temParametroPlanoUrl = planoUrlParam === "basico" || planoUrlParam === "premium";
   let planoSelecionado = planoUrlParam === "basico" ? "basico" : "premium";
   let planosConfigMapa = {
     basico: { codigo: "basico", nome: "Plano Básico", preco_mensal: 59.90 },
     premium: { codigo: "premium", nome: "Plano Premium", preco_mensal: 89.90 }
   };
+
+  function salvarSessaoBarbearia(dados) {
+    const serializado = JSON.stringify({
+      email: dados.email,
+      lojaId: dados.lojaId,
+      slug: dados.slug,
+      token: dados.token || null,
+      authSupabase: Boolean(dados.authSupabase)
+    });
+    try {
+      localStorage.setItem(CHAVE_SESSAO_BARBEIRO, serializado);
+    } catch (_) {}
+    try {
+      sessionStorage.setItem(CHAVE_SESSAO_BARBEIRO, serializado);
+    } catch (_) {}
+  }
 
   function normalizarEmail(email) {
     return String(email || "").trim().toLowerCase();
@@ -497,7 +516,7 @@
       const precoPlano = Number(registro?.valor_mensalidade ?? planosConfigMapa[planoCod]?.preco_mensal ?? 89.90);
       if (avisoMaster) {
         avisoMaster.textContent =
-          "Cadastro pendente de pagamento e aprovação no painel Master. Após a liberação, seus links individuais serão liberados.";
+          "Cadastro pendente de pagamento e liberação da plataforma. Após a confirmação, seus links individuais serão liberados.";
       }
       if ($("cadastro-plano-valor")) $("cadastro-plano-valor").textContent = `${planoNome} — R$ ${formatarMoeda(precoPlano)}`;
       if ($("cadastro-pix-chave")) $("cadastro-pix-chave").textContent = PLANO?.pixChave || "-";
@@ -883,6 +902,176 @@
     }
   });
 
+  function alternarModoCadastroAcesso(modo) {
+    const ehAcesso = modo === "acesso";
+    const tabCad = $("tab-cadastro-barbearia");
+    const tabAcesso = $("tab-acesso-painel");
+    const painelCad = $("painel-cadastro-barbearia");
+    const painelAcesso = $("painel-acesso-unificado");
+
+    tabCad?.classList.toggle("ativo", !ehAcesso);
+    tabCad?.setAttribute("aria-selected", !ehAcesso ? "true" : "false");
+    tabAcesso?.classList.toggle("ativo", ehAcesso);
+    tabAcesso?.setAttribute("aria-selected", ehAcesso ? "true" : "false");
+
+    painelCad?.classList.toggle("hidden", ehAcesso);
+    painelAcesso?.classList.toggle("hidden", !ehAcesso);
+
+    if (ehAcesso) {
+      setTimeout(() => $("acesso-email")?.focus(), 40);
+    }
+  }
+
+  function mostrarErroAcesso(msg) {
+    const errBox = $("erro-acesso-unificado");
+    const okBox = $("ok-acesso-unificado");
+    if (okBox) {
+      okBox.textContent = "";
+      okBox.classList.add("hidden");
+    }
+    if (errBox) {
+      errBox.textContent = msg;
+      errBox.classList.remove("hidden");
+    }
+  }
+
+  function mostrarOkAcesso(msg) {
+    const errBox = $("erro-acesso-unificado");
+    const okBox = $("ok-acesso-unificado");
+    if (errBox) {
+      errBox.textContent = "";
+      errBox.classList.add("hidden");
+    }
+    if (okBox) {
+      okBox.textContent = msg;
+      okBox.classList.remove("hidden");
+    }
+  }
+
+  function limparMensagensAcesso() {
+    $("erro-acesso-unificado")?.classList.add("hidden");
+    $("ok-acesso-unificado")?.classList.add("hidden");
+  }
+
+  async function realizarAcessoUnificado(e) {
+    e.preventDefault();
+    if (autenticandoAcesso) return;
+    limparMensagensAcesso();
+
+    const email = normalizarEmail($("acesso-email")?.value);
+    const senha = String($("acesso-senha")?.value || "");
+
+    if (!email || !emailValido(email)) {
+      return mostrarErroAcesso("Informe um e-mail válido.");
+    }
+    if (!senha) {
+      return mostrarErroAcesso("Informe sua senha.");
+    }
+
+    const btn = $("btn-entrar-acesso");
+    const textoOriginal = btn?.textContent || "Entrar no Painel";
+    autenticandoAcesso = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Autenticando...";
+    }
+
+    try {
+      // 1) Reconhecimento exclusivo do acesso Master
+      if (window.AppSistema?.ehMasterEmail(email)) {
+        const resMaster = await window.AppSistema.autenticarMaster(email, senha);
+        if (!resMaster?.ok) {
+          return mostrarErroAcesso(resMaster?.erro || "E-mail ou senha inválidos.");
+        }
+        mostrarOkAcesso("Acesso confirmado. Redirecionando...");
+        window.location.replace("./master.html");
+        return;
+      }
+
+      // 2) Acesso padrão de barbearia (RPC + fallback Supabase Auth)
+      const sbClient = obterClienteSupabase();
+      const resRpc = typeof window.autenticarBarbeariaRpc === "function"
+        ? await window.autenticarBarbeariaRpc("", email, senha)
+        : null;
+
+      if (resRpc?.ok && resRpc?.barbearia) {
+        if (sbClient?.auth && typeof sbClient.auth.signInWithPassword === "function") {
+          await sbClient.auth.signInWithPassword({ email, password: senha }).catch(() => {});
+        }
+        salvarSessaoBarbearia({
+          email,
+          lojaId: resRpc.barbearia.id,
+          slug: resRpc.barbearia.slug,
+          token: resRpc.token || null,
+          authSupabase: false
+        });
+        mostrarOkAcesso(`Bem-vindo! Abrindo o painel de ${resRpc.barbearia.nome}...`);
+        window.location.replace(linkPagina("admin.html", resRpc.barbearia.slug));
+        return;
+      }
+
+      if (sbClient?.auth && typeof sbClient.auth.signInWithPassword === "function") {
+        const { data: authData, error: authErr } = await sbClient.auth.signInWithPassword({
+          email,
+          password: senha
+        });
+        if (!authErr && authData?.user) {
+          const lojaProp = typeof window.buscarBarbeariaPropriaSupabase === "function"
+            ? await window.buscarBarbeariaPropriaSupabase(email, "")
+            : null;
+          if (lojaProp) {
+            const stLoja = String(lojaProp.status || "").toLowerCase().trim();
+            const stAss = String(lojaProp.status_assinatura || "").toLowerCase().trim();
+            const bloqueada =
+              ["cancelada", "cancelado", "bloqueada", "bloqueado", "suspensa", "suspenso"].includes(stLoja) ||
+              ["cancelado", "cancelada", "suspenso", "bloqueado"].includes(stAss);
+            if (bloqueada) {
+              await sbClient.auth.signOut().catch(() => {});
+              return mostrarErroAcesso("Esta barbearia encontra-se bloqueada ou cancelada. Contate o suporte da plataforma.");
+            }
+            salvarSessaoBarbearia({
+              email,
+              lojaId: lojaProp.id,
+              slug: lojaProp.slug,
+              token: null,
+              authSupabase: true
+            });
+            mostrarOkAcesso(`Bem-vindo! Abrindo o painel de ${lojaProp.nome}...`);
+            window.location.replace(linkPagina("admin.html", lojaProp.slug));
+            return;
+          }
+          await sbClient.auth.signOut().catch(() => {});
+        }
+      }
+
+      mostrarErroAcesso(resRpc?.erro || "E-mail ou senha inválidos.");
+    } catch (_) {
+      mostrarErroAcesso("Falha de conexão ao autenticar. Tente novamente.");
+    } finally {
+      autenticandoAcesso = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = textoOriginal;
+      }
+    }
+  }
+
+  $("tab-cadastro-barbearia")?.addEventListener("click", () => alternarModoCadastroAcesso("cadastro"));
+  $("tab-acesso-painel")?.addEventListener("click", () => alternarModoCadastroAcesso("acesso"));
+  $("form-acesso-unificado")?.addEventListener("submit", realizarAcessoUnificado);
+
+  function sincronizarModoPelaUrl() {
+    const modoParam = String(new URLSearchParams(window.location.search).get("modo") || "").toLowerCase().trim();
+    const hash = String(window.location.hash || "").toLowerCase();
+    if (!temParametroPlanoUrl && (hash === "#acesso" || modoParam === "acesso")) {
+      alternarModoCadastroAcesso("acesso");
+    } else if (temParametroPlanoUrl || hash === "#cadastro") {
+      alternarModoCadastroAcesso("cadastro");
+    }
+  }
+
+  window.addEventListener("hashchange", sincronizarModoPelaUrl);
+
   const sbAuth = obterClienteSupabase();
   if (sbAuth?.auth?.onAuthStateChange) {
     sbAuth.auth.onAuthStateChange(() => {
@@ -894,6 +1083,7 @@
   sincronizarSessaoAuthEmail();
   atualizarPrevia();
   carregarBarbeariasCadastradas();
+  sincronizarModoPelaUrl();
 
   if (temParametroPlanoUrl) {
     setTimeout(() => {
