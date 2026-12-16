@@ -301,6 +301,7 @@
 
   async function usuarioEhSuperAdmin(user) {
     if (!user?.id || !window.db || typeof db.from !== "function") return false;
+    if (window.AppSistema && !window.AppSistema.ehMasterEmail(user.email)) return false;
 
     try {
       const { data, error } = await db
@@ -351,12 +352,11 @@
 
   function alternarVisibilidadeMaster(autenticado) {
     masterAutorizado = Boolean(autenticado);
+    document.body?.classList.toggle("master-autorizado", masterAutorizado);
     const painelConteudo = document.getElementById("painel-master-conteudo") || document.querySelector("main");
-    const loginBox = document.getElementById("login-master-box");
     const novaSenhaBox = document.getElementById("secao-nova-senha-master");
 
     if (painelConteudo) painelConteudo.style.display = masterAutorizado ? "" : "none";
-    if (loginBox) loginBox.style.display = (masterAutorizado || emModoRecuperacaoMaster) ? "none" : "";
     if (novaSenhaBox) novaSenhaBox.classList.toggle("hidden", !emModoRecuperacaoMaster || masterAutorizado);
     if ($("btn-sair-master")) $("btn-sair-master").style.display = masterAutorizado ? "" : "none";
     if (!masterAutorizado) {
@@ -377,10 +377,39 @@
 
     verificacaoEmAndamento = (async () => {
       try {
-        if (!window.db || !db.auth) {
+        if (
+          window.__MASTER_GUARD_BLOQUEADO__ === true ||
+          (typeof window.usuarioEhMaster === "function" && !window.usuarioEhMaster()) ||
+          !window.db ||
+          !db.auth
+        ) {
           usuarioMasterAtual = null;
           alternarVisibilidadeMaster(false);
-          aviso.erro("Cliente de autenticação do Supabase não encontrado.");
+          window.location.replace("./planos.html");
+          return false;
+        }
+
+        const { data: { session }, error } = await db.auth.getSession();
+        if (error || !session?.user) {
+          usuarioMasterAtual = null;
+          alternarVisibilidadeMaster(false);
+          window.location.replace("./planos.html");
+          return false;
+        }
+
+        const valido = window.AppSistema
+          ? await window.AppSistema.verificarSessaoMasterValida(true)
+          : Boolean(await usuarioEhSuperAdmin(session.user));
+
+        if (!valido) {
+          barbeariasCache = [];
+          pagamentosCache = [];
+          auditoriaCache = [];
+          historicoAtividadesCache = [];
+          notificacoesCache = [];
+          usuarioMasterAtual = null;
+          alternarVisibilidadeMaster(false);
+          window.location.replace("./planos.html");
           return false;
         }
 
@@ -389,26 +418,9 @@
           return false;
         }
 
-        const { data: { session }, error } = await db.auth.getSession();
-        if (error) {
-          usuarioMasterAtual = null;
-          alternarVisibilidadeMaster(false);
-          aviso.erro("Erro ao verificar sessão Master: " + error.message);
-          return false;
-        }
-
-        const valido = Boolean(session?.user && (await usuarioEhSuperAdmin(session.user)));
-        usuarioMasterAtual = valido ? session.user : null;
-        alternarVisibilidadeMaster(valido);
-        if (!valido) {
-          barbeariasCache = [];
-          pagamentosCache = [];
-          auditoriaCache = [];
-          historicoAtividadesCache = [];
-          notificacoesCache = [];
-          aviso.erro("Acesso restrito ao administrador Master. Faça login para gerenciar a plataforma.");
-        }
-        return valido;
+        usuarioMasterAtual = session.user;
+        alternarVisibilidadeMaster(true);
+        return true;
       } finally {
         verificacaoEmAndamento = null;
       }
@@ -535,12 +547,16 @@
 
   async function sairMaster() {
     emModoRecuperacaoMaster = false;
-    if (window.db?.auth) {
-      await db.auth.signOut();
-    }
     usuarioMasterAtual = null;
     alternarVisibilidadeMaster(false);
-    window.location.reload();
+    if (window.AppSistema?.encerrarSessaoMaster) {
+      await window.AppSistema.encerrarSessaoMaster(true);
+      return;
+    }
+    if (window.db?.auth) {
+      await db.auth.signOut().catch(() => {});
+    }
+    window.location.replace("./planos.html");
   }
 
   function formatarDataHoraAtividade(isoStr) {
@@ -1799,18 +1815,25 @@
 
   if (window.db?.auth?.onAuthStateChange) {
     db.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY" || emModoRecuperacaoMaster || urlIndicaRecuperacaoSenha()) {
-        abrirSecaoNovaSenhaMaster();
-        return;
-      }
       if (!session?.user) {
         usuarioMasterAtual = null;
         alternarVisibilidadeMaster(false);
+        window.location.replace("./planos.html");
         return;
       }
       usuarioEhSuperAdmin(session.user).then((autorizado) => {
-        usuarioMasterAtual = autorizado ? session.user : null;
-        alternarVisibilidadeMaster(autorizado);
+        if (!autorizado) {
+          usuarioMasterAtual = null;
+          alternarVisibilidadeMaster(false);
+          window.location.replace("./planos.html");
+          return;
+        }
+        if (event === "PASSWORD_RECOVERY" || emModoRecuperacaoMaster || urlIndicaRecuperacaoSenha()) {
+          abrirSecaoNovaSenhaMaster();
+          return;
+        }
+        usuarioMasterAtual = session.user;
+        alternarVisibilidadeMaster(true);
       });
     });
   }
@@ -1836,5 +1859,9 @@
     emModoRecuperacaoMaster = true;
   }
   alternarVisibilidadeMaster(false);
-  carregarDadosMaster();
+  if (window.__MASTER_GUARD_BLOQUEADO__ !== true && (typeof window.usuarioEhMaster !== "function" || window.usuarioEhMaster())) {
+    carregarDadosMaster();
+  } else {
+    window.location.replace("./planos.html");
+  }
 })();
