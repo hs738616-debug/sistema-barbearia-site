@@ -95,20 +95,17 @@
 
   function lerSessaoSalva() {
     try {
+      const rawSession = sessionStorage.getItem(CHAVE_SESSAO_BARBEIRO);
+      if (rawSession) return JSON.parse(rawSession);
       const rawLocal = localStorage.getItem(CHAVE_SESSAO_BARBEIRO);
       if (rawLocal) return JSON.parse(rawLocal);
-      const rawSession = sessionStorage.getItem(CHAVE_SESSAO_BARBEIRO);
-      if (rawSession) {
-        localStorage.setItem(CHAVE_SESSAO_BARBEIRO, rawSession);
-        return JSON.parse(rawSession);
-      }
       return null;
     } catch (_) {
       return null;
     }
   }
 
-  function salvarSessao(dados) {
+  function salvarSessao(dados, persistirLocal = false) {
     const serializado = JSON.stringify({
       email: dados.email,
       lojaId: dados.lojaId,
@@ -116,10 +113,14 @@
       token: dados.token
     });
     try {
-      localStorage.setItem(CHAVE_SESSAO_BARBEIRO, serializado);
+      sessionStorage.setItem(CHAVE_SESSAO_BARBEIRO, serializado);
     } catch (_) {}
     try {
-      sessionStorage.setItem(CHAVE_SESSAO_BARBEIRO, serializado);
+      if (persistirLocal) {
+        localStorage.setItem(CHAVE_SESSAO_BARBEIRO, serializado);
+      } else {
+        localStorage.removeItem(CHAVE_SESSAO_BARBEIRO);
+      }
     } catch (_) {}
   }
 
@@ -363,7 +364,14 @@
     const ehPremium = ehPlanoPremiumAtivo();
 
     if (!statsLista.length) {
-      tbody.innerHTML = `<tr><td colspan="6" class="muted">Nenhum barbeiro cadastrado nesta barbearia ainda.</td></tr>`;
+      tbody.innerHTML = typeof estadoVazioHtml === "function"
+        ? estadoVazioHtml({
+            colspan: 6,
+            icone: "users",
+            titulo: "Nenhum barbeiro cadastrado ainda",
+            descricao: "Cadastre sua equipe no formulário acima para liberar agenda e comissões."
+          })
+        : `<tr><td colspan="6" class="muted">Nenhum barbeiro cadastrado nesta barbearia ainda.</td></tr>`;
       return;
     }
 
@@ -1267,7 +1275,14 @@
               </td>
             </tr>`;
         }).join("")
-      : `<tr><td colspan="3" class="muted">Nenhum serviço cadastrado ainda. Adicione acima para aparecer no agendamento.</td></tr>`;
+      : (typeof estadoVazioHtml === "function"
+          ? estadoVazioHtml({
+              colspan: 3,
+              icone: "scissors",
+              titulo: "Nenhum serviço cadastrado",
+              descricao: "Adicione seu primeiro corte ou combo acima para exibir aos clientes."
+            })
+          : `<tr><td colspan="3" class="muted">Nenhum serviço cadastrado ainda. Adicione acima para aparecer no agendamento.</td></tr>`);
   }
 
   async function adicionarServico(event) {
@@ -1723,7 +1738,14 @@
               </td>
             </tr>`;
         }).join("")
-      : `<tr><td colspan="6" class="muted">Nenhum agendamento encontrado para os filtros selecionados.</td></tr>`;
+      : (typeof estadoVazioHtml === "function"
+          ? estadoVazioHtml({
+              colspan: 6,
+              icone: "calendar",
+              titulo: "Nenhum agendamento encontrado",
+              descricao: "Ajuste os filtros acima ou crie um novo encaixe manual para hoje."
+            })
+          : `<tr><td colspan="6" class="muted">Nenhum agendamento encontrado para os filtros selecionados.</td></tr>`);
   }
 
   async function carregarDadosBarbeariaAtual({ silencioso = false } = {}) {
@@ -1855,13 +1877,14 @@
         idsPendentesConhecidos = new Set();
         agendaInicialCarregada = false;
 
+        const manterConectado = Boolean($("manter-conectado-admin")?.checked);
         salvarSessao({
           email,
           lojaId: barbeariaAtual.id,
           slug: barbeariaAtual.slug,
           token: sessaoToken,
           authSupabase: false
-        });
+        }, manterConectado);
 
         preencherSeletorApenasVinculada(barbeariaAtual);
         const precisaTrocar = Boolean(res.precisa_trocar_senha);
@@ -1910,13 +1933,14 @@
           idsPendentesConhecidos = new Set();
           agendaInicialCarregada = false;
 
+          const manterConectado = Boolean($("manter-conectado-admin")?.checked);
           salvarSessao({
             email,
             lojaId: barbeariaAtual.id,
             slug: barbeariaAtual.slug,
             token: null,
             authSupabase: true
-          });
+          }, manterConectado);
 
           preencherSeletorApenasVinculada(barbeariaAtual);
           alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: false, obrigatoria: false });
