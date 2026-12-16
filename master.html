@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Painel Master — Gestão Completa da Plataforma</title>
   <meta name="theme-color" content="#123B70" />
@@ -16,6 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
+  <script src="./js/master-guard.js"></script>
 </head>
 <body class="page-panel page-master">
   <div class="container">
@@ -25,48 +27,21 @@
         <p class="muted">Planos: <strong id="plano-valor">Básico R$ 59,90 • Premium R$ 89,90</strong> • Recebedor PIX: <strong id="plano-pix">-</strong></p>
       </div>
       <nav class="actions" aria-label="Navegação do painel master">
+        <a class="link-pill" href="./planos.html">Planos</a>
+        <a class="link-pill" href="./index.html">Marcação de Horários</a>
+        <a class="link-pill" href="./cadastro.html#acesso">Cadastro / Acesso</a>
         <button class="notif-bell-btn" type="button" id="btn-sino-notificacoes" aria-label="Abrir Central de Notificações">
-          <span aria-hidden="true">🔔</span>
+          <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
           <span>Notificações</span>
           <span class="notif-bell-badge" id="badge-contador-notificacoes">0</span>
         </button>
         <button class="btn btn-sm btn-sec hidden" type="button" id="btn-voltar-master-topo">Voltar ao Master</button>
-        <button class="btn btn-sm btn-sec" type="button" id="btn-sair-master" style="display:none;">Sair</button>
+        <button class="btn btn-sm btn-sec" type="button" id="btn-sair-master" style="display:none;">Sair do Master</button>
       </nav>
     </header>
 
     <div id="feedback-master" class="msg-ok" role="status"></div>
     <div id="erro-master" class="msg-err" role="alert"></div>
-
-    <section class="card" id="login-master-box" style="max-width:440px; margin:24px auto;">
-      <h2>Acesso Restrito — Proprietário Master</h2>
-      <p class="muted" id="descricao-login-master">Entre com sua conta Master autorizada para gerenciar barbearias, planos, assinaturas e pagamentos.</p>
-      <form id="form-login-master">
-        <div style="margin-bottom:12px;">
-          <label for="email-login-master">E-mail Master</label>
-          <input id="email-login-master" type="email" autocomplete="username" placeholder="seu-email@exemplo.com" required />
-        </div>
-        <div style="margin-bottom:16px;">
-          <label for="senha-login-master">Senha</label>
-          <input id="senha-login-master" type="password" autocomplete="current-password" placeholder="Digite sua senha" required />
-        </div>
-        <div class="row-acoes" style="flex-direction:column; gap:8px;">
-          <button class="btn" type="submit" id="btn-entrar-master" style="width:100%;">Entrar no Painel Master</button>
-          <button class="btn btn-sec" type="button" id="btn-esqueci-senha-master" style="width:100%;">Esqueci minha senha</button>
-        </div>
-      </form>
-
-      <form id="box-recuperar-senha-master" class="hidden" novalidate style="margin-top:8px;">
-        <div style="margin-bottom:14px;">
-          <label for="email-recuperar-master">E-mail da Conta Master</label>
-          <input id="email-recuperar-master" type="email" autocomplete="email" placeholder="seu-email@exemplo.com" required />
-        </div>
-        <div class="row-acoes" style="flex-direction:column; gap:8px;">
-          <button class="btn" type="submit" id="btn-enviar-recuperacao-master" style="width:100%;">Enviar link de recuperação</button>
-          <button class="btn btn-sec" type="button" id="btn-voltar-login-master" style="width:100%;">Voltar ao Login</button>
-        </div>
-      </form>
-    </section>
 
     <section class="card hidden" id="secao-nova-senha-master" style="max-width:440px; margin:24px auto;">
       <h2>Definir Nova Senha Master</h2>
@@ -856,6 +831,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./js/config.js"></script>
   <script src="./js/utils.js"></script>
+  <script src="./js/app.js"></script>
   <script src="./js/api.js"></script>
   <script src="./js/master-inspecao.js"></script>
   <script src="./js/master.js"></script>
