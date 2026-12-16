@@ -204,17 +204,14 @@
 
   function gerarSenhaProvisoria(tamanho = 10) {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#";
+    if (!window.crypto?.getRandomValues) {
+      throw new Error("Gerador criptográfico indisponível neste navegador.");
+    }
+    const bytes = new Uint32Array(tamanho);
+    window.crypto.getRandomValues(bytes);
     let senha = "";
-    if (window.crypto && window.crypto.getRandomValues) {
-      const bytes = new Uint32Array(tamanho);
-      window.crypto.getRandomValues(bytes);
-      for (let i = 0; i < tamanho; i++) {
-        senha += chars[bytes[i] % chars.length];
-      }
-    } else {
-      for (let i = 0; i < tamanho; i++) {
-        senha += chars[Math.floor(Math.random() * chars.length)];
-      }
+    for (let i = 0; i < tamanho; i++) {
+      senha += chars[bytes[i] % chars.length];
     }
     return senha;
   }
@@ -643,9 +640,12 @@
   }
 
   function iconeCategoriaNotificacao(categoria) {
-    if (categoria === "cadastros") return "🏪";
-    if (categoria === "pagamentos") return "💳";
-    return "⚡";
+    if (typeof iconeSvg === "function") {
+      if (categoria === "cadastros") return iconeSvg("store");
+      if (categoria === "pagamentos") return iconeSvg("credit-card");
+      return iconeSvg("bolt");
+    }
+    return "";
   }
 
   function rotuloCategoriaNotificacao(categoria) {
@@ -1636,7 +1636,9 @@
 
     const tbody = $("corpo-tabela-lojas");
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="6" class="muted">Carregando barbearias...</td></tr>`;
+      tbody.innerHTML = typeof skeletonTabelaHtml === "function"
+        ? skeletonTabelaHtml(6, 4)
+        : `<tr><td colspan="6" class="muted">Carregando barbearias...</td></tr>`;
     }
 
     try {
