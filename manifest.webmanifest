@@ -1,14 +1,14 @@
 {
-  "id": "./index.html",
+  "id": "./planos.html",
   "name": "Barbearia — Agendamento e Gestão",
   "short_name": "Barbearia",
   "description": "Agende horários na barbearia, acompanhe histórico e gerencie equipe e faturamento.",
-  "start_url": "./index.html",
+  "start_url": "./planos.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "theme_color": "#123B70",
-  "background_color": "#DCE6F2",
+  "theme_color": "#f5f3ee",
+  "background_color": "#f5f3ee",
   "lang": "pt-BR",
   "icons": [
     {
