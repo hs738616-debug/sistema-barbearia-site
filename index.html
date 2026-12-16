@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="description" content="Agende seu horário na barbearia de forma rápida e prática, direto pelo celular." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Agendamento Online — Barbearia" />
@@ -83,6 +84,9 @@
       <p class="muted" style="margin-bottom:12px;">
         Escolha uma unidade abaixo para consultar preços, barbeiros e agendar seu horário pelo celular.
       </p>
+      <label for="busca-diretorio-lojas">Buscar barbearia por nome, bairro ou cidade</label>
+      <input id="busca-diretorio-lojas" type="search" placeholder="Ex.: Barbearia Central, Centro, Teresina..." />
+      <div id="contador-diretorio-lojas" class="muted" style="margin-bottom:10px; font-weight:700;"></div>
       <div id="lista-diretorio-lojas" class="diretorio-grid">
         <p class="muted">Carregando barbearias cadastradas...</p>
       </div>
@@ -100,6 +104,12 @@
 
     <div id="box-form" class="card">
       <h2>Marcar Horário</h2>
+      <ol id="agendamento-passos" class="booking-steps" aria-label="Etapas do agendamento">
+        <li class="booking-step ativo" data-step="1"><span>1</span> Serviço</li>
+        <li class="booking-step" data-step="2"><span>2</span> Profissional</li>
+        <li class="booking-step" data-step="3"><span>3</span> Horário</li>
+        <li class="booking-step" data-step="4"><span>4</span> Seus Dados</li>
+      </ol>
       <div id="banner-remarcacao" class="banner-remarcacao hidden" role="status">
         <div>
           <strong>Modo Remarcação</strong>
@@ -206,6 +216,14 @@
       </div>
       <div id="status-cancelamento-cliente" class="status" role="status" aria-live="polite"></div>
     </div>
+  </div>
+
+  <div id="barra-resumo-mobile" class="mobile-booking-bar hidden" aria-live="polite">
+    <div class="mobile-booking-info">
+      <strong id="mobile-resumo-servico">Escolha um serviço</strong>
+      <span id="mobile-resumo-detalhe">Selecione data e horário para confirmar</span>
+    </div>
+    <button type="button" class="btn btn-sm" id="btn-resumo-mobile-acao">Continuar</button>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
