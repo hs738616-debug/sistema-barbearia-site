@@ -1,8 +1,8 @@
-const CACHE_NAME = "barbearia-pwa-v15";
+const CACHE_NAME = "barbearia-pwa-v18";
 const STATIC_ASSETS = [
   "./",
-  "./index.html",
   "./planos.html",
+  "./index.html",
   "./cadastro.html",
   "./admin.html",
   "./master.html",
@@ -11,6 +11,8 @@ const STATIC_ASSETS = [
   "./css/style.css",
   "./js/config.js",
   "./js/utils.js",
+  "./js/master-guard.js",
+  "./js/app.js",
   "./js/api.js",
   "./js/qrcode.js",
   "./js/index.js",
@@ -75,6 +77,12 @@ self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -108,7 +116,7 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match("./index.html")))
+        .catch(() => caches.match(req).then((cached) => cached || caches.match("./planos.html")))
     );
     return;
   }
