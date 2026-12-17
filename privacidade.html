@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="description" content="Política de Privacidade e proteção de dados da plataforma AgendAI para barbearias e clientes." />
   <title>Política de Privacidade — AgendAI</title>
-  <meta name="theme-color" content="#f5f3ee" />
+  <meta name="theme-color" content="#0f0f11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="manifest" href="./manifest.webmanifest" />
@@ -43,17 +43,49 @@
         </div>
 
         <div class="lp-privacy-content">
-          <h2>1. Dados coletados na plataforma</h2>
-          <p>O AgendAI coleta apenas os dados necessários para o funcionamento do agendamento online e gestão da barbearia: nome, telefone/WhatsApp, e-mail de acesso, CPF/CNPJ para validação única do teste grátis de 7 dias e histórico de atendimentos vinculados à unidade.</p>
+          <h2>1. Dados coletados</h2>
+          <h3>Clientes</h3>
+          <ul>
+            <li>Nome completo (obrigatório)</li>
+            <li>Número do WhatsApp (obrigatório)</li>
+          </ul>
 
-          <h2>2. Isolamento por barbearia (RLS)</h2>
-          <p>Todos os agendamentos, clientes, barbeiros, serviços e lançamentos financeiros ficam isolados por identificador da loja (<code>barbearia_id</code>) com controle de acesso em nível de linha no banco de dados.</p>
+          <h3>Barbeiros / Parceiros (barbearias e responsáveis)</h3>
+          <ul>
+            <li>Nome completo (obrigatório)</li>
+            <li>CPF ou CNPJ (obrigatório)</li>
+            <li>Número de contato / WhatsApp (obrigatório)</li>
+            <li>E-mail (obrigatório)</li>
+          </ul>
 
-          <h2>3. Uso de WhatsApp, OTP e pagamentos via PIX</h2>
-          <p>Os códigos de verificação (OTP) são utilizados exclusivamente para autenticar o cadastro da barbearia. Os pagamentos de assinatura via PIX são processados com integração segura ao Mercado Pago, sem armazenamento de dados de cartão de crédito.</p>
+          <h2>2. Finalidade e base legal</h2>
+          <h3>Clientes</h3>
+          <p>O nome completo e o número do WhatsApp são coletados para identificar o titular do agendamento, vincular o histórico à barbearia, realizar confirmações, remarcar ou cancelar horários e prestar atendimento relacionado ao serviço contratado. O tratamento fundamenta-se na execução de procedimentos preliminares ou do contrato/prestação de serviços e no legítimo interesse em operar e proteger o agendamento, observados os limites da LGPD.</p>
 
-          <h2>4. Seus direitos</h2>
-          <p>O responsável pela barbearia pode atualizar os dados da loja pelo painel administrativo ou solicitar esclarecimentos e remoção cadastral diretamente pelos canais de atendimento da plataforma.</p>
+          <h3>Barbeiros / Parceiros</h3>
+          <p>O nome completo, CPF/CNPJ, número de contato/WhatsApp e e-mail são usados para criar e administrar a conta da barbearia, identificar o responsável contratante, validar o cadastro, comunicar informações administrativas, prevenir fraudes e cumprir obrigações contratuais e legais. O CPF/CNPJ é utilizado exclusivamente para identificação contratual, prevenção a fraudes, faturamento/cobrança Pix via Mercado Pago e obrigações legais/fiscais. Ele nunca é exposto publicamente. As bases aplicáveis incluem execução de contrato, cumprimento de obrigação legal ou regulatória, prevenção a fraude e legítimo interesse, conforme a finalidade específica e o contexto.</p>
+
+          <h2>3. Segurança e isolamento das informações</h2>
+          <p>A plataforma utiliza HTTPS para proteção das comunicações. O acesso autenticado pode utilizar Supabase Auth, com políticas de segurança de nível de linha (RLS) por <code>owner_id</code> e/ou <code>loja_id</code>, de acordo com o recurso. As RPCs públicas <code>horarios_ocupados</code> e <code>historico_cliente</code> são usadas para disponibilizar somente o necessário à experiência pública. Índices únicos de horários ajudam a evitar reservas concorrentes no mesmo horário.</p>
+          <p>CPF/CNPJ e e-mail do barbeiro/responsável não devem ser incluídos em consultas públicas da página de agendamento. Os dados de parceiros devem permanecer restritos às consultas autenticadas e autorizadas. Mesmo quando o WhatsApp da barbearia é exibido publicamente, os campos privados de CPF/CNPJ e e-mail não fazem parte da representação pública.</p>
+
+          <h2>4. Compartilhamento e Mercado Pago/PIX</h2>
+          <p>Dados necessários ao faturamento ou à cobrança podem ser tratados pelo Mercado Pago e pelas instituições envolvidas na liquidação Pix, observados os seus próprios termos e políticas. Não afirmamos que o AgendAI armazene dados de cartão; o fluxo depende da integração configurada. O CPF/CNPJ não será divulgado na página pública nem usado para fins de publicidade pública.</p>
+
+          <h2>5. Retenção e eliminação</h2>
+          <p>Os dados são mantidos pelo período necessário às finalidades descritas, à prestação do serviço, à relação contratual, à segurança e à prevenção de fraude, bem como ao atendimento de prazos legais, fiscais e regulatórios aplicáveis. Após o término desses períodos, serão eliminados ou anonimizados, ressalvadas hipóteses de guarda ou bloqueio exigidas por lei. Solicitações podem exigir validação para proteger a conta e os dados de terceiros.</p>
+
+          <h2>6. Direitos dos titulares</h2>
+          <p>Nos termos do art. 18 da Lei nº 13.709/2018 (LGPD), os titulares podem solicitar confirmação da existência de tratamento, acesso, correção, anonimização ou eliminação de dados desnecessários/excessivos, portabilidade, informação sobre compartilhamentos, revogação do consentimento quando aplicável e informações sobre possibilidades de não fornecer consentimento e suas consequências. Quando o tratamento depender de outra hipótese legal, não é obrigatório apagar dados cuja manutenção seja exigida por lei ou necessária ao contrato, à segurança, à prevenção de fraude ou à defesa de direitos.</p>
+
+          <h2>7. Cookies e armazenamento local</h2>
+          <p>O site pode utilizar armazenamento local, armazenamento de sessão e cookies ou tecnologias equivalentes para manter preferências, sessão, funcionamento da experiência e recursos offline. O Service Worker pode armazenar cópias locais de arquivos estáticos para cache e funcionamento do aplicativo instalado; não é promessa de armazenamento offline de dados pessoais do servidor. Você pode limpar dados do navegador ou desativar recursos conforme os controles disponíveis, ciente de que isso poderá afetar funcionalidades.</p>
+
+          <h2>8. Encarregado pelo tratamento de dados (DPO)</h2>
+          <p>[Nome do responsável/DPO]</p>
+          <p>[E-mail de contato do DPO]</p>
+          <p>[Endereço ou canal de atendimento]</p>
+          <p>Substitua os placeholders acima pelos dados oficiais antes da publicação.</p>
         </div>
 
         <div class="nav-links" style="margin-top:16px;">

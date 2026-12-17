@@ -597,6 +597,7 @@
     sincronizarEstadoVerificacao();
 
     const nome = $("nome-barbearia").value.trim();
+    const nomeResponsavel = $("nome-responsavel").value.trim();
     const slugEntrada = $("slug-barbearia").value.trim();
     const doc = limparDocumento($("cpf-responsavel").value);
     const telefone = $("telefone-barbearia").value.trim();
@@ -607,9 +608,11 @@
     const planoFinal = ($("plano-escolhido")?.value || planoSelecionado) === "basico" ? "basico" : "premium";
 
     if (!nome || nome.length < 2) return mostrarErro("Informe o nome completo da barbearia.");
+    if (!nomeResponsavel || nomeResponsavel.length < 2) return mostrarErro("Informe o nome completo do barbeiro / responsável.");
     if (!cpfOuCnpjValido(doc)) return mostrarErro("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.");
     if (!telefoneValido(telefone)) return mostrarErro("Informe um telefone / WhatsApp válido com DDD (10 ou 11 dígitos).");
     if (!email || !emailValido(email)) return mostrarErro("Informe um e-mail válido para autenticação e acesso ao painel.");
+    if (!$("lgpd-consentimento-cadastro")?.checked) return mostrarErro("É necessário aceitar a Política de Privacidade (LGPD) para concluir o cadastro.");
     if (codigoEmail && !emailAutenticado) {
       return mostrarErro("Clique em 'Confirmar E-mail' para validar o código OTP digitado antes de enviar.");
     }
@@ -651,9 +654,12 @@
 
       const payloadBarbearia = {
         nome,
+        nome_responsavel: nomeResponsavel,
+        responsavel_nome: nomeResponsavel,
         slug: slugFinal,
         cpf: doc,
         cpf_responsavel: doc,
+        cpf_cnpj: doc,
         telefone: telefoneLimpo,
         whatsapp: whatsappNormalizado,
         telefone_verificado: telefoneVerificado,

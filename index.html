@@ -228,15 +228,15 @@
           </select>
         </div>
 
-        <label for="cliente-telefone">Telefone / WhatsApp (Cadastro &amp; Histórico)</label>
-        <input id="cliente-telefone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ex.: (86) 9 9999-9999" />
+        <label for="cliente-telefone">Número do WhatsApp (obrigatório)</label>
+        <input id="cliente-telefone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" required placeholder="Ex.: (86) 9 9999-9999" />
 
         <div id="box-status-cliente" class="cliente-badge-box hidden">
           <span id="texto-status-cliente"></span>
           <button type="button" class="btn-copiar-link" id="btn-ver-historico-cliente">Ver histórico</button>
         </div>
 
-        <label for="cliente-nome">Seu nome</label>
+        <label for="cliente-nome">Nome completo (obrigatório)</label>
         <input id="cliente-nome" type="text" autocomplete="name" required placeholder="Ex.: Lucas Silva" />
 
         <div class="grid-2">
@@ -261,6 +261,12 @@
             </tbody>
           </table>
         </div>
+
+        <label class="dia-check" style="margin:10px 0 14px;">
+          <input id="lgpd-consentimento-agendamento" type="checkbox" required />
+          Li e concordo com a
+          <a href="./privacidade.html" target="_blank" rel="noopener">Política de Privacidade (LGPD)</a>
+        </label>
 
         <button class="btn" type="submit" id="btn-submit">Confirmar Agendamento</button>
         <div id="status-msg" class="status" role="status" aria-live="polite"></div>

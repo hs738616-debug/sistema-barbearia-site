@@ -105,6 +105,9 @@
         <label for="nome-barbearia">Nome da Barbearia</label>
         <input id="nome-barbearia" type="text" required placeholder="Ex.: Barbearia Estilo Clássico" />
 
+        <label for="nome-responsavel">Nome completo do Barbeiro / Responsável (obrigatório)</label>
+        <input id="nome-responsavel" type="text" autocomplete="name" required placeholder="Ex.: João da Silva" />
+
         <label for="slug-barbearia">Identificador do Link (Slug)</label>
         <input id="slug-barbearia" type="text" placeholder="Gerado automaticamente se deixar em branco" />
         <p class="muted" style="margin-top:-8px; margin-bottom:14px;">
@@ -152,6 +155,12 @@
             <input id="confirmar-senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Repita a senha" />
           </div>
         </div>
+
+        <label class="dia-check" style="margin:10px 0 14px;">
+          <input id="lgpd-consentimento-cadastro" type="checkbox" required />
+          Li e concordo com a
+          <a href="./privacidade.html" target="_blank" rel="noopener">Política de Privacidade (LGPD)</a>
+        </label>
 
         <button class="btn" type="submit" id="btn-cadastrar-barbearia">Começar 7 dias grátis no Plano Premium</button>
       </form>

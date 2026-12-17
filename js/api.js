@@ -189,7 +189,7 @@
 
       const viewSlug = await db
         .from("barbearias_publicas")
-        .select("*")
+        .select(COLUNAS_LOJA_PUBLICA)
         .eq("slug", slug)
         .maybeSingle();
       if (!viewSlug.error && viewSlug.data) return normalizarLoja(viewSlug.data);
@@ -197,7 +197,7 @@
       if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug)) {
         const viewId = await db
           .from("barbearias_publicas")
-          .select("*")
+          .select(COLUNAS_LOJA_PUBLICA)
           .eq("id", slug)
           .maybeSingle();
         if (!viewId.error && viewId.data) return normalizarLoja(viewId.data);
@@ -212,7 +212,7 @@
 
     const resView = await db
       .from("barbearias_publicas")
-      .select("*")
+      .select(COLUNAS_LOJA_PUBLICA)
       .order("nome", { ascending: true })
       .limit(1);
     if (!resView.error && resView.data?.length) return normalizarLoja(resView.data[0]);

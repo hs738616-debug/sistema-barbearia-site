@@ -1,4 +1,4 @@
-const CACHE_NAME = "barbearia-pwa-v21";
+const CACHE_NAME = "barbearia-pwa-v22";
 const STATIC_ASSETS = [
   "./",
   "./planos.html",
