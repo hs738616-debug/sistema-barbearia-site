@@ -23,6 +23,11 @@
   let seguindoDiaAtual = true;
   let ultimaAssinaturaGrade = "";
 
+  function atualizarNomeBarbeariaNaInterface(nome) {
+    if ($("loja-nome")) $("loja-nome").textContent = nome;
+    if ($("app-loja-nome")) $("app-loja-nome").textContent = nome;
+  }
+
   function atualizarRelogioBrasilia() {
     const bsb = obterTempoBrasilia();
     const [ano, mes, dia] = bsb.isoDate.split("-");
@@ -163,7 +168,7 @@
   }
 
   function mostrarBloqueio(titulo, info, motivo) {
-    $("loja-nome").textContent = titulo;
+    atualizarNomeBarbeariaNaInterface(titulo);
     $("loja-info").textContent = info;
     $("box-form").classList.add("hidden");
     $("barra-resumo-mobile")?.classList.add("hidden");
@@ -256,7 +261,7 @@
 
     document.title = "Agendamento Online — Escolha sua Barbearia";
     $("hero-motto").textContent = "Diretório Oficial • Agende sem complicação";
-    $("loja-nome").textContent = "Escolha sua Barbearia";
+    atualizarNomeBarbeariaNaInterface("Escolha sua Barbearia");
     $("loja-info").textContent = "Selecione uma unidade abaixo ou acesse o link exclusivo da sua barbearia.";
     $("loja-slug").textContent = "diretório público";
     $("nav-diretorio")?.classList.add("hidden");
@@ -986,7 +991,7 @@
 
       if ($("nav-inicio")) $("nav-inicio").href = linkPagina("index.html", data.slug);
       document.title = `${data.nome} — Agendamento`;
-      $("loja-nome").textContent = data.nome;
+      atualizarNomeBarbeariaNaInterface(data.nome);
       $("loja-slug").textContent = "unidade: " + data.slug;
 
       if (!data.agendamento_ativo) {
@@ -1337,6 +1342,38 @@
   });
 
   $("form-agendamento").addEventListener("submit", enviarAgendamento);
+
+  document.querySelectorAll(".app-add-service").forEach((botao) => {
+    botao.addEventListener("click", () => {
+      const servico = botao.dataset.service;
+      const select = $("servico");
+      if (!servico || !select) return;
+      select.value = servico;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      $("box-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+
+  document.querySelectorAll(".app-category").forEach((categoria) => {
+    categoria.addEventListener("click", () => {
+      document.querySelectorAll(".app-category").forEach((item) => item.classList.remove("active"));
+      categoria.classList.add("active");
+      const filtro = categoria.dataset.category;
+      document.querySelectorAll(".app-service-card").forEach((card) => {
+        card.classList.toggle("hidden", filtro !== "todos" && card.dataset.category !== filtro);
+      });
+      if (filtro === "planos" || filtro === "aluguel") {
+        document.querySelector(".app-promo")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    });
+  });
+
+  $("app-search-input")?.addEventListener("input", (evento) => {
+    const termo = evento.target.value.trim().toLowerCase();
+    document.querySelectorAll(".app-service-card").forEach((card) => {
+      card.classList.toggle("hidden", Boolean(termo) && !card.textContent.toLowerCase().includes(termo));
+    });
+  });
 
   setInterval(cicloTempoRealBrasilia, 15000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) cicloTempoRealBrasilia(); });

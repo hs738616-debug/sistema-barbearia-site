@@ -2,8 +2,12 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
+<<<<<<< HEAD
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';" />
+=======
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+>>>>>>> 59c17ec (Ajustar layout mobile e estilos)
   <meta name="description" content="Agende seu horário na barbearia de forma rápida e prática, direto pelo celular." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Agendamento Online — Barbearia" />
@@ -23,6 +27,17 @@
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body class="page-public">
+  <header class="app-topbar" aria-label="Cabeçalho do aplicativo">
+    <button class="app-icon-button" type="button" aria-label="Abrir menu">☰</button>
+    <div class="app-topbar-title">
+      <span>Bem-vindo à</span>
+      <strong id="app-loja-nome">Barbearia</strong>
+    </div>
+    <div class="app-topbar-actions">
+      <button class="app-icon-button" type="button" aria-label="Notificações">♡<span class="app-badge">2</span></button>
+      <a class="app-icon-button" href="#box-form" aria-label="Meus agendamentos">▣<span class="app-badge">1</span></a>
+    </div>
+  </header>
   <div class="container">
     <header class="site-sticky-header" aria-label="Navegação principal">
       <a class="site-sticky-brand" href="./planos.html">
@@ -36,6 +51,23 @@
       </div>
     </header>
 
+    <section class="app-search-row" aria-label="Busca e filtros">
+      <label class="app-search">
+        <span aria-hidden="true">⌕</span>
+        <input type="search" id="app-search-input" placeholder="Buscar corte, barba, plano..." aria-label="Buscar serviços" />
+      </label>
+      <button class="app-filter" type="button" aria-label="Filtrar serviços">⚙</button>
+    </section>
+
+    <nav class="app-categories" aria-label="Categorias de serviços">
+      <button class="app-category active" type="button" data-category="todos"><span>✦</span><b>Todos</b></button>
+      <button class="app-category" type="button" data-category="cabelo"><span>✂</span><b>Cabelo</b></button>
+      <button class="app-category" type="button" data-category="barba"><span>♜</span><b>Barba</b></button>
+      <button class="app-category" type="button" data-category="combo"><span>＋</span><b>Combos</b></button>
+      <button class="app-category" type="button" data-category="planos"><span>◇</span><b>Planos</b></button>
+      <button class="app-category" type="button" data-category="aluguel"><span>⌑</span><b>Aluguel</b></button>
+    </nav>
+
     <div class="card">
       <div class="hero-banner">
         <div class="motto-strip" id="hero-motto">Agendamento Online • Rápido e Prático</div>
@@ -44,6 +76,9 @@
           <div id="loja-logo-fallback" class="loja-avatar loja-avatar-fallback hidden" aria-hidden="true">B</div>
           <h1 id="loja-nome">Carregando barbearia...</h1>
         </div>
+        <p class="hero-copy">Seu estilo, seu horário. Escolha o serviço e reserve em poucos passos.</p>
+        <a class="hero-action" href="#box-form">Agendar agora <span>→</span></a>
+        <div class="hero-dots" aria-hidden="true"><i class="active"></i><i></i><i></i></div>
       </div>
 
       <div class="info-row">
@@ -78,6 +113,53 @@
         <a class="btn-filiacao" href="./cadastro.html#acesso">Cadastro / Acesso</a>
       </div>
     </div>
+
+    <section class="app-services" aria-labelledby="app-services-title">
+      <div class="app-section-heading">
+        <div>
+          <span>Seleção da barbearia</span>
+          <h2 id="app-services-title">Mais pedidos</h2>
+        </div>
+        <a href="#box-form">Ver tudo →</a>
+      </div>
+      <p class="app-content-note">Conteúdo visual de exemplo; os valores e serviços reais devem vir da tabela da barbearia/Supabase.</p>
+      <div class="app-service-grid">
+        <article class="app-service-card" data-service-card="Corte Masculino" data-category="cabelo">
+          <span class="app-service-badge">Mais pedido</span>
+          <button class="app-favorite" type="button" aria-label="Favoritar Corte masculino">♡</button>
+          <div class="app-service-photo app-service-photo-corte" role="img" aria-label="Corte masculino">✂</div>
+          <h3>Corte Masculino</h3>
+          <p>Corte completo e acabamento</p>
+          <div class="app-service-meta"><span>★ 4.9</span><strong>Consultar</strong><button class="app-add-service" type="button" data-service="Corte Masculino" aria-label="Adicionar Corte masculino">＋</button></div>
+        </article>
+        <article class="app-service-card" data-service-card="Barba" data-category="barba">
+          <span class="app-service-badge app-service-badge-promo">Popular</span>
+          <button class="app-favorite" type="button" aria-label="Favoritar Barba">♡</button>
+          <div class="app-service-photo app-service-photo-barba" role="img" aria-label="Barba">♜</div>
+          <h3>Barba</h3>
+          <p>Desenho, toalha e alinhamento</p>
+          <div class="app-service-meta"><span>★ 4.8</span><strong>Consultar</strong><button class="app-add-service" type="button" data-service="Barba" aria-label="Adicionar Barba">＋</button></div>
+        </article>
+        <article class="app-service-card" data-service-card="Corte + Barba" data-category="combo">
+          <span class="app-service-badge app-service-badge-promo">Combo</span>
+          <button class="app-favorite" type="button" aria-label="Favoritar Corte e barba">♡</button>
+          <div class="app-service-photo app-service-photo-combo" role="img" aria-label="Corte e barba">＋</div>
+          <h3>Corte + Barba</h3>
+          <p>Experiência completa</p>
+          <div class="app-service-meta"><span>★ 5.0</span><strong>Consultar</strong><button class="app-add-service" type="button" data-service="Corte + Barba" aria-label="Adicionar Corte e barba">＋</button></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="app-promo" id="app-promocoes">
+      <div>
+        <span>Plano mensal</span>
+        <h2>7 dias grátis</h2>
+        <p>Assinatura ou aluguel de cadeira para profissionais.</p>
+      </div>
+      <a href="./planos.html">Conhecer plano</a>
+      <strong>-20%</strong>
+    </section>
 
     <div id="secao-diretorio-lojas" class="card hidden">
       <h2>Barbearias Disponíveis</h2>
@@ -225,6 +307,13 @@
     </div>
     <button type="button" class="btn btn-sm" id="btn-resumo-mobile-acao">Continuar</button>
   </div>
+  <nav class="app-bottom-nav" aria-label="Navegação principal">
+    <a class="active" href="./index.html"><span>⌂</span><b>Início</b></a>
+    <a href="#app-services-title"><span>▦</span><b>Serviços</b></a>
+    <a class="app-bottom-central" href="#box-form" aria-label="Agendar"><span>＋</span></a>
+    <a href="#app-promocoes"><span>◇</span><b>Promoções</b></a>
+    <a href="./admin.html"><span>○</span><b>Perfil</b></a>
+  </nav>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./js/config.js"></script>
