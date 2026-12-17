@@ -4873,3 +4873,185 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .hero-banner { min-height:205px; padding:20px 16px; }
   .app-promo p { max-width:180px; }
 }
+
+/* ==========================================================================
+   Dark Luxury — theme override
+   ========================================================================== */
+:root {
+  --navy:#f5f2eb;
+  --navy-dark:#0f0f11;
+  --primary:#c89b3c;
+  --primary-hover:#dbae4e;
+  --primary-soft:#2b261b;
+  --bg-page:#0f0f11;
+  --bg-surface:#17171a;
+  --card:#1c1c21;
+  --text:#f5f2eb;
+  --text-soft:#c8c3b8;
+  --muted:#a39e93;
+  --border:#2e2e36;
+  --border-blue:#383842;
+  --focus-ring:rgba(200,155,60,.28);
+  --app-bg:#0f0f11;
+  --app-surface:#17171a;
+  --app-card:#1c1c21;
+  --app-line:#2e2e36;
+  --app-ink:#f5f2eb;
+  --app-muted:#a39e93;
+  --app-red:#c89b3c;
+  --app-orange:#dbae4e;
+}
+
+body,
+.page-public,
+.page-panel,
+.lp-shell {
+  background:#0f0f11 !important;
+  color:#f5f2eb !important;
+}
+
+body { color-scheme:dark; }
+
+h1,h2,h3,.page-public h1,.page-public h2,.page-public h3,
+.lp-section-head h1,.lp-section-head h2,.lp-hero-copy h1,.lp-hero-copy h2,
+.topbar h1,.topbar h2,.card h1,.card h2,.card h3 { color:#f5f2eb !important; }
+.muted,.page-public label,.lp-section-sub,.lp-hero-sub,.lp-kicker,
+.app-content-note,.app-section-heading span { color:#a39e93 !important; }
+
+.container,.lp-shell { background:transparent; }
+.card,
+.page-public .card:not(:first-of-type),
+.lp-benefit-card,.lp-step-card,.lp-faq-item,.lp-preview-card,
+.plano-card,.lp-plano-card,.app-service-card,.app-promo {
+  background:#1c1c21 !important;
+  border-color:#2e2e36 !important;
+  color:#f5f2eb;
+  box-shadow:0 14px 34px rgba(0,0,0,.22) !important;
+}
+
+.site-sticky-header,.topbar,.app-topbar,.lp-header {
+  background:rgba(23,23,26,.96) !important;
+  border-color:#2e2e36 !important;
+  color:#f5f2eb;
+  backdrop-filter:blur(14px);
+}
+.site-sticky-brand,.site-sticky-link,.topbar a,.lp-header-nav a,
+.lp-header-actions a,.app-topbar-title,.app-topbar-title strong { color:#f5f2eb !important; }
+.site-sticky-mark { background:#c89b3c !important; color:#111113 !important; }
+.site-sticky-link-primary,.lp-header-nav a[aria-current="page"] { color:#c89b3c !important; }
+
+input,select,textarea,
+.page-public input,.page-public select,.page-public textarea,
+.cadastro-form input,.cadastro-form select,.cadastro-form textarea,
+.form-grid input,.form-grid select,.form-grid textarea {
+  background:#17171a !important;
+  border-color:#383842 !important;
+  color:#f5f2eb !important;
+  caret-color:#c89b3c;
+}
+input::placeholder,textarea::placeholder { color:#77736b !important; }
+input:focus,select:focus,textarea:focus,
+.page-public input:focus,.page-public select:focus,.page-public textarea:focus {
+  border-color:#c89b3c !important;
+  outline:none !important;
+  box-shadow:0 0 0 3px rgba(200,155,60,.18) !important;
+}
+
+.btn,.page-public .btn,.lp-hero-cta,.lp-plano-card .btn,
+.page-public .hora-btn.selecionada,.lp-btn-ghost {
+  background:#c89b3c !important;
+  border-color:#c89b3c !important;
+  color:#111113 !important;
+  box-shadow:none !important;
+  font-weight:800 !important;
+}
+.btn:hover,.page-public .btn:hover,.lp-hero-cta:hover,.lp-plano-card .btn:hover,
+.lp-btn-ghost:hover { background:#dbae4e !important; border-color:#dbae4e !important; }
+.btn-sec,.btn-ghost,.lp-btn-ghost,.link-pill {
+  background:#17171a !important;
+  border-color:#383842 !important;
+  color:#f5f2eb !important;
+}
+
+.lp-hero,.lp-plans-section,.lp-section { background:transparent !important; }
+.lp-header { border:1px solid #2e2e36; }
+.lp-plano-card { position:relative; }
+.plano-card-destaque,.lp-plano-card.plano-card-destaque {
+  border:2px solid #c89b3c !important;
+  background:linear-gradient(180deg,#252018,#1c1c21) !important;
+  transform:none;
+}
+.plano-ribbon {
+  background:#c89b3c !important;
+  color:#111113 !important;
+  border:0;
+  font-weight:800;
+}
+.plano-preco-linha strong { color:#f5f2eb !important; }
+.plano-preco-linha span,.plano-beneficios,.plano-beneficios li,.lp-trial-inline { color:#a39e93 !important; }
+.plano-beneficios li::marker { color:#c89b3c; }
+.lp-plano-eyebrow-premium { color:#c89b3c !important; }
+
+.app-topbar { border-bottom:1px solid #2e2e36; }
+.app-icon-button { background:#17171a !important; border:1px solid #2e2e36 !important; color:#f5f2eb !important; }
+.app-search { background:#17171a !important; border:1px solid #2e2e36 !important; }
+.app-search input { background:transparent !important; border:0 !important; color:#f5f2eb !important; }
+.app-filter { background:#17171a !important; border-color:#2e2e36 !important; color:#c89b3c !important; }
+.app-service-card h3,.app-service-card strong,.app-section-heading h2 { color:#f5f2eb !important; }
+.app-service-card p,.app-service-meta span { color:#a39e93 !important; }
+.app-service-meta strong { color:#c89b3c !important; }
+.app-add-service { background:#c89b3c !important; color:#111113 !important; }
+.app-promo { background:#17171a !important; }
+.app-promo h2 { color:#f5f2eb !important; }
+.app-promo p { color:#a39e93 !important; }
+.app-promo a { background:#c89b3c !important; color:#111113 !important; }
+.app-promo > strong { background:#c89b3c !important; color:#111113 !important; }
+
+.app-bottom-nav {
+  left:10px;
+  right:10px;
+  bottom:max(8px,env(safe-area-inset-bottom));
+  background:rgba(23,23,26,.98) !important;
+  border:1px solid #383842 !important;
+  box-shadow:0 12px 36px rgba(0,0,0,.55) !important;
+}
+.app-bottom-nav a { color:#a39e93 !important; }
+.app-bottom-nav a.active { color:#c89b3c !important; }
+.app-bottom-nav .app-bottom-central { background:#c89b3c !important; border-color:#0f0f11 !important; color:#111113 !important; }
+
+.mobile-booking-bar {
+  left:10px;
+  right:10px;
+  bottom:86px;
+  z-index:85;
+  background:#1c1c21 !important;
+  border:1px solid #c89b3c !important;
+  color:#f5f2eb !important;
+  box-shadow:0 12px 36px rgba(0,0,0,.55) !important;
+}
+.mobile-booking-info span { color:#a39e93 !important; }
+
+.page-cadastro .cadastro-modo-tabs { background:#17171a !important; border-color:#2e2e36 !important; }
+.cadastro-modo-tab { color:#a39e93 !important; }
+.cadastro-modo-tab.ativo { background:#c89b3c !important; color:#111113 !important; }
+.page-cadastro .card { background:#1c1c21 !important; }
+.status,.msg-ok { background:#17251d !important; border-color:#2f6042 !important; color:#bce5ca !important; }
+.msg-err,.status.erro { background:#2a1718 !important; border-color:#743438 !important; color:#f2b8bb !important; }
+
+.page-master .topbar { background:#17171a !important; }
+.page-master table { color:#f5f2eb; }
+.page-master th { background:#17171a !important; color:#c89b3c !important; border-color:#2e2e36 !important; }
+.page-master td { background:#1c1c21 !important; border-color:#2e2e36 !important; }
+.page-master .metric-card,.page-master .painel-grid > *,.page-master .dashboard-card,
+.page-master .card { background:#1c1c21 !important; border-color:#2e2e36 !important; }
+.page-master .link-pill,.page-master .notif-bell-btn { background:#17171a !important; color:#f5f2eb !important; border-color:#383842 !important; }
+.page-master code { color:#dbae4e; }
+
+@media (max-width:599px) {
+  body { padding-bottom:calc(168px + env(safe-area-inset-bottom)); }
+  .page-master body,.page-master { padding-bottom:24px; }
+  .mobile-booking-bar { bottom:86px; }
+  .lp-header-actions .lp-btn-ghost { display:none; }
+  .lp-planos-grid { gap:14px; }
+  .plano-card-destaque { order:-1; }
+}
