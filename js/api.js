@@ -270,6 +270,22 @@
     } catch (_) {}
   }
 
+  async function registrarHistoricoVisualizacaoMaster(payload) {
+    if (!window.db || !payload?.barbearia_id) return { data: null, error: null };
+    try {
+      return await db.from("historico_atividades").insert([{
+        barbearia_id: payload.barbearia_id,
+        barbearia_nome: payload.barbearia_nome || null,
+        usuario_responsavel: payload.master_email || null,
+        acao_realizada: "Master abriu o modo Visualizar barbearia (somente leitura)",
+        ocorrido_em: payload.acessado_em || new Date().toISOString(),
+        tipo_operacao: "login_acesso"
+      }]).select().maybeSingle();
+    } catch (err) {
+      return { data: null, error: err };
+    }
+  }
+
   async function listarHistoricoAtividades({ barbeariaId = null, tipoOperacao = null, limite = 300 } = {}) {
     if (!window.db) return { data: [], error: new Error("Cliente Supabase não inicializado.") };
     try {
@@ -521,7 +537,10 @@
         p_email_autenticado: Boolean(payload.email_autenticado),
         p_servicos: Array.isArray(payload.servicos) ? payload.servicos : [],
         p_plano: payload.plano === "basico" ? "basico" : "premium",
-        p_senha: payload.senha || null
+        p_senha: payload.senha || null,
+        p_lgpd_aceite: Boolean(payload.lgpd_aceite),
+        p_lgpd_aceite_em: payload.lgpd_aceite_em || null,
+        p_lgpd_versao: payload.lgpd_versao || null
       });
       if (rpcRes.error && /could not find the function|parameters/i.test(rpcRes.error.message || "")) {
         rpcRes = await db.rpc("cadastrar_barbearia_publica", {
@@ -1291,6 +1310,7 @@
     atualizarBarbearia,
     registrarAuditoriaVisualizacaoMaster,
     listarAuditoriaVisualizacaoMaster,
+    registrarHistoricoVisualizacaoMaster,
     registrarAcessoBarbearia,
     listarHistoricoAtividades,
     listarCentralNotificacoes,

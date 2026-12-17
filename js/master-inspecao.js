@@ -11,6 +11,7 @@
   let inspAgendamentos = [];
   let inspClientes = [];
   let inspHistoricoAtividades = [];
+  let cpfInspecaoRevelado = false;
 
   let deps = {
     aviso: null,
@@ -80,6 +81,29 @@
     if (ag?.barbeiro_nome) return ag.barbeiro_nome;
     const barb = inspBarbeiros.find((b) => String(b.id) === String(ag?.barbeiro_id));
     return barb?.nome || "Não atribuído";
+  }
+
+  function mascararNomeCliente(nome) {
+    const partes = String(nome || "").trim().split(/\s+/).filter(Boolean);
+    if (!partes.length) return "Cliente";
+    if (partes.length === 1) return partes[0];
+    return `${partes[0]} ${partes[partes.length - 1].charAt(0).toUpperCase()}.`;
+  }
+
+  function mascararTelefoneCliente(tel) {
+    const d = String(tel || "").replace(/\D/g, "");
+    if (!d) return "-";
+    const ultimos = d.slice(-4);
+    const semPais = d.startsWith("55") && d.length >= 12 ? d.slice(2) : d;
+    const ddd = semPais.length >= 10 ? semPais.slice(0, 2) : "";
+    return semPais.length > 4 ? `(${ddd}) *****-${ultimos}` : `*****-${ultimos}`;
+  }
+
+  function mascararDocumento(doc) {
+    const d = String(doc || "").replace(/\D/g, "");
+    if (d.length === 11) return `***.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(-2)}`;
+    if (d.length === 14) return `**.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(-2)}`;
+    return d ? "***.***.***-**" : "-";
   }
 
   function obterAgendamentosFiltradosInspecao() {
@@ -187,7 +211,7 @@
             return `
               <tr>
                 <td><strong>${escaparHtml(agData(ag))}</strong> <span class="muted">${escaparHtml(agHora(ag) || "")}</span></td>
-                <td><div><strong>${escaparHtml(agNome(ag))}</strong></div><div class="muted">${escaparHtml(agTelefone(ag) || "-")}</div></td>
+                <td><div><strong>${escaparHtml(mascararNomeCliente(agNome(ag)))}</strong></div><div class="muted">${escaparHtml(mascararTelefoneCliente(agTelefone(ag)))}</div></td>
                 <td>${escaparHtml(agServico(ag))}</td>
                 <td><div><strong>${escaparHtml(nomeBarbeiroInspecao(ag))}</strong></div><div class="muted">Comissão: R$ ${formatarMoeda(com)}</div></td>
                 <td><strong>R$ ${formatarMoeda(valFinal)}</strong></td>
@@ -261,8 +285,8 @@
       tbodyCli.innerHTML = listaCli.length
         ? listaCli.map((c) => `
             <tr>
-              <td><strong>${escaparHtml(c.nome)}</strong></td>
-              <td>${escaparHtml(c.telefone)}</td>
+              <td><strong>${escaparHtml(mascararNomeCliente(c.nome))}</strong></td>
+              <td>${escaparHtml(mascararTelefoneCliente(c.telefone))}</td>
               <td><span class="badge badge-ok">${c.finalizados}</span></td>
               <td><span class="badge badge-err">${c.cancelados}</span></td>
               <td><span class="badge badge-warn">${c.pendentes}</span></td>
@@ -292,12 +316,15 @@
       ? `${cfgHorarios.abertura} às ${cfgHorarios.fechamento} (intervalo ${cfgHorarios.intervalo || 30} min)${Array.isArray(cfgHorarios.bloqueados) && cfgHorarios.bloqueados.length ? ` · Pausas: ${cfgHorarios.bloqueados.join(", ")}` : ""}`
       : "Grade padrão do sistema";
 
+    const documentoLoja = loja.cpf_cnpj || loja.cpf || loja.cpf_responsavel || "";
+    const documentoExibido = cpfInspecaoRevelado ? documentoLoja || "-" : mascararDocumento(documentoLoja);
     const linhasConfig = [
       ["Nome do Estabelecimento", loja.nome || "-"],
       ["Identificador (Slug)", loja.slug || "-"],
       ["Responsável", loja.responsavel_nome || "-"],
       ["Telefone / WhatsApp", loja.whatsapp || loja.telefone || "-"],
       ["E-mail de Contato", deps.emailDaLoja(loja) || "-"],
+      ["CPF/CNPJ", `${escaparHtml(documentoExibido)} <button type="button" class="btn btn-sec btn-sm" id="insp-cpf-toggle">${cpfInspecaoRevelado ? "Ocultar" : "Revelar"}</button> <button type="button" class="btn btn-sec btn-sm" id="insp-cpf-copy">Copiar</button>`],
       ["Plano e Ciclo", `${loja.plano_nome || "Plano Mensal"} (${loja.ciclo_cobranca || "mensal"})`],
       ["Valor da Mensalidade", `R$ ${formatarMoeda(loja.valor_mensalidade ?? PLANO.valor ?? 99.90)}`],
       ["Vencimento da Assinatura", formatarDataBr(venc)],
@@ -309,7 +336,7 @@
     const tbodyCfg = $("insp-tabela-configuracoes");
     if (tbodyCfg) {
       tbodyCfg.innerHTML = linhasConfig
-        .map(([chave, valor]) => `<tr><td><strong>${escaparHtml(chave)}</strong></td><td>${escaparHtml(valor)}</td></tr>`)
+        .map(([chave, valor]) => `<tr><td><strong>${escaparHtml(chave)}</strong></td><td>${chave === "CPF/CNPJ" ? valor : escaparHtml(valor)}</td></tr>`)
         .join("");
     }
   }
@@ -354,7 +381,7 @@
 
     const usuario = deps.obterUsuarioMaster();
     if (typeof window.registrarAuditoriaVisualizacaoMaster === "function") {
-      await registrarAuditoriaVisualizacaoMaster({
+      Promise.resolve(registrarAuditoriaVisualizacaoMaster({
         master_user_id: usuario?.id || null,
         master_email: usuario?.email || null,
         barbearia_id: loja.id,
@@ -363,7 +390,15 @@
         acao: "visualizar_barbearia",
         origem: "master.html",
         acessado_em: new Date().toISOString()
-      });
+      })).catch(() => {});
+    }
+    if (typeof window.registrarHistoricoVisualizacaoMaster === "function") {
+      Promise.resolve(registrarHistoricoVisualizacaoMaster({
+        master_email: usuario?.email || null,
+        barbearia_id: loja.id,
+        barbearia_nome: loja.nome || "Barbearia",
+        acessado_em: new Date().toISOString()
+      })).catch(() => {});
     }
 
     try {
@@ -412,6 +447,17 @@
     await deps.recarregarPainelMaster();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("#insp-cpf-toggle")) {
+      cpfInspecaoRevelado = !cpfInspecaoRevelado;
+      renderizarVisualizacaoIndividual();
+    }
+    if (event.target.closest("#insp-cpf-copy")) {
+      const documento = lojaInspecionada?.cpf_cnpj || lojaInspecionada?.cpf || lojaInspecionada?.cpf_responsavel || "";
+      if (documento && navigator.clipboard) navigator.clipboard.writeText(documento).catch(() => {});
+    }
+  });
 
   window.MasterInspecao = {
     configurar,

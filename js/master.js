@@ -35,6 +35,37 @@
   let emModoRecuperacaoMaster = false;
 
   let modoVisualizacaoIndividual = false;
+  let timerInatividadeMaster = null;
+  let ultimoEventoInteracaoMaster = 0;
+
+  function encerrarSessaoPorInatividadeMaster() {
+    try {
+      sessionStorage.setItem("master_timeout_aviso", "Sua sessão Master foi encerrada após 30 minutos sem interação.");
+    } catch (_) {}
+    db?.auth?.signOut?.().catch(() => {});
+    window.location.replace("./planos.html?master_timeout=1");
+  }
+
+  function registrarInteracaoMaster() {
+    ultimoEventoInteracaoMaster = Date.now();
+  }
+
+  function iniciarMonitorInatividadeMaster() {
+    registrarInteracaoMaster();
+    if (timerInatividadeMaster) clearInterval(timerInatividadeMaster);
+    timerInatividadeMaster = setInterval(() => {
+      if (!masterAutorizado) return;
+      if (Date.now() - ultimoEventoInteracaoMaster >= 30 * 60 * 1000) {
+        clearInterval(timerInatividadeMaster);
+        timerInatividadeMaster = null;
+        encerrarSessaoPorInatividadeMaster();
+      }
+    }, 30 * 1000);
+  }
+
+  ["mousedown", "mousemove", "keydown", "touchstart", "pointerdown"].forEach((evento) => {
+    document.addEventListener(evento, registrarInteracaoMaster, { passive: true });
+  });
 
   const aviso = criarFeedback("feedback-master", "erro-master");
 
@@ -356,6 +387,11 @@
     if (painelConteudo) painelConteudo.style.display = masterAutorizado ? "" : "none";
     if (novaSenhaBox) novaSenhaBox.classList.toggle("hidden", !emModoRecuperacaoMaster || masterAutorizado);
     if ($("btn-sair-master")) $("btn-sair-master").style.display = masterAutorizado ? "" : "none";
+    if (masterAutorizado) iniciarMonitorInatividadeMaster();
+    if (!masterAutorizado && timerInatividadeMaster) {
+      clearInterval(timerInatividadeMaster);
+      timerInatividadeMaster = null;
+    }
     if (!masterAutorizado) {
       modoVisualizacaoIndividual = false;
       window.MasterInspecao?.definirAtivo(false);
@@ -1750,6 +1786,25 @@
   $("filtro-vencimento")?.addEventListener("change", renderizarTabelaLojas);
   $("btn-salvar-plano-basico")?.addEventListener("click", () => salvarConfigPlanoMaster("basico"));
   $("btn-salvar-plano-premium")?.addEventListener("click", () => salvarConfigPlanoMaster("premium"));
+  $("btn-anonimizar-lojas-canceladas")?.addEventListener("click", async () => {
+    if (!(await usuarioEhSuperAdmin(usuarioMasterAtual))) {
+      $("status-anonimizacao-lgpd").textContent = "Ação restrita a super_admin.";
+      return;
+    }
+    if (!window.confirm("Confirmar anonimização das lojas canceladas há pelo menos 90 dias? Esta ação não é automática.")) return;
+    const btn = $("btn-anonimizar-lojas-canceladas");
+    if (btn) btn.disabled = true;
+    try {
+      const { data, error } = await db.rpc("anonimizar_lojas_canceladas", { p_dias: 90 });
+      if (error) throw error;
+      const quantidade = Array.isArray(data) ? data[0]?.anonimizadas : Number(data || 0);
+      $("status-anonimizacao-lgpd").textContent = `${Number(quantidade || 0)} registro(s) anonimizado(s).`;
+    } catch (err) {
+      $("status-anonimizacao-lgpd").textContent = "Falha na anonimização: " + (err?.message || "verifique a RPC no Supabase.");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
   $("btn-atualizar-lista")?.addEventListener("click", carregarDadosMaster);
   $("btn-abrir-registrar-pagamento")?.addEventListener("click", () => abrirModalPagamento(""));
   $("btn-copiar-acesso-gerado")?.addEventListener("click", async () => {

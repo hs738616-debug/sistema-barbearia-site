@@ -433,11 +433,23 @@
                 </table>
               </div>
             </section>
+
+            <section class="card" id="sec-master-lgpd">
+              <h2>Manutenção LGPD</h2>
+              <p class="muted" style="margin-bottom:12px;">Anonimização operacional de lojas canceladas há pelo menos 90 dias.</p>
+              <button class="btn btn-sec btn-sm" type="button" id="btn-anonimizar-lojas-canceladas">
+                Anonimizar lojas canceladas há 90 dias
+              </button>
+              <div id="status-anonimizacao-lgpd" class="muted" role="status" style="margin-top:10px;"></div>
+            </section>
           </div>
         </div>
       </div>
 
       <section id="visao-individual-barbearia" class="hidden" aria-live="polite">
+        <div id="banner-modo-inspecao-master" style="position:fixed; top:0; left:0; right:0; z-index:9999; padding:10px 16px; text-align:center; background:#17171a; color:#f5f2eb; border-bottom:2px solid #c89b3c; font-weight:700;">
+          Modo Inspeção Master — Somente leitura | Dados de clientes mascarados (LGPD)
+        </div>
         <div class="panel-shell">
           <aside class="panel-sidebar" aria-label="Navegação da auditoria da barbearia">
             <div class="sidebar-title">Auditoria da Unidade</div>

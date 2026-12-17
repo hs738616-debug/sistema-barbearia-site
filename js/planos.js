@@ -5,6 +5,11 @@
 (function () {
   "use strict";
 
+  if (new URLSearchParams(window.location.search).get("master_timeout") === "1") {
+    const aviso = document.getElementById("aviso-master-timeout");
+    if (aviso) aviso.classList.remove("hidden");
+  }
+
   function formatarValor(valor) {
     if (typeof window.formatarMoeda === "function") {
       return window.formatarMoeda(valor);

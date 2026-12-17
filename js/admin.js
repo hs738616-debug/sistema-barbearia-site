@@ -2316,6 +2316,54 @@
   });
   $("btn-sair-admin").addEventListener("click", sairDoPainel);
 
+  $("btn-exportar-dados-admin")?.addEventListener("click", () => {
+    if (!barbeariaAtual?.id) {
+      $("status-lgpd-admin").textContent = "Nenhuma barbearia vinculada foi encontrada.";
+      return;
+    }
+    const dados = {
+      exportado_em: new Date().toISOString(),
+      barbearia: barbeariaAtual,
+      barbeiros: barbeirosLista,
+      servicos: servicosLista,
+      agendamentos: agendamentosLista,
+      clientes: clientesLista
+    };
+    const blob = new Blob([JSON.stringify(dados, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `dados-${String(barbeariaAtual.slug || barbeariaAtual.id)}-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    $("status-lgpd-admin").textContent = "Exportação preparada e iniciada.";
+  });
+
+  $("btn-solicitar-exclusao-admin")?.addEventListener("click", async () => {
+    if (!barbeariaAtual?.id) {
+      $("status-lgpd-admin").textContent = "Nenhuma barbearia vinculada foi encontrada.";
+      return;
+    }
+    if (!window.confirm("Solicitar exclusão da conta da barbearia? A solicitação será enviada para análise no Master; os dados não serão apagados automaticamente.")) return;
+    const payload = {
+      barbearia_id: barbeariaAtual.id,
+      titulo: "Solicitação de exclusão LGPD",
+      mensagem: `Solicitação de exclusão da conta da barbearia ${barbeariaAtual.nome || barbeariaAtual.id}.`,
+      categoria: "lgpd",
+      lida: false,
+      criado_em: new Date().toISOString()
+    };
+    try {
+      const { error } = await db.from("central_notificacoes").insert([payload]);
+      if (error) throw error;
+      $("status-lgpd-admin").textContent = "Solicitação registrada na Central de Notificações do Master.";
+    } catch (err) {
+      $("status-lgpd-admin").textContent = "Não foi possível registrar a solicitação: " + (err?.message || "tente novamente.");
+    }
+  });
+
   $("btn-abrir-troca-senha").addEventListener("click", () => {
     aviso.limpar();
     alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: true, obrigatoria: false });
