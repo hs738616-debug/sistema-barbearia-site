@@ -1,4 +1,4 @@
-const CACHE_NAME = "barbearia-pwa-v23";
+const CACHE_NAME = "barbearia-pwa-v24";
 const STATIC_ASSETS = [
   "./",
   "./planos.html",
@@ -7,7 +7,6 @@ const STATIC_ASSETS = [
   "./admin.html",
   "./master.html",
   "./privacidade.html",
-  "./preview.html",
   "./css/style.css",
   "./js/config.js",
   "./js/utils.js",
@@ -19,17 +18,13 @@ const STATIC_ASSETS = [
   "./js/planos.js",
   "./js/cadastro.js",
   "./js/admin-pix.js",
-  "./js/admin-caixa.js",
+  "./js/caixa.js",
   "./js/admin-recursos.js",
   "./js/admin.js",
   "./js/master-inspecao.js",
   "./js/master.js",
-  "./js/preview.js",
   "./manifest.webmanifest",
-  "./icons/icon.svg",
-  "./icons/pwa-192x192.png",
-  "./icons/pwa-512x512.png",
-  "./icons/apple-touch-icon.png"
+  "./icons/icon.svg"
 ];
 
 function isViteInternalPath(pathname) {
