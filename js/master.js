@@ -132,28 +132,8 @@
     }
   }
 
-  function normalizarTelefone(tel) {
-    const digitos = limparTelefone(tel);
-    if (!digitos) return "";
-    return (digitos.startsWith("55") && digitos.length >= 12) ? digitos : "55" + digitos;
-  }
-
-  function normalizarTelefoneChave(tel) {
-    let digitos = limparTelefone(tel);
-    if (digitos.startsWith("55") && digitos.length >= 12) digitos = digitos.slice(2);
-    return digitos;
-  }
-
   function emailDaLoja(loja) {
     return (loja?.dono_email || loja?.email_responsavel || loja?.email || "").trim();
-  }
-
-  function normalizarEmailChave(email) {
-    return String(email || "").trim().toLowerCase();
-  }
-
-  function normalizarDocChave(doc) {
-    return String(doc || "").replace(/\D/g, "").slice(0, 14);
   }
 
   function calcularMapaDuplicidades(lojas) {
@@ -162,9 +142,9 @@
     const contDoc = new Map();
 
     for (const loja of lojas || []) {
-      const em = normalizarEmailChave(emailDaLoja(loja));
+      const em = normalizarEmail(emailDaLoja(loja));
       const tel = normalizarTelefoneChave(loja?.telefone || loja?.whatsapp || "");
-      const doc = normalizarDocChave(loja?.cpf || loja?.cpf_responsavel || "");
+      const doc = limparDocumento(loja?.cpf || loja?.cpf_responsavel || "");
       if (em) contEmail.set(em, (contEmail.get(em) || 0) + 1);
       if (tel) contTel.set(tel, (contTel.get(tel) || 0) + 1);
       if (doc) contDoc.set(doc, (contDoc.get(doc) || 0) + 1);
@@ -173,9 +153,9 @@
     const porLojaId = new Map();
     for (const loja of lojas || []) {
       const motivos = [];
-      const em = normalizarEmailChave(emailDaLoja(loja));
+      const em = normalizarEmail(emailDaLoja(loja));
       const tel = normalizarTelefoneChave(loja?.telefone || loja?.whatsapp || "");
-      const doc = normalizarDocChave(loja?.cpf || loja?.cpf_responsavel || "");
+      const doc = limparDocumento(loja?.cpf || loja?.cpf_responsavel || "");
       if (em && (contEmail.get(em) || 0) > 1) motivos.push("E-mail");
       if (tel && (contTel.get(tel) || 0) > 1) motivos.push("Telefone");
       if (doc && (contDoc.get(doc) || 0) > 1) motivos.push("CPF/CNPJ");
@@ -288,7 +268,7 @@
 
     if (!box) return;
     const emailResp = emailDaLoja(loja) || "-";
-    const fone = normalizarTelefone(loja?.whatsapp || loja?.telefone);
+    const fone = normalizarTelefoneBr(loja?.whatsapp || loja?.telefone);
 
     if ($("titulo-acesso-gerado-master")) {
       $("titulo-acesso-gerado-master").textContent = `${titulo} — ${loja.nome || "Barbearia"}`;
@@ -324,24 +304,7 @@
     if (typeof window.atualizarBarbearia === "function") {
       return await window.atualizarBarbearia(id, payload);
     }
-    return await db.from("barbearias").update(payload).eq("id", id).select().maybeSingle();
-  }
-
-  async function usuarioEhSuperAdmin(user) {
-    if (!user?.id || !window.db || typeof db.from !== "function") return false;
-    if (window.AppSistema && !window.AppSistema.ehMasterEmail(user.email)) return false;
-
-    try {
-      const { data, error } = await db
-        .from("super_admins")
-        .select("user_id")
-        .eq("user_id", user.id)
-        .limit(1);
-
-      return !error && Array.isArray(data) && data.length > 0;
-    } catch (_) {
-      return false;
-    }
+    return { data: null, error: new Error("Função centralizada de atualização indisponível.") };
   }
 
   function urlIndicaRecuperacaoSenha() {
@@ -432,7 +395,7 @@
 
         const valido = window.AppSistema
           ? await window.AppSistema.verificarSessaoMasterValida(true)
-          : Boolean(await usuarioEhSuperAdmin(session.user));
+          : Boolean(await window.usuarioEhSuperAdmin(session.user));
 
         if (!valido) {
           barbeariasCache = [];
@@ -482,7 +445,7 @@
         return aviso.erro("Falha no login Master: " + error.message);
       }
 
-      const autorizado = await usuarioEhSuperAdmin(data?.user);
+      const autorizado = await window.usuarioEhSuperAdmin(data?.user);
       if (!autorizado) {
         await db.auth.signOut();
         usuarioMasterAtual = null;
@@ -559,7 +522,7 @@
         window.history.replaceState(null, "", window.location.pathname + window.location.search);
       } catch (_) {}
 
-      const autorizado = await usuarioEhSuperAdmin(data?.user);
+      const autorizado = await window.usuarioEhSuperAdmin(data?.user);
       if (autorizado) {
         usuarioMasterAtual = data.user;
         alternarVisibilidadeMaster(true);
@@ -1218,8 +1181,8 @@
     const telChave = normalizarTelefoneChave(telRaw);
     const outraDuplicada = barbeariasCache.find((l) => {
       if (String(l.id) === String(lojaEditandoId)) return false;
-      const docOutro = normalizarDocChave(l.cpf || l.cpf_responsavel || "");
-      const emailOutro = normalizarEmailChave(emailDaLoja(l));
+      const docOutro = limparDocumento(l.cpf || l.cpf_responsavel || "");
+      const emailOutro = normalizarEmail(emailDaLoja(l));
       const telOutro = normalizarTelefoneChave(l.telefone || l.whatsapp || "");
       return (cpfLimpo && docOutro === cpfLimpo)
         || (email && emailOutro === email)
@@ -1227,8 +1190,8 @@
     });
 
     if (outraDuplicada) {
-      const docOutro = normalizarDocChave(outraDuplicada.cpf || outraDuplicada.cpf_responsavel || "");
-      const emailOutro = normalizarEmailChave(emailDaLoja(outraDuplicada));
+      const docOutro = limparDocumento(outraDuplicada.cpf || outraDuplicada.cpf_responsavel || "");
+      const emailOutro = normalizarEmail(emailDaLoja(outraDuplicada));
       const campo = (cpfLimpo && docOutro === cpfLimpo)
         ? "CPF/CNPJ"
         : (email && emailOutro === email)
@@ -1259,7 +1222,7 @@
       cpf: cpfLimpo || null,
       cpf_responsavel: cpfLimpo || null,
       telefone: telChave || telLimpo || null,
-      whatsapp: telChave ? normalizarTelefone(telChave) : (telLimpo ? normalizarTelefone(telLimpo) : null),
+      whatsapp: telChave ? normalizarTelefoneBr(telChave) : (telLimpo ? normalizarTelefoneBr(telLimpo) : null),
       email: email || null,
       email_responsavel: email || null,
       dono_email: email || null,
@@ -1443,7 +1406,7 @@
     if (!masterAutorizado || modoVisualizacaoIndividual) return;
     const loja = lojaPorId(id);
     if (!loja) return;
-    const fone = normalizarTelefone(loja.whatsapp || loja.telefone);
+    const fone = normalizarTelefoneBr(loja.whatsapp || loja.telefone);
     if (!fone) return aviso.erro(`A barbearia "${loja.nome}" não possui WhatsApp válido cadastrado.`);
     window.open(`https://wa.me/${fone}?text=${encodeURIComponent(montarMensagemCobranca(loja, tipo).texto)}`, "_blank", "noopener,noreferrer");
   }
@@ -1787,7 +1750,7 @@
   $("btn-salvar-plano-basico")?.addEventListener("click", () => salvarConfigPlanoMaster("basico"));
   $("btn-salvar-plano-premium")?.addEventListener("click", () => salvarConfigPlanoMaster("premium"));
   $("btn-anonimizar-lojas-canceladas")?.addEventListener("click", async () => {
-    if (!(await usuarioEhSuperAdmin(usuarioMasterAtual))) {
+    if (!(await window.usuarioEhSuperAdmin(usuarioMasterAtual))) {
       $("status-anonimizacao-lgpd").textContent = "Ação restrita a super_admin.";
       return;
     }
@@ -1878,7 +1841,7 @@
         window.location.replace("./planos.html");
         return;
       }
-      usuarioEhSuperAdmin(session.user).then((autorizado) => {
+      window.usuarioEhSuperAdmin(session.user).then((autorizado) => {
         if (!autorizado) {
           usuarioMasterAtual = null;
           alternarVisibilidadeMaster(false);

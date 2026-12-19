@@ -10,16 +10,6 @@
     if (aviso) aviso.classList.remove("hidden");
   }
 
-  function formatarValor(valor) {
-    if (typeof window.formatarMoeda === "function") {
-      return window.formatarMoeda(valor);
-    }
-    const num = Number(valor || 0);
-    return Number.isFinite(num)
-      ? num.toFixed(2).replace(".", ",")
-      : "0,00";
-  }
-
   async function carregarValoresPlanos() {
     const padrao = window.PLANOS_CONFIG_PADRAO || {
       basico: { nome: "Plano Básico", preco_mensal: 59.9 },
@@ -51,10 +41,10 @@
       elNomePremium.textContent = String(mapa.premium.nome);
     }
     if (elPrecoBasico && mapa.basico?.preco_mensal != null) {
-      elPrecoBasico.textContent = "R$ " + formatarValor(mapa.basico.preco_mensal);
+      elPrecoBasico.textContent = "R$ " + formatarMoeda(mapa.basico.preco_mensal);
     }
     if (elPrecoPremium && mapa.premium?.preco_mensal != null) {
-      elPrecoPremium.textContent = "R$ " + formatarValor(mapa.premium.preco_mensal);
+      elPrecoPremium.textContent = "R$ " + formatarMoeda(mapa.premium.preco_mensal);
     }
   }
 

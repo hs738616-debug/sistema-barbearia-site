@@ -313,6 +313,15 @@
   }
 
   /* ---------- Central de Notificações ---------- */
+  async function inserirCentralNotificacao(payload) {
+    if (!window.db || !payload) return { data: null, error: new Error("Cliente Supabase não inicializado.") };
+    try {
+      return await db.from("central_notificacoes").insert([payload]);
+    } catch (err) {
+      return { data: null, error: err };
+    }
+  }
+
   async function listarCentralNotificacoes({ categoria = "todos", apenasNaoLidas = false, limite = 250 } = {}) {
     if (!window.db) return { data: [], error: new Error("Cliente Supabase não inicializado.") };
     try {
@@ -356,6 +365,22 @@
     try {
       await db.rpc("notificar_retorno_barbearia", { p_barbearia_id: barbeariaId });
     } catch (_) {}
+  }
+
+  async function usuarioEhSuperAdmin(user) {
+    if (!user?.id || !window.db || typeof db.from !== "function") return false;
+    if (window.AppSistema && typeof window.AppSistema.ehMasterEmail === "function" &&
+        !window.AppSistema.ehMasterEmail(user.email)) return false;
+    try {
+      const { data, error } = await db
+        .from("super_admins")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .limit(1);
+      return !error && Boolean(data?.length);
+    } catch (_) {
+      return false;
+    }
   }
 
   /* ---------- Barbeiros da barbearia ---------- */
@@ -1323,6 +1348,8 @@
     marcarNotificacaoLida,
     marcarTodasNotificacoesLidas,
     notificarRetornoBarbearia,
+    inserirCentralNotificacao,
+    usuarioEhSuperAdmin,
     listarBarbeirosPublico,
     listarBarbeiros,
     inserirBarbeiro,

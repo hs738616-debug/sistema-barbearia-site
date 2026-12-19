@@ -35,14 +35,6 @@
 
   const aviso = criarFeedback("feedback-admin", "erro-admin");
 
-  function normalizarEmail(email) {
-    return String(email || "").trim().toLowerCase();
-  }
-
-  function emailValido(email) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizarEmail(email));
-  }
-
   function obterClienteSupabase() {
     return window.db || window.sb || null;
   }
@@ -2356,7 +2348,7 @@
       criado_em: new Date().toISOString()
     };
     try {
-      const { error } = await db.from("central_notificacoes").insert([payload]);
+      const { error } = await window.inserirCentralNotificacao(payload);
       if (error) throw error;
       $("status-lgpd-admin").textContent = "Solicitação registrada na Central de Notificações do Master.";
     } catch (err) {

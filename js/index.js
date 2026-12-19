@@ -23,27 +23,6 @@
   let seguindoDiaAtual = true;
   let ultimaAssinaturaGrade = "";
 
-  function formatarTelefoneAgendamento(tel) {
-    let d = String(tel || "").replace(/\D/g, "");
-    if (d.startsWith("55") && d.length > 11) d = d.slice(2);
-    d = d.slice(0, 11);
-    if (d.length <= 2) return d;
-    if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-    if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-    return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7, 11)}`;
-  }
-
-  function telefoneAgendamentoValido(tel) {
-    let d = String(tel || "").replace(/\D/g, "");
-    if (d.startsWith("55") && d.length >= 12) d = d.slice(2);
-    if (d.length < 10 || d.length > 11) return false;
-    const ddd = Number(d.slice(0, 2));
-    if (ddd < 11 || ddd > 99) return false;
-    if (/^(\d)\1+$/.test(d)) return false;
-    if (d.length === 11 && d[2] !== "9") return false;
-    return true;
-  }
-
   function atualizarNomeBarbeariaNaInterface(nome) {
     if ($("loja-nome")) $("loja-nome").textContent = nome;
     if ($("app-loja-nome")) $("app-loja-nome").textContent = nome;
@@ -1157,7 +1136,7 @@
       if (!nomeCliente || nomeCliente.length < 2) {
         return mostrarStatus("Informe seu nome completo.", "err");
       }
-      if (!telefoneAgendamentoValido(telCliente)) {
+      if (!telefoneValido(telCliente)) {
         return mostrarStatus("Informe um telefone/WhatsApp válido com DDD.", "err");
       }
 
@@ -1291,7 +1270,7 @@
 
   $("cliente-telefone").addEventListener("blur", (e) => carregarHistoricoCliente(e.target.value, false));
   $("cliente-telefone").addEventListener("input", (e) => {
-    e.target.value = formatarTelefoneAgendamento(e.target.value);
+    e.target.value = formatarTelefoneBr(e.target.value);
     atualizarPassosEResumoMobile();
   });
   $("cliente-nome").addEventListener("input", atualizarPassosEResumoMobile);

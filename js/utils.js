@@ -9,6 +9,98 @@
   /* ---------- Formatação ---------- */
   const limparTelefone = (tel) => String(tel || "").replace(/\D/g, "");
   const formatarMoeda = (num) => Number(num || 0).toFixed(2).replace(".", ",");
+  const normalizarEmail = (email) => String(email || "").trim().toLowerCase();
+  const emailValido = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizarEmail(email));
+  const limparDocumento = (doc) => String(doc || "").replace(/\D/g, "").slice(0, 14);
+
+  function normalizarTelefoneChave(tel) {
+    let digitos = limparTelefone(tel);
+    if (digitos.startsWith("55") && digitos.length >= 12) digitos = digitos.slice(2);
+    return digitos;
+  }
+
+  function normalizarTelefoneBr(tel) {
+    const digitos = limparTelefone(tel);
+    if (!digitos) return "";
+    return digitos.startsWith("55") && digitos.length >= 12 ? digitos : "55" + digitos;
+  }
+
+  function formatarTelefoneBr(tel) {
+    let digitos = limparTelefone(tel);
+    if (digitos.startsWith("55") && digitos.length > 11) digitos = digitos.slice(2);
+    digitos = digitos.slice(0, 11);
+    if (digitos.length <= 2) return digitos;
+    if (digitos.length <= 6) return `(${digitos.slice(0, 2)}) ${digitos.slice(2)}`;
+    if (digitos.length <= 10) return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 6)}-${digitos.slice(6)}`;
+    return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 7)}-${digitos.slice(7, 11)}`;
+  }
+
+  function telefoneValido(tel) {
+    let digitos = limparTelefone(tel);
+    if (digitos.startsWith("55") && digitos.length >= 12) digitos = digitos.slice(2);
+    if (digitos.length < 10 || digitos.length > 11) return false;
+    const ddd = Number(digitos.slice(0, 2));
+    if (ddd < 11 || ddd > 99) return false;
+    if (/^(\d)\1+$/.test(digitos)) return false;
+    if (digitos.length === 11 && digitos[2] !== "9") return false;
+    return true;
+  }
+
+  function telefoneE164(tel) {
+    const normalizado = normalizarTelefoneBr(tel);
+    return normalizado ? `+${normalizado}` : "";
+  }
+
+  function formatarCpfOuCnpj(doc) {
+    const digitos = limparDocumento(doc);
+    if (digitos.length <= 11) {
+      if (digitos.length <= 3) return digitos;
+      if (digitos.length <= 6) return `${digitos.slice(0, 3)}.${digitos.slice(3)}`;
+      if (digitos.length <= 9) return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6)}`;
+      return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-${digitos.slice(9, 11)}`;
+    }
+    if (digitos.length <= 12) return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8)}`;
+    return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8, 12)}-${digitos.slice(12, 14)}`;
+  }
+
+  function cpfValido(doc) {
+    const d = limparDocumento(doc);
+    if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+    let soma = 0;
+    for (let i = 0; i < 9; i++) soma += Number(d[i]) * (10 - i);
+    let resto = (soma * 10) % 11;
+    if (resto === 10 || resto === 11) resto = 0;
+    if (resto !== Number(d[9])) return false;
+    soma = 0;
+    for (let i = 0; i < 10; i++) soma += Number(d[i]) * (11 - i);
+    resto = (soma * 10) % 11;
+    if (resto === 10 || resto === 11) resto = 0;
+    return resto === Number(d[10]);
+  }
+
+  function cnpjValido(doc) {
+    const d = limparDocumento(doc);
+    if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+    const pesos1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const pesos2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    let soma = 0;
+    for (let i = 0; i < 12; i++) soma += Number(d[i]) * pesos1[i];
+    let resto = soma % 11;
+    const dv1 = resto < 2 ? 0 : 11 - resto;
+    if (dv1 !== Number(d[12])) return false;
+    soma = 0;
+    for (let i = 0; i < 13; i++) soma += Number(d[i]) * pesos2[i];
+    resto = soma % 11;
+    const dv2 = resto < 2 ? 0 : 11 - resto;
+    return dv2 === Number(d[13]);
+  }
+
+  function cpfOuCnpjValido(doc) {
+    const d = limparDocumento(doc);
+    if (d.length === 11) return cpfValido(d);
+    if (d.length === 14) return cnpjValido(d);
+    return false;
+  }
 
   const escaparHtml = (texto) => String(texto ?? "")
     .replace(/&/g, "&amp;")
@@ -545,6 +637,18 @@
   Object.assign(window, {
     $,
     limparTelefone,
+    normalizarTelefoneChave,
+    normalizarTelefoneBr,
+    formatarTelefoneBr,
+    telefoneValido,
+    telefoneE164,
+    normalizarEmail,
+    emailValido,
+    limparDocumento,
+    formatarCpfOuCnpj,
+    cpfValido,
+    cnpjValido,
+    cpfOuCnpjValido,
     normalizarWhatsappBr,
     formatarMoeda,
     escaparHtml,

@@ -12,10 +12,6 @@
   let verificacaoMasterPromise = null;
   let estadoMasterCache = null; // null = não verificado ainda
 
-  function normalizarEmail(email) {
-    return String(email || "").trim().toLowerCase();
-  }
-
   function obterClienteSupabase() {
     return window.db || window.sb || null;
   }
