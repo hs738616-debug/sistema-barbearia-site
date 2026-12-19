@@ -164,7 +164,13 @@
       if (res.error || !Array.isArray(res.data) || !res.data.length) return null;
 
       if (slugNorm) {
-        return res.data.find((b) => String(b.slug || "").toLowerCase() === slugNorm) || null;
+        const porSlug = res.data.find((b) => String(b.slug || "").toLowerCase() === slugNorm) || null;
+        if (!porSlug) return null;
+        if (emailNorm) {
+          const emailLoja = String(porSlug.dono_email || porSlug.email_responsavel || porSlug.email || "").trim().toLowerCase();
+          if (emailLoja !== emailNorm) return null;
+        }
+        return porSlug;
       }
       if (emailNorm) {
         const porEmail = res.data.find(
