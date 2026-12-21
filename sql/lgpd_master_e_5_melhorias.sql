@@ -14,8 +14,22 @@ BEGIN
     EXECUTE 'ALTER TABLE public.barbearias ADD COLUMN IF NOT EXISTS lgpd_aceite_em timestamptz';
     EXECUTE 'ALTER TABLE public.barbearias ADD COLUMN IF NOT EXISTS lgpd_versao text';
   END IF;
+
+  IF to_regclass('public.agendamentos') IS NOT NULL THEN
+    EXECUTE 'ALTER TABLE public.agendamentos ADD COLUMN IF NOT EXISTS lgpd_aceite boolean';
+    EXECUTE 'ALTER TABLE public.agendamentos ADD COLUMN IF NOT EXISTS lgpd_aceite_em timestamptz';
+    EXECUTE 'ALTER TABLE public.agendamentos ADD COLUMN IF NOT EXISTS lgpd_versao text';
+  END IF;
 END
 $$;
+
+-- A aplicação envia p_lgpd_aceite, p_lgpd_aceite_em e p_lgpd_versao para
+-- criar_agendamento_publico. A assinatura e o corpo da RPC existente devem
+-- aceitar esses parâmetros e gravá-los em public.agendamentos. Enquanto a RPC
+-- não tiver esses parâmetros, a aplicação usa a assinatura compatível antiga;
+-- nesse caso o aceite continua obrigatório na interface, mas o registro de
+-- auditoria LGPD não fica disponível no banco.
+-- A mesma revisão deve ser aplicada à RPC remarcar_agendamento_publico.
 
 CREATE OR REPLACE FUNCTION public.anonimizar_lojas_canceladas(p_dias integer DEFAULT 90)
 RETURNS bigint

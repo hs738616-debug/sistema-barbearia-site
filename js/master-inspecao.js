@@ -96,7 +96,7 @@
     const ultimos = d.slice(-4);
     const semPais = d.startsWith("55") && d.length >= 12 ? d.slice(2) : d;
     const ddd = semPais.length >= 10 ? semPais.slice(0, 2) : "";
-    return semPais.length > 4 ? `(${ddd}) *****-${ultimos}` : `*****-${ultimos}`;
+    return semPais.length > 4 ? `(${ddd}) ${semPais.length >= 11 ? "9" : ""}****-${ultimos}` : `*****-${ultimos}`;
   }
 
   function mascararDocumento(doc) {
@@ -322,8 +322,8 @@
       ["Nome do Estabelecimento", loja.nome || "-"],
       ["Identificador (Slug)", loja.slug || "-"],
       ["Responsável", loja.responsavel_nome || "-"],
-      ["Telefone / WhatsApp", loja.whatsapp || loja.telefone || "-"],
-      ["E-mail de Contato", deps.emailDaLoja(loja) || "-"],
+      ["Telefone / WhatsApp", mascararTelefoneCliente(loja.whatsapp || loja.telefone)],
+      ["E-mail de Contato", window.mascararEmail(deps.emailDaLoja(loja) || "")],
       ["CPF/CNPJ", `${escaparHtml(documentoExibido)} <button type="button" class="btn btn-sec btn-sm" id="insp-cpf-toggle">${cpfInspecaoRevelado ? "Ocultar" : "Revelar"}</button> <button type="button" class="btn btn-sec btn-sm" id="insp-cpf-copy">Copiar</button>`],
       ["Plano e Ciclo", `${loja.plano_nome || "Plano Mensal"} (${loja.ciclo_cobranca || "mensal"})`],
       ["Valor da Mensalidade", `R$ ${formatarMoeda(loja.valor_mensalidade ?? PLANO.valor ?? 99.90)}`],

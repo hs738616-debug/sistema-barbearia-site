@@ -2108,7 +2108,7 @@ table.cards-grid-view.tabela-master-lojas tbody tr td:nth-child(6)::before { con
 .diretorio-card-top h3 {
   font-size: 0.98rem;
   font-weight: 500;
-  color: var(--navy);
+  color: #141414;
   margin-bottom: 2px;
 }
 
@@ -4772,14 +4772,14 @@ html, body { max-width: 100%; overflow-x: hidden; }
   overflow-x: auto; padding: 2px 1px 12px; scrollbar-width: none;
 }
 .app-categories::-webkit-scrollbar { display: none; }
-.app-category { border: 0; background: transparent; color: var(--app-muted); text-align: center; font: inherit; }
+.app-category { border: 0; background: transparent; color: #141414; text-align: center; font: inherit; }
 .app-category span {
   width: 54px; height: 54px; display: grid; place-items: center; margin: 0 auto 5px;
-  border: 1px solid var(--app-line); border-radius: 50%; background: #fff; color: var(--app-ink); font-size: 1.15rem;
+  border: 1px solid var(--app-line); border-radius: 50%; background: #fff; color: #141414; font-size: 1.15rem;
 }
-.app-category.active span { border-color: var(--app-red); background: var(--app-red); color: #fff; box-shadow: 0 7px 18px rgba(217,43,43,.22); }
+.app-category.active span { border-color: #c89b3c; background: #c89b3c; color: #141414; box-shadow: 0 7px 18px rgba(200,155,60,.22); }
 .app-category b { display: block; overflow: hidden; text-overflow: ellipsis; font-size: .68rem; white-space: nowrap; }
-.app-category.active b { color: var(--app-red); }
+.app-category.active b { color: #141414; }
 
 .page-public > .container > .card:first-of-type { border: 0; background: transparent; box-shadow: none; padding: 0; overflow: visible; }
 .hero-banner {
@@ -4789,15 +4789,15 @@ html, body { max-width: 100%; overflow-x: hidden; }
   box-shadow: 0 13px 26px rgba(55,45,38,.16);
 }
 .hero-banner::after { content:""; position:absolute; right:-18px; bottom:-40px; width:170px; height:170px; border:18px solid rgba(255,255,255,.07); border-radius:50%; }
-.hero-banner .motto-strip { align-self:flex-start; margin-bottom:8px; padding:5px 9px; background:var(--app-red); border:0; font-size:.62rem; letter-spacing:.06em; }
+.hero-banner .motto-strip { align-self:flex-start; margin-bottom:8px; padding:5px 9px; background:#c89b3c; color:#141414; border:0; font-size:.62rem; letter-spacing:.06em; }
 .hero-brand-wrap { display:flex; align-items:center; gap:10px; max-width:90%; margin:0; z-index:1; }
 .hero-banner h1, .page-public h1 { max-width:260px; color:#fff; font-size:clamp(1.25rem,5.5vw,1.55rem); line-height:1.12; }
 .hero-copy { max-width:250px; margin:7px 0 12px; color:rgba(255,255,255,.84); font-size:.78rem; z-index:1; }
 .hero-action {
   min-height:38px; display:inline-flex; align-items:center; gap:10px; padding:8px 12px; border-radius:10px;
-  background:#fff; color:var(--app-ink); text-decoration:none; font-size:.78rem; font-weight:800; z-index:1;
+  background:#fff; color:#141414; text-decoration:none; font-size:.78rem; font-weight:800; z-index:1;
 }
-.hero-action span { color:var(--app-red); }
+.hero-action span { color:#141414; }
 .hero-dots { position:absolute; right:14px; bottom:12px; display:flex; gap:4px; z-index:1; }
 .hero-dots i { width:5px; height:5px; border-radius:999px; background:rgba(255,255,255,.5); }
 .hero-dots i.active { width:14px; background:#fff; }

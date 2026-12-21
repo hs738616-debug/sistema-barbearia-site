@@ -1161,7 +1161,12 @@
           telCliente,
           dataEscolhida,
           horaEscolhida,
-          barbeiroEscolhidoId
+          barbeiroEscolhidoId,
+          {
+            lgpd_aceite: true,
+            lgpd_aceite_em: new Date().toISOString(),
+            lgpd_versao: "2026-12"
+          }
         );
       } else {
         resultado = await criarAgendamentoPublico({
@@ -1173,7 +1178,10 @@
           data: dataEscolhida,
           hora: horaEscolhida,
           valor_servico: valorServico,
-          barbeiro_id: barbeiroEscolhidoId
+          barbeiro_id: barbeiroEscolhidoId,
+          lgpd_aceite: true,
+          lgpd_aceite_em: new Date().toISOString(),
+          lgpd_versao: "2026-12"
         });
       }
 

@@ -411,14 +411,16 @@
     return await db.from("barbeiros").insert([payload]).select().single();
   }
 
-  async function atualizarBarbeiro(id, patch) {
+  async function atualizarBarbeiro(id, patch, barbeariaId) {
     if (!window.db) return { data: null, error: new Error("Cliente Supabase não inicializado.") };
-    return await db.from("barbeiros").update(patch).eq("id", id).select().maybeSingle();
+    if (!id || !barbeariaId) return { data: null, error: new Error("Barbearia e registro são obrigatórios.") };
+    return await db.from("barbeiros").update(patch).eq("id", id).eq("barbearia_id", barbeariaId).select().maybeSingle();
   }
 
-  async function excluirBarbeiro(id) {
+  async function excluirBarbeiro(id, barbeariaId) {
     if (!window.db) return { error: new Error("Cliente Supabase não inicializado.") };
-    return await db.from("barbeiros").delete().eq("id", id);
+    if (!id || !barbeariaId) return { error: new Error("Barbearia e registro são obrigatórios.") };
+    return await db.from("barbeiros").delete().eq("id", id).eq("barbearia_id", barbeariaId);
   }
 
   async function listarPagamentosAssinaturas() {
@@ -863,17 +865,19 @@
     );
   }
 
-  async function atualizarServico(id, patch) {
+  async function atualizarServico(id, patch, barbeariaSlug) {
+    if (!id || !barbeariaSlug) return { data: null, error: new Error("Barbearia e registro são obrigatórios.") };
     const payload = { ...patch };
     if (payload.preco !== undefined && payload.valor === undefined) {
       payload.valor = Number(payload.preco);
       delete payload.preco;
     }
-    return db.from("servicos_barbearia").update(payload).eq("id", id);
+    return db.from("servicos_barbearia").update(payload).eq("id", id).eq("barbearia_slug", barbeariaSlug);
   }
 
-  async function excluirServico(id) {
-    return db.from("servicos_barbearia").delete().eq("id", id);
+  async function excluirServico(id, barbeariaSlug) {
+    if (!id || !barbeariaSlug) return { error: new Error("Barbearia e registro são obrigatórios.") };
+    return db.from("servicos_barbearia").delete().eq("id", id).eq("barbearia_slug", barbeariaSlug);
   }
 
   function listarAgendamentos(lojaId, dataIso = null) {
@@ -956,8 +960,25 @@
         p_data: payload.data,
         p_hora: payload.hora,
         p_valor_servico: Number(payload.valor_servico ?? 0),
-        p_barbeiro_id: payload.barbeiro_id || null
+        p_barbeiro_id: payload.barbeiro_id || null,
+        p_lgpd_aceite: Boolean(payload.lgpd_aceite),
+        p_lgpd_aceite_em: payload.lgpd_aceite_em || null,
+        p_lgpd_versao: payload.lgpd_versao || null
       });
+      if (error && /parameters|could not find the function/i.test(error.message || "")) {
+        const rpcCompat = await db.rpc("criar_agendamento_publico", {
+          p_barbearia_id: payload.barbearia_id || payload.loja_id,
+          p_cliente_nome: payload.cliente_nome,
+          p_cliente_telefone: payload.cliente_telefone,
+          p_servico: payload.servico,
+          p_data: payload.data,
+          p_hora: payload.hora,
+          p_valor_servico: Number(payload.valor_servico ?? 0),
+          p_barbeiro_id: payload.barbeiro_id || null
+        });
+        if (!rpcCompat.error && rpcCompat.data) return rpcCompat.data;
+        if (rpcCompat.error) return { ok: false, erro: rpcCompat.error.message };
+      }
       if (!error && data) return data;
       if (error) {
         if (error.code === "23505" || /duplicate key|unique constraint/i.test(error.message)) {
@@ -976,7 +997,10 @@
   }
 
   const inserirAgendamento = (dados) => db.from("agendamentos").insert([dados]);
-  const atualizarAgendamento = (id, patch) => db.from("agendamentos").update(patch).eq("id", id);
+  const atualizarAgendamento = (id, patch, barbeariaId) => {
+    if (!id || !barbeariaId) return Promise.resolve({ data: null, error: new Error("Barbearia e registro são obrigatórios.") });
+    return db.from("agendamentos").update(patch).eq("id", id).or(`loja_id.eq.${barbeariaId},barbearia_id.eq.${barbeariaId}`);
+  };
 
   const buscarClientePorTelefone = (lojaId, telLimpo) =>
     db.from("clientes_barbearia").select("*").eq("loja_id", lojaId).eq("telefone_limpo", telLimpo).maybeSingle();
@@ -1042,7 +1066,7 @@
     }
   }
 
-  async function remarcarAgendamentoPublico(lojaId, agendamentoId, telefone, novaData, novoHora, barbeiroId = null) {
+  async function remarcarAgendamentoPublico(lojaId, agendamentoId, telefone, novaData, novoHora, barbeiroId = null, lgpd = null) {
     if (!window.db) return { ok: false, erro: "Cliente Supabase não inicializado." };
     try {
       const { data, error } = await db.rpc("remarcar_agendamento_publico", {
@@ -1051,8 +1075,23 @@
         p_telefone: String(telefone || ""),
         p_nova_data: novaData,
         p_novo_hora: novoHora,
-        p_barbeiro_id: barbeiroId || null
+        p_barbeiro_id: barbeiroId || null,
+        p_lgpd_aceite: Boolean(lgpd?.lgpd_aceite),
+        p_lgpd_aceite_em: lgpd?.lgpd_aceite_em || null,
+        p_lgpd_versao: lgpd?.lgpd_versao || null
       });
+      if (error && /parameters|could not find the function/i.test(error.message || "")) {
+        const rpcCompat = await db.rpc("remarcar_agendamento_publico", {
+          p_barbearia_id: lojaId,
+          p_agendamento_id: agendamentoId,
+          p_telefone: String(telefone || ""),
+          p_nova_data: novaData,
+          p_novo_hora: novoHora,
+          p_barbeiro_id: barbeiroId || null
+        });
+        if (!rpcCompat.error && rpcCompat.data) return rpcCompat.data;
+        if (rpcCompat.error) return { ok: false, erro: rpcCompat.error.message };
+      }
       if (error) return { ok: false, erro: error.message };
       return data || { ok: false, erro: "Não foi possível remarcar o agendamento." };
     } catch (err) {

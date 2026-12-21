@@ -1516,8 +1516,8 @@
           </td>
           <td>
             <div>${escaparHtml(loja.responsavel_nome || "-")}</div>
-            <div class="muted">${escaparHtml(loja.whatsapp || loja.telefone || "-")}</div>
-            <div class="muted">${escaparHtml(email || "-")}</div>
+            <div class="muted">${escaparHtml(mascararTelefone(loja.whatsapp || loja.telefone))}</div>
+            <div class="muted">${escaparHtml(mascararEmail(email))}</div>
           </td>
           <td>${badgeSituacao(sit, loja)}${badgeDup}</td>
           <td>

@@ -1701,7 +1701,7 @@
             <tr>
               <td>
                 <strong>${escaparHtml(agNome(ag))}</strong>
-                <div class="muted">${escaparHtml(agTelefone(ag))}</div>
+                <div class="muted">${escaparHtml(mascararTelefone(agTelefone(ag)))}</div>
                 ${ehEncaixe ? `<span class="badge badge-warn" style="margin-top:4px;">Encaixe</span>` : ""}
               </td>
               <td>
@@ -2401,6 +2401,31 @@
       const { error } = await window.inserirCentralNotificacao(payload);
       if (error) throw error;
       $("status-lgpd-admin").textContent = "Solicitação registrada na Central de Notificações do Master.";
+    } catch (err) {
+      $("status-lgpd-admin").textContent = "Não foi possível registrar a solicitação: " + (err?.message || "tente novamente.");
+    }
+  });
+
+  $("btn-solicitar-anonimizacao-cliente")?.addEventListener("click", async () => {
+    if (!barbeariaAtual?.id) {
+      $("status-lgpd-admin").textContent = "Nenhuma barbearia vinculada foi encontrada.";
+      return;
+    }
+    const telefone = window.prompt("Informe o telefone do cliente que deseja excluir ou anonimizar:");
+    if (!telefone) return;
+    const motivo = window.prompt("Motivo da solicitação (opcional):") || "Solicitação LGPD do titular";
+    const payload = {
+      barbearia_id: barbeariaAtual.id,
+      titulo: "Solicitação de exclusão/anonimização de cliente",
+      mensagem: `Barbearia ${barbeariaAtual.nome || barbeariaAtual.id} solicita análise LGPD do telefone ${telefone}. Motivo: ${motivo}`,
+      categoria: "lgpd",
+      lida: false,
+      criado_em: new Date().toISOString()
+    };
+    try {
+      const { error } = await window.inserirCentralNotificacao(payload);
+      if (error) throw error;
+      $("status-lgpd-admin").textContent = "Solicitação de exclusão/anonimização do cliente registrada para análise.";
     } catch (err) {
       $("status-lgpd-admin").textContent = "Não foi possível registrar a solicitação: " + (err?.message || "tente novamente.");
     }

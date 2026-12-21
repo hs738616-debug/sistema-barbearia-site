@@ -63,6 +63,36 @@
     return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8, 12)}-${digitos.slice(12, 14)}`;
   }
 
+  function mascararDocumento(doc) {
+    const digitos = limparDocumento(doc);
+    if (digitos.length === 11) return `***.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-${digitos.slice(-2)}`;
+    if (digitos.length === 14) return `**.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8, 12)}-${digitos.slice(-2)}`;
+    return digitos ? "***" : "-";
+  }
+
+  function mascararTelefone(tel) {
+    const digitos = limparTelefone(tel);
+    if (!digitos) return "-";
+    const local = digitos.startsWith("55") && digitos.length >= 12 ? digitos.slice(2) : digitos;
+    const ddd = local.length >= 10 ? local.slice(0, 2) : "";
+    if (local.length > 4) {
+      const primeiro = local.length >= 11 ? "9" : "";
+      return `(${ddd}) ${primeiro}****-${local.slice(-4)}`;
+    }
+    return `*****-${local.slice(-4)}`;
+  }
+
+  function mascararEmail(email) {
+    const normalizado = normalizarEmail(email);
+    if (!normalizado.includes("@")) return normalizado ? "***" : "-";
+    const [usuario, dominio = ""] = normalizado.split("@");
+    const prefixo = usuario.slice(0, Math.min(2, usuario.length));
+    const partesDominio = dominio.split(".");
+    const dominioVisivel = partesDominio.shift() || "";
+    const sufixo = partesDominio.length ? `.${partesDominio.join(".")}` : "";
+    return `${prefixo}${usuario.length > 2 ? "***" : "**"}@${dominioVisivel ? `${dominioVisivel.slice(0, 1)}***` : "***"}${sufixo}`;
+  }
+
   function cpfValido(doc) {
     const d = limparDocumento(doc);
     if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
@@ -646,6 +676,9 @@
     emailValido,
     limparDocumento,
     formatarCpfOuCnpj,
+    mascararDocumento,
+    mascararTelefone,
+    mascararEmail,
     cpfValido,
     cnpjValido,
     cpfOuCnpjValido,

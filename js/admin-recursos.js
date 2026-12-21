@@ -430,7 +430,7 @@
             <tr>
               <td>
                 <strong>${escaparHtml(cli.nome)}</strong>
-                <div class="muted">${escaparHtml(cli.telefone)}</div>
+                <div class="muted">${escaparHtml(mascararTelefone(cli.telefone))}</div>
                 <div class="muted">${escaparHtml(ultimaTxt)}</div>
               </td>
               <td>
