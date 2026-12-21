@@ -1991,6 +1991,36 @@
       }
       authUserRetornado = data?.user || null;
       authAtualizada = true;
+
+      if (barbeariaAtual?.id || barbeariaAtual?.slug) {
+        let consultaAtualizacao = sbClient
+          .from("barbearias")
+          .update({
+            precisa_trocar_senha: false,
+            senha_provisoria: null
+          })
+          .select("id");
+
+        consultaAtualizacao = barbeariaAtual.id
+          ? consultaAtualizacao.eq("id", barbeariaAtual.id)
+          : consultaAtualizacao.eq("slug", barbeariaAtual.slug);
+
+        const { data: barbeariaAtualizada, error: erroBarbearia } = await consultaAtualizacao.maybeSingle();
+        if (erroBarbearia) {
+          return {
+            ok: false,
+            erro: "Senha atualizada no login, mas não foi possível confirmar a troca na barbearia. Verifique as permissões (RLS): " + erroBarbearia.message
+          };
+        }
+        if (!barbeariaAtualizada) {
+          return {
+            ok: false,
+            erro: "Senha atualizada no login, mas o Supabase não confirmou a atualização da barbearia."
+          };
+        }
+        barbeariaAtual.precisa_trocar_senha = false;
+        barbeariaAtual.senha_provisoria = null;
+      }
     }
 
     let rpcAtualizada = false;
@@ -2058,7 +2088,29 @@
           !["cancelada", "cancelado", "bloqueada", "bloqueado", "suspensa", "suspenso"].includes(stLojaRec) &&
           !["cancelado", "cancelada", "suspenso", "bloqueado"].includes(stAssRec);
         if (podeEntrarRec) {
+          let consultaAtualizacao = sbClient
+            .from("barbearias")
+            .update({
+              precisa_trocar_senha: false,
+              senha_provisoria: null
+            })
+            .select("id");
+          consultaAtualizacao = lojaProp.id
+            ? consultaAtualizacao.eq("id", lojaProp.id)
+            : consultaAtualizacao.eq("slug", lojaProp.slug);
+          const { data: barbeariaAtualizadaRec, error: erroBarbeariaRec } = await consultaAtualizacao.maybeSingle();
+          if (erroBarbeariaRec) {
+            aviso.erro("Senha atualizada no login, mas não foi possível confirmar a troca na barbearia. Verifique as permissões (RLS): " + erroBarbeariaRec.message);
+            return;
+          }
+          if (!barbeariaAtualizadaRec) {
+            aviso.erro("Senha atualizada no login, mas o Supabase não confirmou a atualização da barbearia.");
+            return;
+          }
+
           barbeariaAtual = lojaProp;
+          barbeariaAtual.precisa_trocar_senha = false;
+          barbeariaAtual.senha_provisoria = null;
           sessaoToken = null;
           sessaoEmail = emailUser;
           senhaAtualTemporaria = novaSenha;
@@ -2090,7 +2142,6 @@
       }
 
       senhaAtualTemporaria = "";
-      if (barbeariaAtual) barbeariaAtual.precisa_trocar_senha = false;
 
       alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: false, obrigatoria: false, recuperacao: false });
       await carregarDadosBarbeariaAtual();
@@ -2123,7 +2174,6 @@
       }
 
       senhaAtualTemporaria = "";
-      barbeariaAtual.precisa_trocar_senha = false;
       $("form-alterar-senha-perfil")?.reset();
       $("form-alterar-senha-perfil")?.classList.add("hidden");
       aviso.ok("Sua senha foi atualizada com sucesso.");
