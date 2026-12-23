@@ -4042,6 +4042,14 @@ table.cards-grid-view.tabela-master-lojas tbody tr td:nth-child(6)::before { con
     min-height: 38px;
   }
 
+  .lp-plano-card .btn-toggle-recursos {
+    margin-top: auto;
+  }
+
+  .lp-plano-card .btn {
+    margin-top: 8px;
+  }
+
   .lp-footer {
     flex-direction: column;
     align-items: flex-start;
@@ -4927,6 +4935,46 @@ h1,h2,h3,.page-public h1,.page-public h2,.page-public h3,
   border-color:#2e2e36 !important;
   color:#f5f2eb;
   box-shadow:0 14px 34px rgba(0,0,0,.22) !important;
+}
+
+.lp-preview-card {
+  background:#ffffff !important;
+  border-color:#d8dce6 !important;
+  color:#0f172a !important;
+}
+
+.lp-preview-card .lp-preview-head strong {
+  color:#0f172a !important;
+}
+
+.lp-preview-card .lp-preview-eyebrow {
+  color:#1e3a5f !important;
+}
+
+.lp-preview-card .lp-preview-link {
+  background:#ffffff;
+  color:#1e3a5f;
+  border-color:#cbd5e1;
+}
+
+.lp-preview-card .lp-preview-metric,
+.lp-preview-card .lp-preview-list li {
+  background:#ffffff;
+  border-color:#d8dce6;
+}
+
+.lp-preview-card .lp-preview-metric span,
+.lp-preview-card .lp-preview-list li span {
+  color:#4b5563;
+}
+
+.lp-preview-card .lp-preview-metric strong,
+.lp-preview-card .lp-preview-list li strong {
+  color:#111827 !important;
+}
+
+.lp-benefit-card p {
+  color:#c7c2b8 !important;
 }
 
 .site-sticky-header,.topbar,.app-topbar,.lp-header {
