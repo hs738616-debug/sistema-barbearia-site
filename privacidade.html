@@ -12,7 +12,6 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
-
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -37,70 +36,112 @@
     </header>
 
     <main>
-      <article class="card" style="margin-top:12px;">
-        <div class="hero-banner">
-          <div class="motto-strip">Transparência &amp; Segurança</div>
-          <h1>Política de Privacidade</h1>
+      <section class="privacy-hero" aria-labelledby="privacy-title">
+        <div>
+          <p class="lp-kicker">Transparência &amp; Segurança</p>
+          <h1 id="privacy-title">Política de Privacidade</h1>
+          <p>Entenda quais dados usamos, por que usamos e quais direitos você possui.</p>
         </div>
-
-        <div class="lp-privacy-content">
-          <h2>1. Dados coletados</h2>
-          <h3>Clientes</h3>
-          <ul>
-            <li>Nome completo (obrigatório)</li>
-            <li>Número do WhatsApp (obrigatório)</li>
-          </ul>
-
-          <h3>Barbeiros / Parceiros (barbearias e responsáveis)</h3>
-          <ul>
-            <li>Nome completo (obrigatório)</li>
-            <li>CPF ou CNPJ (obrigatório)</li>
-            <li>Número de contato / WhatsApp (obrigatório)</li>
-            <li>E-mail (obrigatório)</li>
-          </ul>
-
-          <h2>2. Finalidade e base legal</h2>
-          <h3>Clientes</h3>
-          <p>O nome completo e o número do WhatsApp são coletados para identificar o titular do agendamento, vincular o histórico à barbearia, realizar confirmações, remarcar ou cancelar horários e prestar atendimento relacionado ao serviço contratado. O tratamento fundamenta-se na execução de procedimentos preliminares ou do contrato/prestação de serviços e no legítimo interesse em operar e proteger o agendamento, observados os limites da LGPD.</p>
-
-          <h3>Barbeiros / Parceiros</h3>
-          <p>O nome completo, CPF/CNPJ, número de contato/WhatsApp e e-mail são usados para criar e administrar a conta da barbearia, identificar o responsável contratante, validar o cadastro, comunicar informações administrativas, prevenir fraudes e cumprir obrigações contratuais e legais. O CPF/CNPJ é utilizado exclusivamente para identificação contratual, prevenção a fraudes, faturamento/cobrança Pix via Mercado Pago e obrigações legais/fiscais. Ele nunca é exposto publicamente. As bases aplicáveis incluem execução de contrato, cumprimento de obrigação legal ou regulatória, prevenção a fraude e legítimo interesse, conforme a finalidade específica e o contexto.</p>
-
-          <h2>3. Segurança e isolamento das informações</h2>
-          <p>A plataforma utiliza HTTPS para proteção das comunicações. O acesso autenticado pode utilizar Supabase Auth, com políticas de segurança de nível de linha (RLS) por <code>owner_id</code> e/ou <code>loja_id</code>, de acordo com o recurso. As RPCs públicas <code>horarios_ocupados</code> e <code>historico_cliente</code> são usadas para disponibilizar somente o necessário à experiência pública. Índices únicos de horários ajudam a evitar reservas concorrentes no mesmo horário.</p>
-          <p>CPF/CNPJ e e-mail do barbeiro/responsável não devem ser incluídos em consultas públicas da página de agendamento. Os dados de parceiros devem permanecer restritos às consultas autenticadas e autorizadas. Mesmo quando o WhatsApp da barbearia é exibido publicamente, os campos privados de CPF/CNPJ e e-mail não fazem parte da representação pública.</p>
-          <p>O acesso técnico restrito do Master poderá ocorrer em modo somente leitura para suporte e segurança. Nesse modo, os dados de clientes são mascarados e o acesso deve ser registrado para auditoria. O Master não concede ao proprietário da barbearia o direito de utilizar indevidamente dados de terceiros e o acesso técnico não elimina as responsabilidades da barbearia.</p>
-
-          <h2>4. Compartilhamento e Mercado Pago/PIX</h2>
-          <p>Dados necessários ao faturamento ou à cobrança podem ser tratados pelo Mercado Pago e pelas instituições envolvidas na liquidação Pix, observados os seus próprios termos e políticas. Não afirmamos que o AgendAI armazene dados de cartão; o fluxo depende da integração configurada. O CPF/CNPJ não será divulgado na página pública nem usado para fins de publicidade pública.</p>
-
-          <h2>5. Retenção e eliminação</h2>
-          <p>Os dados são mantidos pelo período necessário às finalidades descritas, à prestação do serviço, à relação contratual, à segurança e à prevenção de fraude, bem como ao atendimento de prazos legais, fiscais e regulatórios aplicáveis. Após o término desses períodos, serão eliminados ou anonimizados, ressalvadas hipóteses de guarda ou bloqueio exigidas por lei. Solicitações podem exigir validação para proteger a conta e os dados de terceiros.</p>
-          <p>Para lojas canceladas, aplica-se o prazo operacional de 90 dias após o cancelamento para anonimização, salvo obrigação legal, fiscal, contratual ou necessidade legítima devidamente documentada de manutenção temporária.</p>
-
-          <h2>6. Direitos dos titulares</h2>
-          <p>Nos termos do art. 18 da Lei nº 13.709/2018 (LGPD), os titulares podem solicitar confirmação da existência de tratamento, acesso, correção, anonimização ou eliminação de dados desnecessários/excessivos, portabilidade, informação sobre compartilhamentos, revogação do consentimento quando aplicável e informações sobre possibilidades de não fornecer consentimento e suas consequências. Quando o tratamento depender de outra hipótese legal, não é obrigatório apagar dados cuja manutenção seja exigida por lei ou necessária ao contrato, à segurança, à prevenção de fraude ou à defesa de direitos.</p>
-          <p>O painel da barbearia disponibiliza, na seção Privacidade e Dados (LGPD), a exportação dos dados próprios da loja e dos registros acessíveis ao painel, além de uma solicitação de exclusão da conta enviada para análise do Master. A solicitação não apaga dados automaticamente: exige análise e validação.</p>
-
-          <h2>Responsabilidade da barbearia</h2>
-          <p>As barbearias são responsáveis por utilizar os dados dos clientes exclusivamente para agendamentos, atendimentos e finalidades compatíveis, de acordo com a LGPD, seus avisos de privacidade e os consentimentos ou bases legais aplicáveis. A barbearia deve limitar o acesso à equipe autorizada, proteger credenciais e informar os titulares adequadamente.</p>
-
-          <h2>7. Cookies e armazenamento local</h2>
-          <p>O site pode utilizar armazenamento local, armazenamento de sessão e cookies ou tecnologias equivalentes para manter preferências, sessão, funcionamento da experiência e recursos offline. O Service Worker pode armazenar cópias locais de arquivos estáticos para cache e funcionamento do aplicativo instalado; não é promessa de armazenamento offline de dados pessoais do servidor. Você pode limpar dados do navegador ou desativar recursos conforme os controles disponíveis, ciente de que isso poderá afetar funcionalidades.</p>
-
-          <h2>8. Encarregado pelo tratamento de dados (DPO)</h2>
-          <p>[Nome do responsável/DPO]</p>
-          <p>[E-mail de contato do DPO]</p>
-          <p>[Endereço ou canal de atendimento]</p>
-          <p>Substitua os placeholders acima pelos dados oficiais antes da publicação.</p>
+        <div class="privacy-hero-badge" aria-hidden="true">
+          <span>LGPD</span>
+          <small>Proteção de dados</small>
         </div>
+      </section>
 
-        <div class="nav-links" style="margin-top:16px;">
-          <a href="./planos.html">← Voltar para Planos</a>
-          <a class="btn-filiacao" href="./cadastro.html">Ir para Cadastro</a>
-        </div>
-      </article>
+      <div class="privacy-progress" aria-hidden="true"><span id="privacy-progress-bar"></span></div>
+
+      <div class="privacy-layout">
+        <aside class="privacy-toc" aria-label="Índice da política">
+          <strong>Nesta página</strong>
+          <a href="#dados">Dados coletados</a>
+          <a href="#finalidade">Finalidade e base legal</a>
+          <a href="#seguranca">Segurança</a>
+          <a href="#compartilhamento">Compartilhamento</a>
+          <a href="#retencao">Retenção</a>
+          <a href="#direitos">Direitos dos titulares</a>
+          <a href="#responsabilidade">Responsabilidade da barbearia</a>
+          <a href="#cookies">Cookies</a>
+          <a href="#dpo">Encarregado (DPO)</a>
+        </aside>
+
+        <article class="privacy-document">
+          <div class="lp-privacy-content">
+            <section class="privacy-section" id="dados" data-privacy-section>
+              <h2>1. Dados coletados</h2>
+              <h3>Clientes</h3>
+              <ul>
+                <li>Nome completo (obrigatório)</li>
+                <li>Número do WhatsApp (obrigatório)</li>
+              </ul>
+              <h3>Barbeiros / Parceiros (barbearias e responsáveis)</h3>
+              <ul>
+                <li>Nome completo (obrigatório)</li>
+                <li>CPF ou CNPJ (obrigatório)</li>
+                <li>Número de contato / WhatsApp (obrigatório)</li>
+                <li>E-mail (obrigatório)</li>
+              </ul>
+            </section>
+
+            <section class="privacy-section" id="finalidade" data-privacy-section>
+              <h2>2. Finalidade e base legal</h2>
+              <h3>Clientes</h3>
+              <p>O nome completo e o número do WhatsApp são coletados para identificar o titular do agendamento, vincular o histórico à barbearia, realizar confirmações, remarcar ou cancelar horários e prestar atendimento relacionado ao serviço contratado. O tratamento fundamenta-se na execução de procedimentos preliminares ou do contrato/prestação de serviços e no legítimo interesse em operar e proteger o agendamento, observados os limites da LGPD.</p>
+              <h3>Barbeiros / Parceiros</h3>
+              <p>O nome completo, CPF/CNPJ, número de contato/WhatsApp e e-mail são usados para criar e administrar a conta da barbearia, identificar o responsável contratante, validar o cadastro, comunicar informações administrativas, prevenir fraudes e cumprir obrigações contratuais e legais. O CPF/CNPJ é utilizado exclusivamente para identificação contratual, prevenção a fraudes, faturamento/cobrança Pix via Mercado Pago e obrigações legais/fiscais. Ele nunca é exposto publicamente. As bases aplicáveis incluem execução de contrato, cumprimento de obrigação legal ou regulatória, prevenção a fraude e legítimo interesse, conforme a finalidade específica e o contexto.</p>
+            </section>
+
+            <section class="privacy-section" id="seguranca" data-privacy-section>
+              <h2>3. Segurança e isolamento das informações</h2>
+              <p>A plataforma deve utilizar HTTPS para proteção das comunicações. A arquitetura prevê Supabase Auth e políticas de segurança de nível de linha (RLS) por <code>owner_id</code> e/ou <code>loja_id</code>. RPCs públicas podem limitar os dados expostos pela experiência pública, e índices únicos podem reduzir reservas concorrentes no mesmo horário. Estes controles devem ser confirmados no ambiente publicado; sua existência no código ou em scripts SQL não comprova, por si só, que estejam implantados e testados.</p>
+              <p>CPF/CNPJ e e-mail do barbeiro/responsável não devem ser incluídos em consultas públicas da página de agendamento. Os dados de parceiros devem permanecer restritos às consultas autenticadas e autorizadas. Mesmo quando o WhatsApp da barbearia é exibido publicamente, os campos privados de CPF/CNPJ e e-mail não fazem parte da representação pública.</p>
+              <p>O acesso técnico ao Master deve ser restrito, registrado para auditoria e concedido pelo menor privilégio necessário. Funcionalidades de mascaramento ou modo somente leitura devem ser verificadas no ambiente publicado. O Master não concede ao proprietário da barbearia o direito de utilizar indevidamente dados de terceiros e o acesso técnico não elimina as responsabilidades da barbearia.</p>
+            </section>
+
+            <section class="privacy-section" id="compartilhamento" data-privacy-section>
+              <h2>4. Compartilhamento e Mercado Pago/PIX</h2>
+              <p>Dados necessários ao faturamento ou à cobrança podem ser tratados pelo Mercado Pago e pelas instituições envolvidas na liquidação Pix, observados os seus próprios termos e políticas. Não afirmamos que o AgendAI armazene dados de cartão; o fluxo depende da integração configurada. O CPF/CNPJ não será divulgado na página pública nem usado para fins de publicidade pública.</p>
+            </section>
+
+            <section class="privacy-section" id="retencao" data-privacy-section>
+              <h2>5. Retenção e eliminação</h2>
+              <p>Os dados são mantidos pelo período necessário às finalidades descritas, à prestação do serviço, à relação contratual, à segurança e à prevenção de fraude, bem como ao atendimento de prazos legais, fiscais e regulatórios aplicáveis. Após o término desses períodos, serão eliminados ou anonimizados, ressalvadas hipóteses de guarda ou bloqueio exigidas por lei. Solicitações podem exigir validação para proteger a conta e os dados de terceiros.</p>
+              <p>Para lojas canceladas, aplica-se o prazo operacional de 90 dias após o cancelamento para anonimização, salvo obrigação legal, fiscal, contratual ou necessidade legítima devidamente documentada de manutenção temporária.</p>
+            </section>
+
+            <section class="privacy-section" id="direitos" data-privacy-section>
+              <h2>6. Direitos dos titulares</h2>
+              <p>Nos termos do art. 18 da Lei nº 13.709/2018 (LGPD), os titulares podem solicitar confirmação da existência de tratamento, acesso, correção, anonimização ou eliminação de dados desnecessários/excessivos, portabilidade, informação sobre compartilhamentos, revogação do consentimento quando aplicável e informações sobre possibilidades de não fornecer consentimento e suas consequências. Quando o tratamento depender de outra hipótese legal, não é obrigatório apagar dados cuja manutenção seja exigida por lei ou necessária ao contrato, à segurança, à prevenção de fraude ou à defesa de direitos.</p>
+              <p>O painel da barbearia disponibiliza, na seção Privacidade e Dados (LGPD), a exportação dos dados próprios da loja e dos registros acessíveis ao painel, além de uma solicitação de exclusão da conta enviada para análise do Master. A solicitação não apaga dados automaticamente: exige análise e validação.</p>
+            </section>
+
+            <section class="privacy-section" id="responsabilidade" data-privacy-section>
+              <h2>Responsabilidade da barbearia</h2>
+              <p>As barbearias são responsáveis por utilizar os dados dos clientes exclusivamente para agendamentos, atendimentos e finalidades compatíveis, de acordo com a LGPD, seus avisos de privacidade e os consentimentos ou bases legais aplicáveis. A barbearia deve limitar o acesso à equipe autorizada, proteger credenciais e informar os titulares adequadamente.</p>
+            </section>
+
+            <section class="privacy-section" id="cookies" data-privacy-section>
+              <h2>7. Cookies e armazenamento local</h2>
+              <p>O site pode utilizar armazenamento local, armazenamento de sessão e cookies ou tecnologias equivalentes para manter preferências, sessão, funcionamento da experiência e recursos offline. O Service Worker pode armazenar cópias locais de arquivos estáticos para cache e funcionamento do aplicativo instalado; não é promessa de armazenamento offline de dados pessoais do servidor. Você pode limpar dados do navegador ou desativar recursos conforme os controles disponíveis, ciente de que isso poderá afetar funcionalidades.</p>
+            </section>
+
+            <section class="privacy-section privacy-dpo" id="dpo" data-privacy-section>
+              <h2>8. Encarregado pelo tratamento de dados (DPO)</h2>
+              <p>[Nome do responsável/DPO]</p>
+              <p>[E-mail de contato do DPO]</p>
+              <p>[Endereço ou canal de atendimento]</p>
+              <p class="privacy-placeholder-warning">Substitua os placeholders acima pelos dados oficiais antes da publicação.</p>
+            </section>
+          </div>
+        </article>
+      </div>
+
+      <div class="nav-links privacy-actions">
+        <a href="./planos.html">← Voltar para Planos</a>
+        <a class="btn-filiacao" href="./cadastro.html">Ir para Cadastro</a>
+      </div>
     </main>
+
+    <button class="privacy-top" id="privacy-top" type="button" aria-label="Voltar ao topo">↑ <span>Topo</span></button>
 
     <footer class="lp-footer">
       <div class="lp-footer-brand">
@@ -120,5 +161,6 @@
   <script src="./js/utils.js"></script>
   <script src="./js/api.js"></script>
   <script src="./js/app.js"></script>
+  <script src="./js/privacidade.js"></script>
 </body>
 </html>

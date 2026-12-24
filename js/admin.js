@@ -1993,19 +1993,19 @@
       authAtualizada = true;
 
       if (barbeariaAtual?.id || barbeariaAtual?.slug) {
-        let consultaAtualizacao = sbClient
-          .from("barbearias")
-          .update({
-            precisa_trocar_senha: false,
-            senha_provisoria: null
-          })
-          .select("id");
-
-        consultaAtualizacao = barbeariaAtual.id
-          ? consultaAtualizacao.eq("id", barbeariaAtual.id)
-          : consultaAtualizacao.eq("slug", barbeariaAtual.slug);
-
-        const { data: barbeariaAtualizada, error: erroBarbearia } = await consultaAtualizacao.maybeSingle();
+        const atualizarBarbeariaPorIdentificador =
+          typeof window.atualizarBarbeariaPorIdentificador === "function"
+            ? window.atualizarBarbeariaPorIdentificador
+            : null;
+        if (!atualizarBarbeariaPorIdentificador) {
+          return { ok: false, erro: "Serviço de atualização da barbearia indisponível." };
+        }
+        const { data: barbeariaAtualizada, error: erroBarbearia } =
+          await atualizarBarbeariaPorIdentificador(
+            barbeariaAtual.id,
+            barbeariaAtual.slug,
+            { precisa_trocar_senha: false, senha_provisoria: null }
+          );
         if (erroBarbearia) {
           return {
             ok: false,
@@ -2075,7 +2075,6 @@
         limparUrlPosRecuperacao();
         emModoRecuperacaoAdmin = false;
 
-        const sbClient = obterClienteSupabase();
         const emailUser = normalizarEmail(res.user?.email || emailRecuperacaoAuth);
         const slugParam = lerSlugDaUrl();
         const lojaProp = typeof window.buscarBarbeariaPropriaSupabase === "function"
@@ -2088,17 +2087,20 @@
           !["cancelada", "cancelado", "bloqueada", "bloqueado", "suspensa", "suspenso"].includes(stLojaRec) &&
           !["cancelado", "cancelada", "suspenso", "bloqueado"].includes(stAssRec);
         if (podeEntrarRec) {
-          let consultaAtualizacao = sbClient
-            .from("barbearias")
-            .update({
-              precisa_trocar_senha: false,
-              senha_provisoria: null
-            })
-            .select("id");
-          consultaAtualizacao = lojaProp.id
-            ? consultaAtualizacao.eq("id", lojaProp.id)
-            : consultaAtualizacao.eq("slug", lojaProp.slug);
-          const { data: barbeariaAtualizadaRec, error: erroBarbeariaRec } = await consultaAtualizacao.maybeSingle();
+          const atualizarBarbeariaPorIdentificador =
+            typeof window.atualizarBarbeariaPorIdentificador === "function"
+              ? window.atualizarBarbeariaPorIdentificador
+              : null;
+          if (!atualizarBarbeariaPorIdentificador) {
+            aviso.erro("Serviço de atualização da barbearia indisponível.");
+            return;
+          }
+          const { data: barbeariaAtualizadaRec, error: erroBarbeariaRec } =
+            await atualizarBarbeariaPorIdentificador(
+              lojaProp.id,
+              lojaProp.slug,
+              { precisa_trocar_senha: false, senha_provisoria: null }
+            );
           if (erroBarbeariaRec) {
             aviso.erro("Senha atualizada no login, mas não foi possível confirmar a troca na barbearia. Verifique as permissões (RLS): " + erroBarbeariaRec.message);
             return;

@@ -130,20 +130,9 @@
   }
 
   async function usuarioEhSuperAdminBanco(user) {
-    const sb = obterClienteSupabase();
-    if (!sb || typeof sb.from !== "function" || !user?.id) return false;
     if (normalizarEmail(user.email) !== MASTER_EMAIL) return false;
-
-    try {
-      const { data, error } = await sb
-        .from("super_admins")
-        .select("user_id")
-        .eq("user_id", user.id)
-        .limit(1);
-      return !error && Array.isArray(data) && data.length > 0;
-    } catch (_) {
-      return false;
-    }
+    if (typeof window.usuarioEhSuperAdmin !== "function") return false;
+    return await window.usuarioEhSuperAdmin(user);
   }
 
   async function validarSeloSessaoMasterLocal(user) {

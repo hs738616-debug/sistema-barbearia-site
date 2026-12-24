@@ -239,6 +239,18 @@
   const atualizarBarbearia = (id, patch) =>
     db.from("barbearias").update(patch).eq("id", id).select().maybeSingle();
 
+  async function atualizarBarbeariaPorIdentificador(id, slug, patch) {
+    if (!window.db) return { data: null, error: new Error("Cliente Supabase não inicializado.") };
+    if (!id && !slug) return { data: null, error: new Error("Identificador da barbearia inválido.") };
+
+    let consulta = db
+      .from("barbearias")
+      .update(patch)
+      .select("id");
+    consulta = id ? consulta.eq("id", id) : consulta.eq("slug", slug);
+    return await consulta.maybeSingle();
+  }
+
   /* ---------- Auditoria de Visualização Individual pelo Master ---------- */
   async function registrarAuditoriaVisualizacaoMaster(payload) {
     if (!window.db || !payload?.barbearia_id) return { data: null, error: null };
@@ -1378,6 +1390,7 @@
     buscarLojaPublica,
     listarBarbearias,
     atualizarBarbearia,
+    atualizarBarbeariaPorIdentificador,
     registrarAuditoriaVisualizacaoMaster,
     listarAuditoriaVisualizacaoMaster,
     registrarHistoricoVisualizacaoMaster,
