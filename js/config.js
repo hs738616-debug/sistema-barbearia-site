@@ -39,7 +39,7 @@
       preco_mensal: 59.90,
       limite_barbeiros: 2,
       destaque: false,
-      descricao: "Agenda online 24h com link exclusivo, até 2 barbeiros cadastrados, controle de serviços e horários, histórico básico de clientes e confirmação via WhatsApp."
+      descricao: "Agenda online 24h com link exclusivo"
     },
     premium: {
       codigo: "premium",

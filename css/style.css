@@ -5244,6 +5244,16 @@ html, body { max-width: 100%; overflow-x: hidden; }
   --app-orange:#dbae4e;
 }
 
+/* Cards claros do Painel Master mantêm texto escuro mesmo com o tema dark. */
+#sec-master-planos .resumo-box {
+  color:#111827 !important;
+}
+
+#sec-master-planos .resumo-box label,
+#sec-master-planos .master-plan-card-title {
+  color:#0f172a !important;
+}
+
 body,
 .page-public,
 .page-panel,

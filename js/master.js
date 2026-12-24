@@ -77,13 +77,24 @@
     return cod === "premium" ? Number(PLANO?.valorPremium ?? 89.90) : Number(PLANO?.valorBasico ?? 59.90);
   }
 
+  function normalizarResumoPlanoExibicao(valor) {
+    return String(valor || "")
+      .trim()
+      .replace(/\s*\(\?loja=[^)]*\)\s*$/i, "")
+      .replace(/\s*\(\s*\?loja=[^)]*$/i, "")
+      .replace(/\s*\(\s*$/, "")
+      .trim();
+  }
+
   function preencherCamposPlanosMaster() {
-    const b = planosConfigMaster?.basico || { nome: "Plano Básico", preco_mensal: 59.90, descricao: "" };
+    const b = planosConfigMaster?.basico || { nome: "Plano Básico", preco_mensal: 59.90, descricao: "Agenda online 24h com link exclusivo" };
     const p = planosConfigMaster?.premium || { nome: "Plano Premium", preco_mensal: 89.90, descricao: "" };
 
     if ($("cfg-plano-basico-nome")) $("cfg-plano-basico-nome").value = b.nome || "Plano Básico";
     if ($("cfg-plano-basico-preco")) $("cfg-plano-basico-preco").value = Number(b.preco_mensal || 59.90).toFixed(2);
-    if ($("cfg-plano-basico-desc") && b.descricao) $("cfg-plano-basico-desc").value = b.descricao;
+    if ($("cfg-plano-basico-desc")) {
+      $("cfg-plano-basico-desc").value = normalizarResumoPlanoExibicao(b.descricao || "Agenda online 24h com link exclusivo");
+    }
 
     if ($("cfg-plano-premium-nome")) $("cfg-plano-premium-nome").value = p.nome || "Plano Premium";
     if ($("cfg-plano-premium-preco")) $("cfg-plano-premium-preco").value = Number(p.preco_mensal || 89.90).toFixed(2);
