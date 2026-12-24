@@ -23,22 +23,27 @@
 <body class="page-panel page-master">
   <div class="container">
     <header class="topbar">
-      <div>
+      <div class="master-topbar-copy">
         <h1>Painel Master — Controle da Plataforma</h1>
         <p class="muted">Planos: <strong id="plano-valor">Básico R$ 59,90 • Premium R$ 89,90</strong> • Recebedor PIX: <strong id="plano-pix">-</strong></p>
       </div>
-      <nav class="actions" aria-label="Navegação do painel master">
-        <a class="link-pill" href="./planos.html">Planos</a>
-        <a class="link-pill" href="./index.html">Marcação de Horários</a>
-        <a class="link-pill" href="./cadastro.html#acesso">Cadastro / Acesso</a>
+      <div class="master-topbar-tools">
         <button class="notif-bell-btn" type="button" id="btn-sino-notificacoes" aria-label="Abrir Central de Notificações">
           <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
           <span>Notificações</span>
           <span class="notif-bell-badge" id="badge-contador-notificacoes">0</span>
         </button>
-        <button class="btn btn-sm btn-sec hidden" type="button" id="btn-voltar-master-topo">Voltar ao Master</button>
-        <button class="btn btn-sm btn-sec" type="button" id="btn-sair-master" style="display:none;">Sair do Master</button>
-      </nav>
+        <details class="master-secondary-menu">
+          <summary aria-label="Abrir menu secundário">Menu</summary>
+          <nav class="master-secondary-nav" aria-label="Atalhos secundários">
+            <a href="./planos.html">Planos</a>
+            <a href="./index.html">Marcação de Horários</a>
+            <a href="./cadastro.html#acesso">Cadastro / Acesso</a>
+            <button class="btn btn-sm btn-sec hidden" type="button" id="btn-voltar-master-topo">Voltar ao Master</button>
+            <button class="btn btn-sm btn-sec" type="button" id="btn-sair-master" style="display:none;">Sair do Master</button>
+          </nav>
+        </details>
+      </div>
     </header>
 
     <div id="feedback-master" class="msg-ok" role="status"></div>
@@ -110,7 +115,7 @@
                 <h2>Resumo da Plataforma e Faturamento</h2>
                 <p class="muted">Indicadores gerais de assinaturas ativas, pendências e receita mensal e anual.</p>
               </div>
-              <div class="grid-3" style="margin-bottom:14px;">
+              <div class="master-kpi-grid" style="margin-bottom:14px;">
                 <div class="resumo-box metric-card" style="margin-bottom:0;">
                   <div class="muted">Total Cadastradas</div>
                   <div class="metric-value" style="color:var(--navy);" id="metric-total-lojas">0</div>
@@ -125,7 +130,7 @@
                 </div>
               </div>
 
-              <div class="grid-3" style="margin-bottom:14px;">
+              <div class="master-kpi-grid" style="margin-bottom:14px;">
                 <div class="resumo-box metric-card" style="margin-bottom:0; background:var(--warn-bg); border-color:var(--warn-border);">
                   <div class="muted" style="color:var(--warn);">Pendentes / Expiradas</div>
                   <div class="metric-value" style="color:var(--warn);" id="metric-pendentes">0</div>
@@ -140,7 +145,7 @@
                 </div>
               </div>
 
-              <div class="grid-3" style="margin-bottom:0;">
+              <div class="master-revenue-grid" style="margin-bottom:0;">
                 <div class="resumo-box metric-card" style="margin-bottom:0;">
                   <div class="muted">Previsão Mensal (Ativas)</div>
                   <div class="metric-value" style="font-size:1.35rem; color:var(--navy);" id="metric-receita-recorrente">R$ 0,00</div>
@@ -176,7 +181,7 @@
                   <button class="btn btn-ok btn-sm" type="button" id="btn-salvar-plano-basico">Salvar Plano Básico</button>
                 </div>
 
-                <div class="resumo-box" style="margin-bottom:0; background:#EFF6FF; border-color:var(--border-blue);">
+                <div class="resumo-box master-plan-card" style="margin-bottom:0;">
                   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
                     <strong class="master-plan-card-title">Plano Premium</strong>
                     <span class="badge-plano-premium">Mais Escolhido</span>
@@ -283,35 +288,39 @@
                 </div>
               </div>
 
-              <div class="grid-3" style="margin-bottom:14px;">
-                <div>
-                  <label for="filtro-notif-categoria">Categoria</label>
-                  <select id="filtro-notif-categoria">
-                    <option value="todos">Todas as categorias</option>
-                    <option value="cadastros">Cadastros</option>
-                    <option value="pagamentos">Pagamentos</option>
-                    <option value="situacao_barbearias">Situação das barbearias</option>
-                  </select>
+              <details class="master-filter-panel">
+                <summary>Filtros da central</summary>
+                <div class="grid-3 master-notification-filters">
+                  <div>
+                    <label for="filtro-notif-categoria">Categoria</label>
+                    <select id="filtro-notif-categoria">
+                      <option value="todos">Todas as categorias</option>
+                      <option value="cadastros">Cadastros</option>
+                      <option value="pagamentos">Pagamentos</option>
+                      <option value="situacao_barbearias">Situação das barbearias</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="filtro-notif-periodo">Período</label>
+                    <select id="filtro-notif-periodo">
+                      <option value="todos">Todo o período</option>
+                      <option value="hoje">Hoje (Brasília)</option>
+                      <option value="ultimos_7_dias">Últimos 7 dias</option>
+                      <option value="mes_atual">Mês atual</option>
+                      <option value="ano_atual">Ano atual</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="filtro-notif-leitura">Status de leitura</label>
+                    <select id="filtro-notif-leitura">
+                      <option value="todas">Todas (lidas e não lidas)</option>
+                      <option value="nao_lidas">Apenas não lidas</option>
+                      <option value="lidas">Apenas lidas</option>
+                    </select>
+                  </div>
                 </div>
-                <div>
-                  <label for="filtro-notif-periodo">Período</label>
-                  <select id="filtro-notif-periodo">
-                    <option value="todos">Todo o período</option>
-                    <option value="hoje">Hoje (Brasília)</option>
-                    <option value="ultimos_7_dias">Últimos 7 dias</option>
-                    <option value="mes_atual">Mês atual</option>
-                    <option value="ano_atual">Ano atual</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="filtro-notif-leitura">Status de leitura</label>
-                  <select id="filtro-notif-leitura">
-                    <option value="todas">Todas (lidas e não lidas)</option>
-                    <option value="nao_lidas">Apenas não lidas</option>
-                    <option value="lidas">Apenas lidas</option>
-                  </select>
-                </div>
-              </div>
+                <button class="btn btn-sm btn-sec" type="button" id="btn-limpar-filtros-notificacoes">Limpar filtros</button>
+              </details>
 
               <div id="lista-central-notificacoes">
                 <p class="muted">Carregando notificações...</p>

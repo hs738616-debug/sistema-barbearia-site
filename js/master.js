@@ -78,12 +78,12 @@
   }
 
   function normalizarResumoPlanoExibicao(valor) {
-    return String(valor || "")
-      .trim()
-      .replace(/\s*\(\?loja=[^)]*\)\s*$/i, "")
-      .replace(/\s*\(\s*\?loja=[^)]*$/i, "")
-      .replace(/\s*\(\s*$/, "")
+    const limpo = String(valor || "")
+      .replace(/\(\?loja=[^)]*\)?/gi, "")
+      .replace(/\(\s*$/, "")
+      .replace(/\s+/g, " ")
       .trim();
+    return limpo || "Agenda online 24h com link exclusivo";
   }
 
   function preencherCamposPlanosMaster() {
@@ -93,7 +93,8 @@
     if ($("cfg-plano-basico-nome")) $("cfg-plano-basico-nome").value = b.nome || "Plano Básico";
     if ($("cfg-plano-basico-preco")) $("cfg-plano-basico-preco").value = Number(b.preco_mensal || 59.90).toFixed(2);
     if ($("cfg-plano-basico-desc")) {
-      $("cfg-plano-basico-desc").value = normalizarResumoPlanoExibicao(b.descricao || "Agenda online 24h com link exclusivo");
+      const resumoBasico = normalizarResumoPlanoExibicao(b.descricao);
+      $("cfg-plano-basico-desc").value = resumoBasico;
     }
 
     if ($("cfg-plano-premium-nome")) $("cfg-plano-premium-nome").value = p.nome || "Plano Premium";
@@ -639,12 +640,21 @@
     tbody.innerHTML = filtrados.map((item) => {
       const tipoRotulo = ROTULOS_OPERACAO[item.tipo_operacao] || item.tipo_operacao || "Operação";
       return `
-        <tr>
-          <td><strong>${escaparHtml(item.barbearia_nome || "-")}</strong></td>
-          <td>${escaparHtml(item.usuario_responsavel || "-")}</td>
-          <td>${escaparHtml(item.acao_realizada || "-")}</td>
-          <td>${escaparHtml(formatarDataHoraAtividade(item.ocorrido_em))}</td>
-          <td><span class="badge badge-warn">${escaparHtml(tipoRotulo)}</span></td>
+        <tr class="master-activity-row">
+          <td colspan="5">
+            <details class="master-activity-details">
+              <summary>
+                <span class="badge badge-warn">${escaparHtml(tipoRotulo)}</span>
+                <strong>${escaparHtml(item.barbearia_nome || "-")}</strong>
+                <span class="master-activity-date">${escaparHtml(formatarDataHoraAtividade(item.ocorrido_em))}</span>
+                <span class="master-activity-action">${escaparHtml(item.acao_realizada || "-")}</span>
+              </summary>
+              <div class="master-activity-expanded">
+                <div><span class="muted">Responsável</span><strong>${escaparHtml(item.usuario_responsavel || "-")}</strong></div>
+                <div><span class="muted">Ação</span><strong>${escaparHtml(item.acao_realizada || "-")}</strong></div>
+              </div>
+            </details>
+          </td>
         </tr>`;
     }).join("");
   }
@@ -1536,20 +1546,23 @@
             ${infoDias}
           </td>
           <td>
-            <div class="actions" style="margin-bottom:6px;">
+            <div class="actions master-loja-actions-primary">
               <button class="btn btn-sm" type="button" data-acao="visualizar" data-id="${id}">Visualizar barbearia</button>
               <button class="btn btn-sm btn-ok" type="button" data-acao="ativar" data-id="${id}">Ativar</button>
-              <button class="btn btn-sm btn-warn" type="button" data-acao="bloquear" data-id="${id}">Bloquear</button>
-            </div>
-            <div class="actions">
               <button class="btn btn-sm btn-sec" type="button" data-acao="alternar-plano" data-id="${id}">${planoCod === "premium" ? "Mudar p/ Básico" : "Subir p/ Premium"}</button>
               <button class="btn btn-sm btn-sec" type="button" data-acao="estender-trial" data-id="${id}">+7d Trial</button>
-              <button class="btn btn-sm btn-err" type="button" data-acao="cancelar" data-id="${id}">Cancelar</button>
               <button class="btn btn-sm btn-sec" type="button" data-acao="editar" data-id="${id}">Editar / Plano</button>
               <button class="btn btn-sm btn-sec" type="button" data-acao="pagar" data-id="${id}">+ Pagamento</button>
+            </div>
+            <details class="master-loja-sensitive-actions">
+              <summary>Ações sensíveis</summary>
+              <div class="actions">
+              <button class="btn btn-sm btn-warn" type="button" data-acao="bloquear" data-id="${id}">Bloquear</button>
+              <button class="btn btn-sm btn-err" type="button" data-acao="cancelar" data-id="${id}">Cancelar</button>
               <button class="btn btn-sm btn-sec" type="button" data-acao="resetar-senha" data-id="${id}">Resetar Senha</button>
               <button class="btn btn-sm btn-err" type="button" data-acao="excluir" data-id="${id}">Excluir</button>
-            </div>
+              </div>
+            </details>
           </td>
           <td>
             <div class="actions" style="margin-bottom:6px;">
@@ -1744,6 +1757,12 @@
   $("filtro-notif-categoria")?.addEventListener("change", renderizarCentralNotificacoes);
   $("filtro-notif-periodo")?.addEventListener("change", renderizarCentralNotificacoes);
   $("filtro-notif-leitura")?.addEventListener("change", renderizarCentralNotificacoes);
+  $("btn-limpar-filtros-notificacoes")?.addEventListener("click", () => {
+    if ($("filtro-notif-categoria")) $("filtro-notif-categoria").value = "todos";
+    if ($("filtro-notif-periodo")) $("filtro-notif-periodo").value = "todos";
+    if ($("filtro-notif-leitura")) $("filtro-notif-leitura").value = "todas";
+    renderizarCentralNotificacoes();
+  });
   $("lista-central-notificacoes")?.addEventListener("click", (e) => {
     const btn = e.target.closest('button[data-notif-acao="marcar-lida"]');
     if (btn) handleMarcarNotificacaoLida(btn.dataset.id);
