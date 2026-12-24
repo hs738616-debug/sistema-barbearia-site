@@ -19,22 +19,8 @@
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body class="page-panel page-admin">
+  <div id="app-shell"></div>
   <div class="container">
-    <header class="topbar">
-      <div>
-        <h1>Painel da Barbearia</h1>
-        <p class="muted" id="subtitulo-barbearia">Faça login com seu e-mail cadastrado e senha para administrar sua barbearia</p>
-      </div>
-      <nav class="nav-group" aria-label="Navegação da barbearia">
-        <a class="link-pill" href="./planos.html">Planos</a>
-        <a class="link-pill" id="link-agendamento" href="./index.html">Marcação de Horários</a>
-        <a class="link-pill" href="./cadastro.html#acesso">Cadastro / Acesso</a>
-        <a class="link-pill hidden" id="link-painel-master-admin" href="./master.html" hidden aria-hidden="true">Painel Master</a>
-        <button class="btn btn-sec btn-sm hidden" type="button" id="btn-abrir-troca-senha">Alterar senha</button>
-        <button class="btn btn-sec btn-sm hidden" type="button" id="btn-sair-admin">Sair</button>
-      </nav>
-    </header>
-
     <div id="feedback-admin" class="msg-ok" role="status"></div>
     <div id="erro-admin" class="msg-err" role="alert"></div>
 
@@ -1043,6 +1029,7 @@
     </div>
   </div>
 
+  <script src="./js/app-shell.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./js/config.js"></script>
   <script src="./js/utils.js"></script>

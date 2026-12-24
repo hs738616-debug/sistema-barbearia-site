@@ -21,31 +21,8 @@
   <script src="./js/master-guard.js"></script>
 </head>
 <body class="page-panel page-master">
+  <div id="app-shell"></div>
   <div class="container">
-    <header class="topbar">
-      <div class="master-topbar-copy">
-        <h1>Painel Master — Controle da Plataforma</h1>
-        <p class="muted">Planos: <strong id="plano-valor">Básico R$ 59,90 • Premium R$ 89,90</strong> • Recebedor PIX: <strong id="plano-pix">-</strong></p>
-      </div>
-      <div class="master-topbar-tools">
-        <button class="notif-bell-btn" type="button" id="btn-sino-notificacoes" aria-label="Abrir Central de Notificações">
-          <svg class="ui-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-          <span>Notificações</span>
-          <span class="notif-bell-badge" id="badge-contador-notificacoes">0</span>
-        </button>
-        <details class="master-secondary-menu">
-          <summary aria-label="Abrir menu secundário">Menu</summary>
-          <nav class="master-secondary-nav" aria-label="Atalhos secundários">
-            <a href="./planos.html">Planos</a>
-            <a href="./index.html">Marcação de Horários</a>
-            <a href="./cadastro.html#acesso">Cadastro / Acesso</a>
-            <button class="btn btn-sm btn-sec hidden" type="button" id="btn-voltar-master-topo">Voltar ao Master</button>
-            <button class="btn btn-sm btn-sec" type="button" id="btn-sair-master" style="display:none;">Sair do Master</button>
-          </nav>
-        </details>
-      </div>
-    </header>
-
     <div id="feedback-master" class="msg-ok" role="status"></div>
     <div id="erro-master" class="msg-err" role="alert"></div>
 
@@ -850,6 +827,7 @@
     </div>
   </div>
 
+  <script src="./js/app-shell.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./js/config.js"></script>
   <script src="./js/utils.js"></script>

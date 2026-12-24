@@ -1,4 +1,4 @@
-const CACHE_NAME = "barbearia-pwa-v28";
+const CACHE_NAME = "barbearia-pwa-v29";
 const STATIC_ASSETS = [
   "./",
   "./planos.html",
@@ -8,6 +8,7 @@ const STATIC_ASSETS = [
   "./master.html",
   "./privacidade.html",
   "./css/style.css",
+  "./js/app-shell.js",
   "./js/config.js",
   "./js/utils.js",
   "./js/master-guard.js",
