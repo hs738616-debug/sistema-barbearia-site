@@ -183,6 +183,14 @@
   const abrirModal = (id) => $(id).classList.add("aberto");
   const fecharModal = (id) => $(id).classList.remove("aberto");
 
+  function abrirBloqueioAssinatura() {
+    $("modal-bloqueio-assinatura")?.classList.add("aberto");
+  }
+
+  function fecharBloqueioAssinatura() {
+    $("modal-bloqueio-assinatura")?.classList.remove("aberto");
+  }
+
   function fecharModalDesconto() { agendamentoEmEdicao = null; fecharModal("modal-desconto"); }
   function fecharModalFinalizar() { agendamentoParaFinalizar = null; fecharModal("modal-finalizar-agendamento"); }
   function fecharModalNovoAgendamento() { modalNovoAgAberto = false; fecharModal("modal-novo-agendamento"); }
@@ -1429,12 +1437,22 @@
       return;
     }
 
-    banner.classList.remove("hidden");
     const plano = planoDaLoja(loja);
     const badge = $("badge-plano-banner");
     const titulo = $("texto-banner-trial-titulo");
     const detalhe = $("texto-banner-trial-detalhe");
     const btn = $("btn-banner-assinar-upgrade");
+    const vencimento = loja.assinatura_ate || loja.data_vencimento || loja.vencimento_mensalidade || null;
+    const diasVencimento = vencimento
+      ? diasEntre(obterTempoBrasilia().isoDate, String(vencimento).slice(0, 10))
+      : null;
+    const diasRestantes = lojaEmTrial(loja) && !trialExpirado(loja)
+      ? diasRestantesTrial(loja)
+      : diasVencimento;
+    const mostrarAviso = Number.isFinite(diasRestantes) && diasRestantes >= 0 && diasRestantes <= 3;
+
+    banner.classList.toggle("hidden", !mostrarAviso);
+    if (!mostrarAviso) return;
 
     if (badge) {
       badge.textContent = rotuloPlano(plano);
@@ -1444,7 +1462,7 @@
     banner.classList.remove("banner-trial-expirado", "banner-trial-ativo", "banner-plano-ativo");
 
     if (lojaEmTrial(loja) && !trialExpirado(loja)) {
-      const dias = diasRestantesTrial(loja);
+      const dias = diasRestantes;
       banner.classList.add("banner-trial-ativo");
       if (titulo) {
         titulo.textContent = dias === 1 ? "Teste Grátis: resta 1 dia" : `Teste Grátis: restam ${dias} dias`;
@@ -1453,36 +1471,29 @@
         detalhe.textContent = `Você está avaliando o ${rotuloPlano(plano)} até ${formatarDataBr(loja.trial_fim)}.`;
       }
       if (btn) {
-        btn.textContent = plano === "basico" ? "Assinar / Fazer Upgrade" : "Assinar Agora via PIX";
+        btn.textContent = "Renovar Agora";
       }
       return;
     }
 
     if (assinaturaLiberada(loja)) {
-      const dtRef = loja.assinatura_ate || loja.data_vencimento || loja.vencimento_mensalidade;
+      const dtRef = vencimento;
       banner.classList.add("banner-plano-ativo");
       if (titulo) {
-        titulo.textContent = `${rotuloPlano(plano)} Ativo`;
+        titulo.textContent = diasRestantes === 1
+          ? `${rotuloPlano(plano)}: resta 1 dia`
+          : `${rotuloPlano(plano)}: restam ${diasRestantes} dias`;
       }
       if (detalhe) {
         detalhe.textContent = dtRef
-          ? `Assinatura válida até ${formatarDataBr(dtRef)}.`
+          ? `Assinatura válida até ${formatarDataBr(dtRef)}. Renove para evitar interrupções.`
           : "Assinatura regularizada e agendamentos online liberados.";
       }
       if (btn) {
-        btn.textContent = plano === "basico" ? "Fazer Upgrade para Premium" : "Renovar via PIX";
+        btn.textContent = "Renovar Agora";
       }
       return;
     }
-
-    banner.classList.add("banner-trial-expirado");
-    if (titulo) {
-      titulo.textContent = trialExpirado(loja) ? "Teste Grátis de 7 dias expirado" : "Assinatura vencida ou pendente";
-    }
-    if (detalhe) {
-      detalhe.textContent = "Escolha Plano Básico ou Plano Premium via PIX para reativar novos agendamentos.";
-    }
-    if (btn) btn.textContent = "Ativar Assinatura via PIX";
   }
 
   function aplicarRecursosPorPlano(loja) {
@@ -1560,6 +1571,7 @@
     if (!loja) {
       boxAviso.classList.add("hidden");
       areaOp.classList.add("hidden");
+      fecharBloqueioAssinatura();
       return false;
     }
 
@@ -1567,6 +1579,7 @@
     boxAviso.classList.toggle("hidden", liberado);
     areaOp.classList.toggle("hidden", !liberado);
     if (!liberado) {
+      abrirBloqueioAssinatura();
       const precoBasico = obterPrecoPlanoAdmin("basico");
       const precoPremium = obterPrecoPlanoAdmin("premium");
       const emTrialVencido = trialExpirado(loja);
@@ -1582,6 +1595,7 @@
         `Escolha Plano Básico (R$ ${formatarMoeda(precoBasico)}/mês) ou Plano Premium (R$ ${formatarMoeda(precoPremium)}/mês) via PIX para liberar na hora.`;
     }
     aplicarRecursosPorPlano(loja);
+    if (liberado) fecharBloqueioAssinatura();
     return liberado;
   }
 
@@ -2466,8 +2480,11 @@
   $("btn-abrir-renovacao-pix")?.addEventListener("click", () => abrirModalPixRenovacao(null));
   $("btn-renovar-pix-bloqueio")?.addEventListener("click", () => abrirModalPixRenovacao(null));
   $("btn-banner-assinar-upgrade")?.addEventListener("click", () => {
-    const planoAtual = planoDaLoja(barbeariaAtual);
-    abrirModalPixRenovacao(planoAtual === "basico" ? "premium" : "premium");
+    window.location.href = "./planos.html";
+  });
+  $("btn-bloqueio-renovar-pix")?.addEventListener("click", () => {
+    fecharBloqueioAssinatura();
+    abrirModalPixRenovacao(null);
   });
   $("btn-pix-plano-basico")?.addEventListener("click", () => gerarPixParaPlanoModal("basico"));
   $("btn-pix-plano-premium")?.addEventListener("click", () => gerarPixParaPlanoModal("premium"));

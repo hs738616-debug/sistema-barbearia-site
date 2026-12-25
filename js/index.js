@@ -168,6 +168,7 @@
   }
 
   function mostrarBloqueio(titulo, info, motivo) {
+    document.body.classList.add("subscription-unavailable");
     atualizarNomeBarbeariaNaInterface(titulo);
     $("loja-info").textContent = info;
     $("box-form").classList.add("hidden");
@@ -994,11 +995,12 @@
       atualizarNomeBarbeariaNaInterface(data.nome);
       $("loja-slug").textContent = "unidade: " + data.slug;
 
-      if (!data.agendamento_ativo) {
+      if (!data.agendamento_ativo || (typeof assinaturaLiberada === "function" && !assinaturaLiberada(data))) {
         mostrarBloqueio(data.nome, "Agendamento temporariamente indisponível.", `O agendamento online para "${data.nome}" está temporariamente indisponível.`);
         return;
       }
 
+      document.body.classList.remove("subscription-unavailable");
       $("box-bloqueio").classList.add("hidden");
       $("box-form").classList.remove("hidden");
       $("loja-info").textContent = data.status ? `${data.nome} • Status: ${data.status}` : `${data.nome} • Agendamento online disponível`;

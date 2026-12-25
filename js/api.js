@@ -6,10 +6,10 @@
   "use strict";
 
   const COLUNAS_LOJA_PUBLICA =
-    "id, nome, slug, telefone, whatsapp, endereco, maps_url, instagram, logo_url, plano, status, aprovado_master, agendamento_ativo, status_assinatura, status_mensalidade, trial_inicio, trial_fim, assinatura_ate, horarios_funcionamento, comissao_padrao_percentual, created_at";
+    "id, nome, slug, telefone, whatsapp, endereco, maps_url, instagram, logo_url, plano, status, aprovado_master, agendamento_ativo, status_assinatura, status_mensalidade, data_vencimento, vencimento_mensalidade, trial_inicio, trial_fim, assinatura_ate, horarios_funcionamento, comissao_padrao_percentual, created_at";
 
   const COLUNAS_LOJA =
-    "id, nome, slug, endereco, maps_url, instagram, logo_url, plano, status, status_mensalidade, status_assinatura, agendamento_ativo, aprovado_master, trial_inicio, trial_fim, assinatura_ate, horarios_funcionamento, comissao_padrao_percentual";
+    "id, nome, slug, endereco, maps_url, instagram, logo_url, plano, status, status_mensalidade, status_assinatura, data_vencimento, vencimento_mensalidade, agendamento_ativo, aprovado_master, trial_inicio, trial_fim, assinatura_ate, horarios_funcionamento, comissao_padrao_percentual";
 
   function normalizarLoja(row) {
     if (!row) return null;
@@ -30,6 +30,8 @@
       trial_inicio: row.trial_inicio || null,
       trial_fim: row.trial_fim || null,
       assinatura_ate: row.assinatura_ate || null,
+      data_vencimento: row.data_vencimento || null,
+      vencimento_mensalidade: row.vencimento_mensalidade || null,
       servicos: row.servicos || null,
       horarios_funcionamento: row.horarios_funcionamento || null,
       comissao_padrao_percentual: row.comissao_padrao_percentual ?? 50,

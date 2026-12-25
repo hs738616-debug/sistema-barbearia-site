@@ -603,6 +603,28 @@ tbody tr:hover {
   background: var(--err-bg);
 }
 
+.page-public.subscription-unavailable .app-topbar,
+.page-public.subscription-unavailable .container > :not(.site-sticky-header):not(#box-bloqueio) {
+  display: none !important;
+}
+
+.page-public.subscription-unavailable #box-bloqueio {
+  max-width: 620px;
+  margin: 48px auto 0;
+  text-align: center;
+  padding: 34px 20px;
+}
+
+.page-public.subscription-unavailable #box-bloqueio h2 {
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .page-public.subscription-unavailable #box-bloqueio {
+    margin-top: 28px;
+  }
+}
+
 .page-public h2 {
   display: flex;
   align-items: center;
@@ -2547,6 +2569,12 @@ table.cards-grid-view.tabela-master-lojas tbody tr td:nth-child(6)::before { con
 }
 
 .banner-trial-admin {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 120;
+  width: min(820px, calc(100% - 20px));
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2558,6 +2586,28 @@ table.cards-grid-view.tabela-master-lojas tbody tr td:nth-child(6)::before { con
   border: 1px solid var(--border);
   margin-bottom: 14px;
   box-shadow: var(--shadow-sm);
+}
+
+.page-admin #conteudo-autenticado-admin {
+  padding-top: 0;
+}
+
+@media (max-width: 640px) {
+  .banner-trial-admin {
+    top: 6px;
+    width: calc(100% - 12px);
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .banner-trial-admin .banner-trial-acoes,
+  .banner-trial-admin .banner-trial-acoes .btn {
+    width: 100%;
+  }
+
+  .banner-trial-info {
+    width: 100%;
+  }
 }
 
 .banner-trial-admin.banner-trial-ativo {
