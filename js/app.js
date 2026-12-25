@@ -26,7 +26,7 @@
     const path = String(window.location.pathname || "/").toLowerCase();
     const params = new URLSearchParams(window.location.search);
     const temLoja = Boolean(
-      (params.get("loja") || params.get("barbearia") || params.get("slug") || params.get("diretorio") || "").trim()
+      (params.get("loja") || params.get("barbearia") || params.get("slug") || params.get("b") || params.get("diretorio") || "").trim()
     );
     const ehRaiz = path === "/" || path === "";
     return ehRaiz && !temLoja;

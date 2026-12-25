@@ -3582,6 +3582,12 @@ table.cards-grid-view.tabela-master-lojas tbody tr td:nth-child(6)::before { con
   margin-bottom: 8px;
 }
 
+.lp-hero-copy h1 {
+  font-size: clamp(1.55rem, 3vw, 2.35rem);
+  line-height: 1.08;
+  max-width: 22ch;
+}
+
 .lp-hero-sub {
   font-size: 0.85rem;
   font-weight: 400;
@@ -3623,6 +3629,33 @@ table.cards-grid-view.tabela-master-lojas tbody tr td:nth-child(6)::before { con
 .lp-link-inline:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+.lp-demo-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  white-space: normal;
+}
+
+.lp-no-app-note {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--primary);
+  border-radius: 8px;
+  background: rgba(37, 99, 235, 0.07);
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.lp-no-app-note strong {
+  color: var(--navy);
 }
 
 .lp-trust-line {
@@ -4325,6 +4358,10 @@ table.cards-grid-view.tabela-master-lojas tbody tr td:nth-child(6)::before { con
     font-size: clamp(0.98rem, 3.6vw, 1.14rem);
   }
 
+  .lp-hero-copy h1 {
+    font-size: clamp(1.55rem, 7.5vw, 2rem);
+  }
+
   .lp-hero-cta {
     width: 100%;
   }
@@ -4337,6 +4374,10 @@ table.cards-grid-view.tabela-master-lojas tbody tr td:nth-child(6)::before { con
 
   .lp-link-inline {
     text-align: center;
+  }
+
+  .lp-demo-link {
+    width: 100%;
   }
 
   .lp-benefits-grid {

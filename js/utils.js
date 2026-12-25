@@ -475,7 +475,7 @@
   /* ---------- URLs ---------- */
   function lerSlugDaUrl() {
     const params = new URLSearchParams(window.location.search);
-    const querySlug = (params.get("loja") || params.get("barbearia") || params.get("slug") || "").trim();
+    const querySlug = (params.get("loja") || params.get("barbearia") || params.get("slug") || params.get("b") || "").trim();
     if (querySlug) return querySlug;
     const partes = window.location.pathname.split("/").filter(Boolean);
     const idx = partes.indexOf("b");
