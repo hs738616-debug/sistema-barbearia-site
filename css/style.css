@@ -6626,3 +6626,327 @@ cursor: pointer;
     font-size: 1.12rem;
   }
 }
+
+/* ==========================================================================
+   Tema editorial escuro compartilhado — vitrine e painéis
+   ========================================================================== */
+:root {
+  --editorial-bg: #0B0C0F;
+  --editorial-surface: #14171D;
+  --editorial-text: #F5F6F8;
+  --editorial-muted: #AEB1BA;
+  --editorial-gold: #D99B26;
+  --editorial-gold-hover: #E5A935;
+  --editorial-border: 1px solid rgba(255,255,255,.08);
+}
+
+html,
+body {
+  background: var(--editorial-bg);
+}
+
+body.page-public:not(.page-landing),
+body.page-panel {
+  color: var(--editorial-text);
+  font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+}
+
+body.page-public:not(.page-landing) h1,
+body.page-public:not(.page-landing) h2,
+body.page-public:not(.page-landing) h3,
+body.page-panel h1,
+body.page-panel h2,
+body.page-panel h3 {
+  color: var(--editorial-text);
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+
+.page-public:not(.page-landing) .container,
+.page-panel .container {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.page-public:not(.page-landing) .card,
+.page-public:not(.page-landing) .app-service-card,
+.page-public:not(.page-landing) .app-promo,
+.page-panel .card,
+.page-panel .metric-card,
+.page-panel .dashboard-card,
+.page-panel .painel-grid > *,
+.page-panel table,
+.page-panel .modal,
+.page-panel .modal-card,
+.page-panel .box-resultado,
+.page-panel .box-erro {
+  background: var(--editorial-surface) !important;
+  border: var(--editorial-border) !important;
+  color: var(--editorial-text) !important;
+  box-shadow: none !important;
+}
+
+.page-public:not(.page-landing) input,
+.page-public:not(.page-landing) select,
+.page-public:not(.page-landing) textarea,
+.page-panel input,
+.page-panel select,
+.page-panel textarea {
+  background: #14171D !important;
+  border: 1px solid rgba(255,255,255,.12) !important;
+  color: var(--editorial-text) !important;
+}
+
+.page-public:not(.page-landing) details,
+.page-public:not(.page-landing) details summary,
+.page-panel details,
+.page-panel details summary {
+  background: var(--editorial-surface) !important;
+  border-color: rgba(255,255,255,.08) !important;
+  color: var(--editorial-text) !important;
+}
+
+.page-public:not(.page-landing) table,
+.page-panel table {
+  background: var(--editorial-surface) !important;
+  color: var(--editorial-text) !important;
+}
+
+.page-public:not(.page-landing) th,
+.page-panel th {
+  background: #14171D !important;
+  border-color: rgba(255,255,255,.08) !important;
+  color: var(--editorial-gold) !important;
+}
+
+.page-public:not(.page-landing) td,
+.page-panel td {
+  background: #14171D !important;
+  border-color: rgba(255,255,255,.08) !important;
+  color: var(--editorial-text) !important;
+}
+
+.page-public:not(.page-landing) .muted,
+.page-panel .muted {
+  color: var(--editorial-muted) !important;
+}
+
+.page-public:not(.page-landing) .btn,
+.page-panel .btn {
+  background: var(--editorial-gold);
+  color: #0B0C0F;
+  font-weight: 700;
+}
+
+.page-public:not(.page-landing) .btn:hover,
+.page-panel .btn:hover {
+  background: var(--editorial-gold-hover);
+}
+
+.page-public:not(.page-landing) .app-topbar,
+.page-panel .management-app-topbar {
+  background: rgba(11,12,15,.96) !important;
+  border-bottom: var(--editorial-border) !important;
+  backdrop-filter: blur(14px);
+}
+
+.page-public:not(.page-landing) .app-topbar {
+  display: grid;
+  grid-template-columns: 42px minmax(0,1fr) 42px;
+  gap: 8px;
+  height: 64px;
+}
+
+.page-public:not(.page-landing) .app-topbar-title {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.page-public:not(.page-landing) .app-topbar-title span,
+.page-public:not(.page-landing) .app-topbar-title strong {
+  display: inline;
+  margin: 0;
+  color: var(--editorial-text);
+  white-space: nowrap;
+}
+
+.page-public:not(.page-landing) .app-topbar-actions {
+  justify-content: flex-end;
+}
+
+.page-panel .management-app-topbar {
+  grid-template-columns: 42px minmax(0,1fr) 42px;
+}
+
+.page-panel .management-app-menu {
+  justify-self: start;
+}
+
+.page-panel .management-app-title {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 7px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.page-panel .management-app-title span::before {
+  content: "/ ";
+  color: var(--editorial-gold);
+}
+
+.page-panel .management-app-header-actions {
+  justify-self: end;
+}
+
+.page-public:not(.page-landing) .hero-banner {
+  background:
+    linear-gradient(180deg, rgba(11,12,15,.18), rgba(11,12,15,.88)),
+    url("https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1400&q=85") center 25% / cover no-repeat,
+    url("../assets/barbearia-fallback.svg") center / cover no-repeat,
+    #0B0C0F;
+  border: var(--editorial-border);
+  box-shadow: none;
+}
+
+.page-public:not(.page-landing) .hero-action {
+  background: var(--editorial-gold);
+  color: #0B0C0F;
+  width: auto;
+  padding-left: 18px;
+  padding-right: 18px;
+}
+
+.page-public:not(.page-landing) .hero-action:hover {
+  background: var(--editorial-gold-hover);
+}
+
+.page-public:not(.page-landing) .app-bottom-nav {
+  background: rgba(20,23,29,.97) !important;
+  border: var(--editorial-border) !important;
+  box-shadow: 0 12px 34px rgba(0,0,0,.45) !important;
+}
+
+.page-public:not(.page-landing) .app-bottom-nav a {
+  color: var(--editorial-muted) !important;
+  height: 56px;
+  align-content: center;
+}
+
+.page-public:not(.page-landing) .app-bottom-nav a.active {
+  color: var(--editorial-gold) !important;
+}
+
+.page-public:not(.page-landing) .app-bottom-nav .app-bottom-central {
+  display: none;
+}
+
+.page-panel .management-app-bottom-nav {
+  background: rgba(20,23,29,.97) !important;
+  border: var(--editorial-border) !important;
+}
+
+.page-panel .management-app-bottom-nav a.active {
+  background: rgba(217,155,38,.14) !important;
+  color: var(--editorial-gold) !important;
+}
+
+@media (min-width: 768px) {
+  .page-public:not(.page-landing) .hero-action {
+    width: auto;
+  }
+
+  .page-public:not(.page-landing) .hero-banner {
+    max-width: 1080px;
+  }
+}
+
+@media (max-width: 767px) {
+  .page-public:not(.page-landing) .hero-action {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .page-public:not(.page-landing) .app-topbar-title span {
+    display: none;
+  }
+}
+
+/* Ajustes finais da vitrine pública */
+.page-public:not(.page-landing) .app-category span {
+  background: #14171D;
+  color: #F5F6F8;
+  border: 1px solid rgba(255,255,255,.1);
+  box-shadow: none;
+}
+
+.page-public:not(.page-landing) .app-category.active span {
+  background: #D99B26;
+  color: #0B0C0F;
+  border-color: #D99B26;
+  box-shadow: none;
+}
+
+.page-public:not(.page-landing) .app-category.active b,
+.page-public:not(.page-landing) .app-category b {
+  color: #F5F6F8;
+}
+
+.page-public:not(.page-landing) .tabela-cards .hora-btn,
+.page-public:not(.page-landing) .tabela-cards button.hora-btn {
+  background: #14171D !important;
+  color: #F5F6F8 !important;
+  border: 1px solid rgba(255,255,255,.14) !important;
+  box-shadow: none !important;
+  opacity: 1;
+}
+
+.page-public:not(.page-landing) .tabela-cards .hora-btn.selecionada,
+.page-public:not(.page-landing) .tabela-cards .hora-btn[aria-pressed="true"],
+.page-public:not(.page-landing) .tabela-cards tr.selecionada .hora-btn {
+  background: #D99B26 !important;
+  color: #0B0C0F !important;
+  border-color: #D99B26 !important;
+  font-weight: 700;
+}
+
+.page-public:not(.page-landing) .app-bottom-nav {
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  width: min(100%, 560px) !important;
+  background: #14171D !important;
+  border: 0 !important;
+  border-top: 1px solid rgba(255,255,255,.08) !important;
+  border-radius: 22px 22px 0 0;
+}
+
+.page-public:not(.page-landing) #box-form {
+  max-width: 1080px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.page-public:not(.page-landing) #btn-submit {
+  width: auto;
+  min-width: 220px;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+@media (max-width: 767px) {
+  .page-public:not(.page-landing) #btn-submit {
+    width: 100%;
+  }
+
+  .page-public:not(.page-landing) .app-bottom-nav {
+    bottom: 0;
+  }
+}

@@ -32,7 +32,7 @@
       defaultActive: "Planos",
       nav: [
         ["Planos", "▱", "#secao-planos"],
-        ["Recursos", "✦", "#beneficios"],
+        ["Recursos", "✦", "#secao-planos"],
         ["PIX", "R$", "#como-funciona"],
         ["Cadastro", "＋", "./cadastro.html#acesso"],
         ["Privacidade", "◇", "./privacidade.html"]
