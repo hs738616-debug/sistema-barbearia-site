@@ -186,6 +186,11 @@
     return Number.isNaN(dias) ? null : dias;
   }
 
+  function diasAteFimTrial(loja) {
+    if (!loja?.trial_fim) return null;
+    return diasAteVencimento(String(loja.trial_fim).slice(0, 10));
+  }
+
   function situacaoAssinatura(loja) {
     const stAssinatura = String(loja?.status_assinatura || "").toLowerCase().trim();
     const stMensalidade = String(loja?.status_mensalidade || "").toLowerCase().trim();
@@ -257,6 +262,17 @@
     const vencFmt = formatarDataBr(vencimentoDaLoja(loja));
     const nomeResp = loja.responsavel_nome || loja.nome;
     const pix = `Pagamento via PIX:\n• Chave (Telefone): *${PLANO.pixChave}*\n• Recebedor: *${PLANO.pixRecebedor}*`;
+
+    if (tipo === "trial_2_dias") {
+      const diasTrial = diasAteFimTrial(loja);
+      const prazo = diasTrial === 0
+        ? "vence hoje"
+        : (diasTrial === 1 ? "vence amanhã" : `vence em ${diasTrial} dias`);
+      return {
+        assunto: `Últimos dias do trial — ${loja.nome}`,
+        texto: `Olá ${nomeResp}, tudo bem? Os 7 dias grátis da barbearia *${loja.nome}* ${prazo}. Para continuar usando o sistema sem interrupção, escolha o Plano Básico ou Premium e regularize a assinatura.\n\n${pix}\n\nPodemos ajudar com a renovação por aqui.`
+      };
+    }
 
     if (tipo === "5_dias") {
       return {
@@ -1476,11 +1492,32 @@
       }
 
       const dias = diasAteVencimento(vencimentoDaLoja(loja));
+      if (filtroVenc === "trial_2_dias") {
+        const diasTrial = diasAteFimTrial(loja);
+        if (!(sit === "trial" && diasTrial !== null && diasTrial >= 0 && diasTrial <= 2)) return false;
+      }
       if (filtroVenc === "em_5_dias" && !(dias !== null && dias >= 0 && dias <= 5)) return false;
       if (filtroVenc === "vencidos" && !(dias !== null && dias < 0)) return false;
 
       return true;
     });
+  }
+
+  function faixaCobrancaLoja(loja) {
+    const sit = situacaoAssinatura(loja);
+    const diasTrial = diasAteFimTrial(loja);
+    const dias = diasAteVencimento(vencimentoDaLoja(loja));
+
+    if (sit === "trial" && diasTrial !== null && diasTrial >= 0 && diasTrial <= 2) {
+      return { tipo: "trial_2_dias", rotulo: "WhatsApp Trial urgente", classe: "btn-warn" };
+    }
+    if (sit === "atrasada" || (dias !== null && dias < 0)) {
+      return { tipo: "atraso", rotulo: "WhatsApp Cobrar atraso", classe: "btn-err" };
+    }
+    if (dias !== null && dias >= 0 && dias <= 5) {
+      return { tipo: "5_dias", rotulo: "WhatsApp Renovar em breve", classe: "btn-warn" };
+    }
+    return null;
   }
 
   function renderizarTabelaLojas() {
@@ -1509,6 +1546,12 @@
         ? `<div style="margin-top:6px;"><span class="badge badge-err">Duplicado: ${escaparHtml(motivosDup.join(", "))}</span></div>`
         : "";
       const badgePlano = `<span class="${planoCod === "premium" ? "badge-plano-premium" : "badge-plano-basico"}">${escaparHtml(planoNome)}</span>`;
+      const faixaCobranca = faixaCobrancaLoja(loja);
+      const botaoWhatsappContextual = faixaCobranca
+        ? `<div class="actions" style="margin-bottom:6px;">
+             <button class="btn btn-sm ${faixaCobranca.classe}" type="button" data-acao="whats" data-tipo="${faixaCobranca.tipo}" data-id="${id}">${escaparHtml(faixaCobranca.rotulo)}</button>
+           </div>`
+        : "";
 
       let textoVenc = formatarDataBr(venc);
       let infoDias = "";
@@ -1565,6 +1608,7 @@
             </details>
           </td>
           <td>
+            ${botaoWhatsappContextual}
             <div class="actions" style="margin-bottom:6px;">
               <button class="btn btn-sm btn-warn" type="button" data-acao="whats" data-tipo="5_dias" data-id="${id}">WhatsApp 5d</button>
               <button class="btn btn-sm btn-sec" type="button" data-acao="email" data-tipo="5_dias" data-id="${id}">E-mail 5d</button>
