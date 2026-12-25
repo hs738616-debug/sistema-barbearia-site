@@ -38,10 +38,12 @@ O antigo `app.js` foi substituído por `config.js` + `utils.js` + `api.js`.
 - `GRADE_HORARIOS`, `PLANO` (valor/PIX) e `SERVICOS_INICIAIS` também ficam em `js/config.js`.
 - Nomes alternativos de colunas (`data`/`data_agendamento`, `hora`/`hora_inicio`...) ficam num único bloco em `js/utils.js` (`agData`, `agHora`...).
 
-## Pendências de segurança (exigem mudanças no Supabase)
-1. **Login** (Supabase Auth) para `admin.html` e `master.html`, com RLS por `loja_id`. Hoje quem tiver a URL consegue abrir.
-2. **RPCs** para a página pública (`horarios_ocupados`, `historico_cliente`) em vez de baixar agendamentos inteiros.
-3. **Evitar horário duplicado no banco** (rode no SQL Editor; confira antes se não há duplicados):
+## Segurança concluída e pendência operacional
+1. **Concluído:** `master.html` exige Supabase Auth e autorização de super-admin.
+2. **Concluído:** `admin.html` exige sessão Supabase Auth; o acesso administrativo é vinculado ao dono (`owner_id = auth.uid()`) ou super-admin.
+3. **Concluído:** RPCs públicas de leitura `horarios_ocupados` e `historico_cliente` estão disponíveis em `supabase_rpcs_publicas.sql`.
+4. **Concluído no projeto:** script de fechamento RLS disponível em `supabase_rls_final_lockdown.sql`; revise e execute no staging/produção após conferir o schema.
+5. **Pendente operacional:** evitar horário duplicado no banco (execute no SQL Editor após conferir duplicados):
 
 ```sql
 create unique index if not exists agendamento_horario_unico

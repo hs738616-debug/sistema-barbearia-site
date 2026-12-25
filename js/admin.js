@@ -2061,94 +2061,70 @@
 
     try {
       const sbClient = obterClienteSupabase();
-      const res = await autenticarBarbeariaRpc(slugParam, email, senha);
-
-      if (res?.ok && res?.barbearia) {
-        if (sbClient?.auth && typeof sbClient.auth.signInWithPassword === "function") {
-          await sbClient.auth.signInWithPassword({ email, password: senha }).catch(() => {});
-        }
-
-        barbeariaAtual = res.barbearia;
-        sessaoToken = res.token || null;
-        sessaoEmail = email;
-        senhaAtualTemporaria = senha;
-        idsPendentesConhecidos = new Set();
-        agendaInicialCarregada = false;
-
-        const manterConectado = Boolean($("manter-conectado-admin")?.checked);
-        salvarSessao({
-          email,
-          lojaId: barbeariaAtual.id,
-          slug: barbeariaAtual.slug,
-          token: sessaoToken,
-          authSupabase: false
-        }, manterConectado);
-
-        preencherSeletorApenasVinculada(barbeariaAtual);
-        const precisaTrocar = Boolean(res.precisa_trocar_senha);
-        alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: precisaTrocar, obrigatoria: precisaTrocar });
-
-        if (!precisaTrocar) {
-          await carregarDadosBarbeariaAtual();
-          aviso.ok(`Bem-vindo ao painel da ${barbeariaAtual.nome}.`);
-        } else {
-          $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • Alteração de senha provisória`;
-          aviso.ok("Login realizado com senha provisória. Defina sua nova senha abaixo.");
-        }
-        return;
+      if (!sbClient?.auth || typeof sbClient.auth.signInWithPassword !== "function") {
+        return aviso.erro("Supabase Auth indisponível neste ambiente.");
+      }
+      const { data: authData, error: authErr } = await sbClient.auth.signInWithPassword({ email, password: senha });
+      if (authErr || !authData?.session?.user) {
+        return aviso.erro("E-mail ou senha inválidos para o acesso da barbearia.");
       }
 
-      // Fallback para login via Supabase Auth (ex.: após redefinição de senha por e-mail)
-      if (sbClient?.auth && typeof sbClient.auth.signInWithPassword === "function") {
-        const { data: authData, error: authErr } = await sbClient.auth.signInWithPassword({ email, password: senha });
-        if (!authErr && authData?.user) {
-          const lojaProp = typeof window.buscarBarbeariaPropriaSupabase === "function"
-            ? await window.buscarBarbeariaPropriaSupabase(email, slugParam)
-            : null;
-
-          if (!lojaProp) {
-            await sbClient.auth.signOut().catch(() => {});
-            return aviso.erro(
-              slugParam
-                ? "Este e-mail não está vinculado à barbearia deste link."
-                : "Nenhuma barbearia vinculada a este e-mail."
-            );
-          }
-
-          const stLoja = String(lojaProp.status || "").toLowerCase().trim();
-          const stAss = String(lojaProp.status_assinatura || "").toLowerCase().trim();
-          const bloqueadaOuCancelada = ["cancelada", "cancelado", "bloqueada", "bloqueado", "suspensa", "suspenso"].includes(stLoja) ||
-            ["cancelado", "cancelada", "suspenso", "bloqueado"].includes(stAss);
-          if (bloqueadaOuCancelada) {
-            await sbClient.auth.signOut().catch(() => {});
-            return aviso.erro("Esta barbearia encontra-se bloqueada ou cancelada. Contate o suporte da plataforma.");
-          }
-
-          barbeariaAtual = lojaProp;
-          sessaoToken = null;
-          sessaoEmail = email;
-          senhaAtualTemporaria = senha;
-          idsPendentesConhecidos = new Set();
-          agendaInicialCarregada = false;
-
-          const manterConectado = Boolean($("manter-conectado-admin")?.checked);
-          salvarSessao({
-            email,
-            lojaId: barbeariaAtual.id,
-            slug: barbeariaAtual.slug,
-            token: null,
-            authSupabase: true
-          }, manterConectado);
-
-          preencherSeletorApenasVinculada(barbeariaAtual);
-          alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: false, obrigatoria: false });
-          await carregarDadosBarbeariaAtual();
-          aviso.ok(`Bem-vindo ao painel da ${barbeariaAtual.nome}.`);
-          return;
-        }
+      const lojaProp = typeof window.buscarBarbeariaPropriaSupabase === "function"
+        ? await window.buscarBarbeariaPropriaSupabase(email, slugParam)
+        : null;
+      if (!lojaProp) {
+        await sbClient.auth.signOut().catch(() => {});
+        return aviso.erro(slugParam
+          ? "Este e-mail não está vinculado à barbearia deste link."
+          : "Nenhuma barbearia vinculada a este e-mail.");
       }
 
-      return aviso.erro(res?.erro || "E-mail ou senha inválidos para esta barbearia.");
+      const superAdmin = typeof window.usuarioEhSuperAdmin === "function"
+        ? await window.usuarioEhSuperAdmin(authData.session.user)
+        : false;
+      const ownerId = String(lojaProp.owner_id || "");
+      const authUserId = String(authData.session.user.id || "");
+      if (!superAdmin && (!ownerId || ownerId !== authUserId)) {
+        await sbClient.auth.signOut().catch(() => {});
+        return aviso.erro("Este usuário não é dono autorizado desta barbearia.");
+      }
+
+      const stLoja = String(lojaProp.status || "").toLowerCase().trim();
+      const stAss = String(lojaProp.status_assinatura || "").toLowerCase().trim();
+      const bloqueadaOuCancelada = ["cancelada", "cancelado", "bloqueada", "bloqueado", "suspensa", "suspenso"].includes(stLoja) ||
+        ["cancelado", "cancelada", "suspenso", "bloqueado"].includes(stAss);
+      if (bloqueadaOuCancelada) {
+        await sbClient.auth.signOut().catch(() => {});
+        return aviso.erro("Esta barbearia encontra-se bloqueada ou cancelada. Contate o suporte da plataforma.");
+      }
+
+      barbeariaAtual = lojaProp;
+      sessaoToken = null;
+      sessaoEmail = email;
+      senhaAtualTemporaria = "";
+      idsPendentesConhecidos = new Set();
+      agendaInicialCarregada = false;
+
+      const manterConectado = Boolean($("manter-conectado-admin")?.checked);
+      salvarSessao({
+        email,
+        lojaId: barbeariaAtual.id,
+        slug: barbeariaAtual.slug,
+        token: null,
+        authSupabase: true
+      }, manterConectado);
+
+      preencherSeletorApenasVinculada(barbeariaAtual);
+      const precisaTrocar = Boolean(barbeariaAtual.precisa_trocar_senha);
+      alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: precisaTrocar, obrigatoria: precisaTrocar });
+      if (!precisaTrocar) {
+        await carregarDadosBarbeariaAtual();
+        aviso.ok(`Bem-vindo ao painel da ${barbeariaAtual.nome}.`);
+      } else {
+        $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • Alteração de senha provisória`;
+        aviso.ok("Login realizado. Defina sua nova senha abaixo.");
+      }
+      return;
     } catch (err) {
       console.error("Erro no login da barbearia:", err);
       aviso.erro("Falha de conexão ao autenticar. Verifique sua internet e tente novamente.");
@@ -2229,27 +2205,11 @@
       }
     }
 
-    let rpcAtualizada = false;
-    if (barbeariaAtual && (sessaoToken || senhaAtualTemporaria)) {
-      const resRpc = await definirNovaSenhaBarbeariaRpc(
-        barbeariaAtual.slug,
-        sessaoEmail || barbeariaAtual.dono_email || barbeariaAtual.email,
-        senhaAtualTemporaria,
-        novaSenha,
-        sessaoToken
-      );
-      if (resRpc?.ok) {
-        rpcAtualizada = true;
-      } else if (!authAtualizada) {
-        return { ok: false, erro: "Erro ao salvar nova senha: " + (resRpc?.erro || "falha no servidor.") };
-      }
-    }
-
-    if (!authAtualizada && !rpcAtualizada) {
+    if (!authAtualizada) {
       return { ok: false, erro: "Sessão expirada. Faça login novamente para alterar sua senha." };
     }
 
-    return { ok: true, authAtualizada, rpcAtualizada, user: authUserRetornado };
+    return { ok: true, authAtualizada, rpcAtualizada: false, user: authUserRetornado };
   }
 
   async function salvarNovaSenha(event) {
@@ -2446,46 +2406,57 @@
     }
 
     const sessao = lerSessaoSalva();
-    if (!sessao?.lojaId || (!sessao?.token && !sessao?.authSupabase)) {
+    if (!sessao?.lojaId || sessao.authSupabase !== true) {
       alternarVisibilidadeSecoes({ autenticado: false });
       return;
     }
 
     try {
-      if (sessao.authSupabase && !sessao.token) {
-        const sbClient = obterClienteSupabase();
-        const { data } = sbClient?.auth?.getSession
-          ? await sbClient.auth.getSession().catch(() => ({ data: null }))
-          : { data: null };
-        if (!data?.session?.user) {
-          limparSessaoSalva();
-          alternarVisibilidadeSecoes({ autenticado: false });
-          return;
-        }
-      }
-
-      const res = await validarSessaoBarbeariaRpc(sessao.lojaId, sessao.token || null);
-      if (!res?.ok || !res?.barbearia) {
+      const sbClient = obterClienteSupabase();
+      const { data } = sbClient?.auth?.getSession
+        ? await sbClient.auth.getSession().catch(() => ({ data: null }))
+        : { data: null };
+      const authUser = data?.session?.user;
+      if (!authUser) {
         limparSessaoSalva();
         alternarVisibilidadeSecoes({ autenticado: false });
         return;
       }
 
-      if (slugParam && String(res.barbearia.slug || "").toLowerCase() !== String(slugParam).toLowerCase()) {
+      const lojaProp = typeof window.buscarBarbeariaPropriaSupabase === "function"
+        ? await window.buscarBarbeariaPropriaSupabase(sessao.email || authUser.email, slugParam || sessao.slug)
+        : null;
+      if (!lojaProp || String(lojaProp.id) !== String(sessao.lojaId)) {
+        limparSessaoSalva();
+        alternarVisibilidadeSecoes({ autenticado: false });
+        return;
+      }
+
+      const superAdmin = typeof window.usuarioEhSuperAdmin === "function"
+        ? await window.usuarioEhSuperAdmin(authUser)
+        : false;
+      if (!superAdmin && String(lojaProp.owner_id || "") !== String(authUser.id)) {
+        limparSessaoSalva();
+        await sbClient.auth.signOut().catch(() => {});
+        alternarVisibilidadeSecoes({ autenticado: false });
+        return;
+      }
+
+      if (slugParam && String(lojaProp.slug || "").toLowerCase() !== String(slugParam).toLowerCase()) {
         limparSessaoSalva();
         alternarVisibilidadeSecoes({ autenticado: false });
         aviso.erro("Faça login para acessar esta unidade específica.");
         return;
       }
 
-      barbeariaAtual = res.barbearia;
-      sessaoToken = sessao.token || null;
+      barbeariaAtual = lojaProp;
+      sessaoToken = null;
       sessaoEmail = sessao.email || "";
       idsPendentesConhecidos = new Set();
       agendaInicialCarregada = false;
 
       preencherSeletorApenasVinculada(barbeariaAtual);
-      const precisaTrocar = Boolean(res.precisa_trocar_senha);
+      const precisaTrocar = Boolean(lojaProp.precisa_trocar_senha);
       alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: precisaTrocar, obrigatoria: precisaTrocar });
 
       if (!precisaTrocar) {

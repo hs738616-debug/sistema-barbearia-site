@@ -160,7 +160,7 @@
         .from("barbearias")
         .select(
           COLUNAS_LOJA +
-            ", email, dono_email, email_responsavel, responsavel_nome, telefone, whatsapp, data_vencimento, vencimento_mensalidade, valor_mensalidade, plano_nome, ciclo_cobranca, precisa_trocar_senha, criado_em"
+            ", owner_id, email, dono_email, email_responsavel, responsavel_nome, telefone, whatsapp, data_vencimento, vencimento_mensalidade, valor_mensalidade, plano_nome, ciclo_cobranca, precisa_trocar_senha, criado_em"
         )
         .order("criado_em", { ascending: true });
       if (res.error || !Array.isArray(res.data) || !res.data.length) return null;
