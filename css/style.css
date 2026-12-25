@@ -5953,3 +5953,676 @@ cursor: pointer;
   .lp-planos-grid { gap:14px; }
   .plano-card-destaque { order:-1; }
 }
+
+/* ==========================================================================
+   Landing comercial mobile-first — AgendAI
+   ========================================================================== */
+.page-public.page-landing,
+.page-public.page-landing body {
+  background: #0B0C0F;
+  color: #F5F6F8;
+  font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+}
+
+.page-public.page-landing {
+  --lp-bg: #0B0C0F;
+  --lp-card: #14171D;
+  --lp-text: #F5F6F8;
+  --lp-gold: #D99B26;
+  --lp-gold-hover: #E5A935;
+  padding: 64px 0 calc(96px + env(safe-area-inset-bottom));
+}
+
+.page-public.page-landing .lp-shell,
+.page-public.page-landing .lp-shell > main {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  gap: 0;
+  background: #0B0C0F;
+}
+
+.page-public.page-landing .management-app-topbar,
+.page-public.page-landing .management-app-square,
+.page-public.page-landing .management-app-drawer,
+.page-public.page-landing .management-app-bottom-nav {
+  font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+}
+
+.page-public.page-landing .management-app-topbar {
+  background: rgba(11,12,15,.94);
+  border-bottom-color: rgba(255,255,255,.08);
+}
+
+.page-public.page-landing .management-app-topbar {
+  grid-template-columns: 42px minmax(0,1fr) 42px;
+}
+
+.page-public.page-landing .management-app-menu {
+  justify-self: start;
+}
+
+.page-public.page-landing .management-app-title {
+  width: 100%;
+  justify-self: center;
+  text-align: center;
+}
+
+.page-public.page-landing .management-app-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.page-public.page-landing .management-app-title strong {
+  flex: 0 0 auto;
+  font-size: .92rem;
+}
+
+.page-public.page-landing .management-app-title span {
+  display: inline;
+  flex: 0 1 auto;
+  margin: 0;
+  font-size: .63rem;
+}
+
+.page-public.page-landing .management-app-title span::before {
+  content: "/ ";
+  color: #D99B26;
+}
+
+.page-public.page-landing .management-app-header-actions {
+  justify-self: end;
+}
+
+.page-public.page-landing .management-app-square {
+  background: #14171D;
+  border-color: rgba(255,255,255,.08);
+}
+
+.page-public.page-landing .management-app-bottom-nav {
+  background: rgba(20,23,29,.97);
+  border-color: rgba(255,255,255,.08);
+}
+
+.page-public.page-landing .management-app-bottom-nav a.active {
+  background: rgba(217,155,38,.14);
+  color: var(--lp-gold);
+}
+
+.page-public.page-landing .lp-hero-photographic {
+  position: relative;
+  width: 100%;
+  min-height: 620px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #0B0C0F;
+  box-shadow: none;
+  animation: none;
+}
+
+.page-public.page-landing .lp-hero-photographic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(11,12,15,.35) 0%, rgba(11,12,15,.92) 72%, #0B0C0F 100%);
+  pointer-events: none;
+}
+
+.page-public.page-landing .lp-hero-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+}
+
+.page-public.page-landing .lp-hero-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 18px 24px;
+  text-align: left;
+}
+
+.page-public.page-landing .lp-hero-content h1,
+.page-public.page-landing .lp-section-heading h2,
+.page-public.page-landing .lp-product-copy h3,
+.page-public.page-landing .lp-plan-card h3 {
+  letter-spacing: -.045em;
+  font-weight: 700;
+  color: var(--lp-text);
+}
+
+.page-public.page-landing .lp-hero-content h1 {
+  margin: 0 0 10px;
+  max-width: 11ch;
+  font-size: clamp(2.15rem, 11vw, 3.05rem);
+  line-height: .96;
+}
+
+.page-public.page-landing .lp-hero-content > p {
+  max-width: 34rem;
+  margin: 0 0 18px;
+  color: #D8DADF;
+  font-size: .88rem;
+  line-height: 1.42;
+}
+
+.page-public.page-landing .lp-primary-cta {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--lp-gold);
+  color: #0B0C0F;
+  font-size: .94rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background .18s ease, transform .18s ease;
+}
+
+@media (min-width: 768px) {
+  .page-public.page-landing .lp-primary-cta {
+    width: auto;
+    min-width: 240px;
+    padding: 0 22px;
+  }
+}
+
+.page-public.page-landing .lp-primary-cta:hover {
+  background: var(--lp-gold-hover);
+}
+
+.page-public.page-landing .lp-primary-cta:active {
+  transform: scale(.985);
+}
+
+.page-public.page-landing .lp-secondary-cta {
+  width: fit-content;
+  display: block;
+  margin: 11px auto 0;
+  color: #F5F6F8;
+  font-size: .78rem;
+  font-weight: 600;
+  text-decoration: none;
+  opacity: .88;
+}
+
+.page-public.page-landing .lp-hero-seals {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 18px;
+  color: #D8DADF;
+  font-size: .68rem;
+  white-space: nowrap;
+}
+
+.page-public.page-landing .lp-hero-seals i {
+  color: var(--lp-gold);
+  font-style: normal;
+}
+
+.page-public.page-landing .lp-product-section,
+.page-public.page-landing .lp-plans-section,
+.page-public.page-landing .lp-faq-section {
+  scroll-margin-top: 76px;
+  background: #0B0C0F;
+}
+
+.page-public.page-landing .lp-product-section {
+  padding: 28px 0 8px;
+  overflow: hidden;
+}
+
+.page-public.page-landing .lp-section-heading {
+  padding: 0 18px;
+  margin-bottom: 14px;
+}
+
+.page-public.page-landing .lp-section-heading p {
+  margin: 0 0 3px;
+  color: var(--lp-gold);
+  font-size: .65rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+
+.page-public.page-landing .lp-section-heading h2 {
+  margin: 0;
+  font-size: 1.42rem;
+  line-height: 1.12;
+}
+
+.page-public.page-landing .lp-product-carousel {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 0 18px 14px;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: 18px;
+  scrollbar-width: none;
+}
+
+.page-public.page-landing .lp-product-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.page-public.page-landing .lp-product-card {
+  flex: 0 0 72%;
+  overflow: hidden;
+  scroll-snap-align: start;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 14px;
+  background: #14171D;
+}
+
+.page-public.page-landing .lp-product-visual {
+  position: relative;
+  height: 230px;
+  overflow: hidden;
+  background: #14171D;
+}
+
+.page-public.page-landing .lp-product-visual::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(11,12,15,.18) 35%, rgba(11,12,15,.88) 100%);
+  pointer-events: none;
+}
+
+.page-public.page-landing .lp-vitrine {
+  background:
+    linear-gradient(rgba(11,12,15,.48), rgba(11,12,15,.82)),
+    url("https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=700&q=82") center / cover;
+}
+
+.page-public.page-landing .lp-phone {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: -28px;
+  width: 150px;
+  height: 205px;
+  padding: 12px;
+  transform: translateX(-50%);
+  border: 3px solid #343740;
+  border-radius: 20px 20px 0 0;
+  background: #F5F6F8;
+  color: #0B0C0F;
+  box-shadow: 0 18px 40px rgba(0,0,0,.45);
+}
+
+.page-public.page-landing .lp-phone-top {
+  width: 44px;
+  height: 5px;
+  margin: 0 auto 16px;
+  border-radius: 9px;
+  background: #B7BAC1;
+}
+
+.page-public.page-landing .lp-phone-service {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: .61rem;
+}
+
+.page-public.page-landing .lp-phone-service strong { color: #B77912; }
+
+.page-public.page-landing .lp-phone-slots {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 5px;
+  margin-top: 18px;
+}
+
+.page-public.page-landing .lp-phone-slots i {
+  height: 30px;
+  border-radius: 5px;
+  background: #E1E2E5;
+}
+
+.page-public.page-landing .lp-phone-slots i:last-child { background: #D99B26; }
+
+.page-public.page-landing .lp-agenda {
+  display: grid;
+  place-items: center;
+  background: #14171D;
+}
+
+.page-public.page-landing .lp-agenda-board {
+  position: relative;
+  z-index: 2;
+  width: 84%;
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 12px;
+  background: #14171D;
+  box-shadow: 0 18px 40px rgba(0,0,0,.38);
+}
+
+.page-public.page-landing .lp-agenda-head,
+.page-public.page-landing .lp-agenda-row {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.page-public.page-landing .lp-agenda-head {
+  grid-template-columns: 1fr auto;
+  margin-bottom: 10px;
+  color: #F5F6F8;
+  font-size: .68rem;
+}
+
+.page-public.page-landing .lp-agenda-head span { color: #D99B26; }
+
+.page-public.page-landing .lp-agenda-row {
+  min-height: 39px;
+  border-top: 1px solid rgba(255,255,255,.07);
+  color: #D8DADF;
+  font-size: .55rem;
+}
+
+.page-public.page-landing .lp-agenda-row strong { font-size: .58rem; }
+.page-public.page-landing .lp-agenda-row i { color: #AEB1BA; font-style: normal; }
+
+.page-public.page-landing .lp-whatsapp {
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(rgba(11,12,15,.52),rgba(11,12,15,.88)),
+    url("https://images.unsplash.com/photo-1528698827591-e19ccd7bc23d?auto=format&fit=crop&w=700&q=82") center / cover;
+}
+
+.page-public.page-landing .lp-chat {
+  position: relative;
+  z-index: 2;
+  width: 78%;
+  padding: 10px;
+  border-radius: 12px;
+  background: #DFF3E5;
+  color: #172018;
+  box-shadow: 0 18px 40px rgba(0,0,0,.42);
+}
+
+.page-public.page-landing .lp-chat-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  font-size: .62rem;
+  font-weight: 700;
+}
+
+.page-public.page-landing .lp-chat-head i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #29A85B;
+}
+
+.page-public.page-landing .lp-chat-bubble {
+  border-radius: 9px 9px 9px 2px;
+  background: #fff;
+  padding: 9px;
+  font-size: .62rem;
+  line-height: 1.35;
+}
+
+.page-public.page-landing .lp-chat time {
+  display: block;
+  margin-top: 5px;
+  text-align: right;
+  font-size: .48rem;
+}
+
+.page-public.page-landing .lp-product-copy {
+  min-height: 90px;
+  padding: 13px 14px 15px;
+}
+
+.page-public.page-landing .lp-product-copy h3 {
+  margin: 0 0 5px;
+  font-size: .93rem;
+  line-height: 1.2;
+}
+
+.page-public.page-landing .lp-product-copy p {
+  margin: 0;
+  color: #AEB1BA;
+  font-size: .72rem;
+  line-height: 1.35;
+}
+
+.page-public.page-landing .lp-plans-section {
+  padding: 24px 18px 18px;
+}
+
+.page-public.page-landing .lp-plans-section .lp-section-heading {
+  padding: 0;
+}
+
+.page-public.page-landing .lp-plans-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.page-public.page-landing .lp-plan-card {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 12px 12px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 14px;
+  background: #14171D;
+}
+
+.page-public.page-landing .lp-plan-card-premium {
+  border-color: #D99B26;
+}
+
+.page-public.page-landing .lp-plan-ribbon {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: #D99B26;
+  color: #0B0C0F;
+  font-size: .52rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+
+.page-public.page-landing .lp-plan-card h3 {
+  margin: 0 0 12px;
+  font-size: .98rem;
+}
+
+.page-public.page-landing .lp-plan-price {
+  color: #F5F6F8;
+  font-size: 1.28rem;
+  font-weight: 700;
+  letter-spacing: -.045em;
+  white-space: nowrap;
+}
+
+.page-public.page-landing .lp-plan-price span {
+  font-size: .58rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #AEB1BA;
+}
+
+.page-public.page-landing .lp-plan-trial {
+  margin: 3px 0 12px;
+  color: #AEB1BA;
+  font-size: .58rem;
+}
+
+.page-public.page-landing .lp-plan-card ul {
+  flex: 1;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  color: #D8DADF;
+  font-size: .68rem;
+  line-height: 1.35;
+}
+
+.page-public.page-landing .lp-plan-card li {
+  position: relative;
+  margin-bottom: 7px;
+  padding-left: 12px;
+}
+
+.page-public.page-landing .lp-plan-card li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: #D99B26;
+  font-weight: 700;
+}
+
+.page-public.page-landing .lp-plan-button {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: .68rem;
+  font-weight: 700;
+  text-decoration: none;
+  text-align: center;
+}
+
+.page-public.page-landing .lp-plan-button-outline {
+  border: 1px solid #D99B26;
+  color: #D99B26;
+  background: transparent;
+}
+
+.page-public.page-landing .lp-plan-button-solid {
+  border: 1px solid #D99B26;
+  background: #D99B26;
+  color: #0B0C0F;
+}
+
+.page-public.page-landing .lp-plan-button-solid:hover,
+.page-public.page-landing .lp-plan-button-outline:hover {
+  background: #E5A935;
+  color: #0B0C0F;
+}
+
+.page-public.page-landing .lp-faq-section {
+  padding: 18px 18px 26px;
+}
+
+.page-public.page-landing .lp-faq-section .lp-section-heading {
+  padding: 0;
+}
+
+.page-public.page-landing .lp-faq-list {
+  display: grid;
+  gap: 8px;
+}
+
+.page-public.page-landing .lp-faq-list details {
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 10px;
+  background: #14171D;
+}
+
+.page-public.page-landing .lp-faq-list summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 10px 38px 10px 12px;
+  color: #F5F6F8;
+  font-size: .76rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  position: relative;
+  background: #14171D;
+}
+
+.page-public.page-landing .lp-faq-list summary::-webkit-details-marker {
+  display: none;
+}
+
+.page-public.page-landing .lp-faq-list summary::after {
+  content: "+";
+  position: absolute;
+  right: 14px;
+  color: #D99B26;
+  font-size: 1rem;
+}
+
+.page-public.page-landing .lp-faq-list details[open] summary::after {
+  content: "−";
+}
+
+.page-public.page-landing .lp-faq-list details p {
+  margin: 0;
+  padding: 0 12px 12px;
+  color: #AEB1BA;
+  font-size: .72rem;
+  line-height: 1.45;
+}
+
+@media (min-width: 768px) {
+  .page-public.page-landing .lp-hero-content {
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+
+  .page-public.page-landing .lp-product-card {
+    flex-basis: 360px;
+  }
+
+  .page-public.page-landing .lp-plans-section,
+  .page-public.page-landing .lp-faq-section {
+    max-width: 1120px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 359px) {
+  .page-public.page-landing .lp-hero-seals {
+    gap: 4px;
+    font-size: .62rem;
+  }
+
+  .page-public.page-landing .lp-plan-card {
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+
+  .page-public.page-landing .lp-plan-price {
+    font-size: 1.12rem;
+  }
+}

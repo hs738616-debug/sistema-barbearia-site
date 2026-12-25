@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" role="img" aria-label="Barbearia moderna">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#25272d"/>
+      <stop offset="1" stop-color="#111318"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34363c"/>
+      <stop offset="1" stop-color="#16181d"/>
+    </linearGradient>
+  </defs>
+  <rect width="1400" height="900" fill="url(#wall)"/>
+  <path d="M0 650 L1400 560 L1400 900 L0 900 Z" fill="url(#floor)"/>
+  <rect x="130" y="110" width="330" height="430" rx="8" fill="#0b0c0f" stroke="#4a4d55" stroke-width="16"/>
+  <rect x="165" y="145" width="260" height="360" fill="#20242b"/>
+  <rect x="520" y="190" width="360" height="20" rx="10" fill="#d99b26" opacity=".85"/>
+  <rect x="560" y="230" width="280" height="300" rx="12" fill="#14171d" stroke="#555860" stroke-width="10"/>
+  <circle cx="700" cy="330" r="92" fill="#252932" stroke="#777b84" stroke-width="12"/>
+  <path d="M610 330 Q700 225 790 330" fill="none" stroke="#d99b26" stroke-width="14"/>
+  <rect x="990" y="140" width="250" height="390" rx="18" fill="#14171d" stroke="#555860" stroke-width="12"/>
+  <rect x="1025" y="175" width="180" height="230" rx="8" fill="#22252c"/>
+  <path d="M1060 455 H1170" stroke="#d99b26" stroke-width="18" stroke-linecap="round"/>
+  <ellipse cx="700" cy="720" rx="260" ry="45" fill="#090a0c" opacity=".7"/>
+</svg>

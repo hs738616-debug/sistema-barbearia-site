@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <meta name="description" content="Sistema completo de agendamento online para barbearias. Agenda cheia 24h, lembretes no WhatsApp, fidelidade digital e comissões automáticas. Comece com 7 dias grátis." />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta name="description" content="AgendAI: agenda online 24h para barbearias, com link na bio do Instagram e WhatsApp." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="AgendAI para Barbearias — Teste 7 Dias Grátis" />
-  <meta property="og:description" content="Agenda cheia 24h, menos faltas e comissões no automático. Comece hoje com 7 dias grátis, sem compromisso." />
-  <title>AgendAI para Barbearias — Planos e Teste Grátis de 7 Dias</title>
-  <meta name="theme-color" content="#0f0f11" />
+  <meta property="og:description" content="Agenda online 24h para sua barbearia. Teste 7 dias grátis." />
+  <title>AgendAI para Barbearias — Agenda 24h</title>
+  <meta name="theme-color" content="#0B0C0F" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -18,7 +18,7 @@
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body class="page-public page-landing">
@@ -27,283 +27,141 @@
     <div id="aviso-master-timeout" class="hidden" role="alert" style="margin:12px 16px; padding:12px; border:1px solid #c89b3c; background:#17171a; color:#f5f2eb;">
       Sua sessão Master foi encerrada após 30 minutos sem interação. Faça login novamente para continuar.
     </div>
+
     <main>
-      <section class="lp-hero lp-hero-resumo" aria-labelledby="lp-hero-titulo">
-        <div class="lp-hero-grid">
-          <div class="lp-hero-copy">
-            <p class="lp-kicker">Sistema de agenda para barbearias</p>
-            <h1 id="lp-hero-titulo">Pare de perder clientes no WhatsApp enquanto está cortando cabelo. Seu link próprio de agendamento 24h por dia.</h1>
-            <p class="lp-hero-sub">
-              <strong>7 dias grátis, sem cartão de crédito.</strong> Seus clientes agendam sozinhos pelo celular, mesmo quando você está ocupado.
-            </p>
-            <div class="lp-hero-cta-row">
-              <a class="btn lp-hero-cta" href="./cadastro.html?plano=premium">
-                Começar 7 dias grátis
-              </a>
-              <a class="lp-link-inline lp-demo-link" href="./index.html?b=marcos">
-                Ver exemplo ao vivo
-              </a>
-            </div>
-            <div class="lp-trust-line" aria-label="Garantias do teste grátis">
-              <span>Sem cartão</span>
-              <span aria-hidden="true">·</span>
-              <span>Sem compromisso</span>
-              <span aria-hidden="true">·</span>
-              <span>Link próprio</span>
-            </div>
-            <p class="lp-no-app-note"><strong>Para o cliente:</strong> não precisa baixar aplicativo. O link da bio do Instagram ou do WhatsApp abre a agenda direto no navegador.</p>
+      <section class="lp-hero lp-hero-photographic" aria-labelledby="lp-hero-titulo">
+        <img
+          class="lp-hero-image"
+          src="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&amp;fit=crop&amp;w=1400&amp;q=85"
+          alt=""
+          aria-hidden="true"
+          onerror="this.onerror=null;this.src='./assets/barbearia-fallback.svg';"
+        />
+        <div class="lp-hero-content">
+          <h1 id="lp-hero-titulo">Agenda 24h<br />sem perder cortes.</h1>
+          <p>Seu link na bio do Instagram e WhatsApp. Sem baixar aplicativo.</p>
+          <a class="lp-primary-cta" href="./cadastro.html?plano=premium">Começar 7 dias grátis</a>
+          <a class="lp-secondary-cta" href="./index.html?b=marcos">Ver exemplo ao vivo →</a>
+          <div class="lp-hero-seals" aria-label="Benefícios do teste" id="como-funciona">
+            <span>✨ 7 dias grátis</span>
+            <i aria-hidden="true">•</i>
+            <span>⚡ PIX</span>
+            <i aria-hidden="true">•</i>
+            <span>💎 Sem fidelidade</span>
           </div>
-
-          <aside class="lp-hero-preview" aria-label="Prévia da agenda da barbearia">
-            <div class="lp-preview-card">
-              <div class="lp-preview-head">
-                <div>
-                  <span class="lp-preview-eyebrow">Agendamentos chegando</span>
-                  <strong>Agenda do dia</strong>
-                </div>
-                <span class="lp-preview-link">24h online</span>
-              </div>
-              <div class="lp-preview-metrics">
-                <div class="lp-preview-metric">
-                  <span>Próximo horário</span>
-                  <strong>14:30</strong>
-                </div>
-                <div class="lp-preview-metric">
-                  <span>Status</span>
-                  <strong>Confirmado</strong>
-                </div>
-              </div>
-              <ul class="lp-preview-list">
-                <li>
-                  <div>
-                    <strong>Corte Degradê + Barba</strong>
-                    <span>Cliente · WhatsApp confirmado</span>
-                  </div>
-                  <strong>14:30</strong>
-                </li>
-              </ul>
-            </div>
-          </aside>
         </div>
       </section>
 
-      <!-- Comparação de planos -->
-      <section class="lp-section lp-plans-section" id="secao-planos" aria-labelledby="titulo-planos">
-        <div class="lp-section-head">
-          <p class="lp-kicker">Escolha seu plano · 7 dias grátis</p>
-          <h2 id="titulo-planos">Básico ou Premium: compare o que sua barbearia precisa</h2>
-          <p class="lp-section-sub">Os dois planos começam grátis por 7 dias, sem cartão de crédito.</p>
+      <section class="lp-product-section" id="beneficios" aria-labelledby="lp-product-title">
+        <div class="lp-section-heading">
+          <p>PRODUTO</p>
+          <h2 id="lp-product-title">Como funciona na prática</h2>
         </div>
 
-        <div class="planos-grid lp-planos-grid">
-          <!-- Plano Básico -->
-          <article class="plano-card lp-plano-card" id="card-plano-basico" data-plano="basico">
-            <div class="plano-card-header">
-              <div class="lp-plano-meta-line">
-                <span class="lp-plano-eyebrow" id="nome-card-basico">Plano Básico</span>
-                <span aria-hidden="true">·</span>
-                <span class="lp-trial-inline">7 dias grátis</span>
-              </div>
-              <h3>Para começar rápido</h3>
-              <div class="plano-preco-linha">
-                <strong id="preco-card-basico">R$ 59,90</strong>
-                <span>/mês após 7 dias</span>
+        <div class="lp-product-carousel">
+          <article class="lp-product-card">
+            <div class="lp-product-visual lp-vitrine">
+              <div class="lp-phone">
+                <div class="lp-phone-top"></div>
+                <div class="lp-phone-service">
+                  <span>Corte fade</span>
+                  <strong>30 min</strong>
+                </div>
+                <div class="lp-phone-slots"><i></i><i></i><i></i></div>
               </div>
             </div>
+            <div class="lp-product-copy">
+              <h3>1. Vitrine do Cliente</h3>
+              <p>Escolhe serviço e horário em 30s</p>
+            </div>
+          </article>
 
-            <ul class="plano-beneficios">
-              <li>Agenda online 24h com link exclusivo</li>
-              <li>Até 2 barbeiros na equipe</li>
-              <li>Serviços, preços e horários</li>
-              <li>Histórico e WhatsApp automático</li>
-              <li class="plano-beneficios-extra">Cartão Fidelidade digital integrado</li>
-              <li class="plano-beneficios-extra">Painel administrativo no celular</li>
+          <article class="lp-product-card">
+            <div class="lp-product-visual lp-agenda">
+              <div class="lp-agenda-board">
+                <div class="lp-agenda-head"><b>Agenda</b><span>Hoje</span></div>
+                <div class="lp-agenda-row"><time>09:30</time><strong>Corte</strong><i>Marco</i></div>
+                <div class="lp-agenda-row"><time>11:00</time><strong>Barba</strong><i>Leo</i></div>
+                <div class="lp-agenda-row"><time>14:30</time><strong>Corte + barba</strong><i>Marco</i></div>
+              </div>
+            </div>
+            <div class="lp-product-copy">
+              <h3>2. Agenda ao Vivo</h3>
+              <p>Horários organizados por barbeiro</p>
+            </div>
+          </article>
+
+          <article class="lp-product-card">
+            <div class="lp-product-visual lp-whatsapp">
+              <div class="lp-chat">
+                <div class="lp-chat-head"><span>AgendAI</span><i></i></div>
+                <div class="lp-chat-bubble">Seu horário às 14:30 está confirmado. Te esperamos!</div>
+                <time>agora</time>
+              </div>
+            </div>
+            <div class="lp-product-copy">
+              <h3>3. WhatsApp Automático</h3>
+              <p>Lembrete enviado na hora</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="lp-plans-section" id="secao-planos" aria-labelledby="titulo-planos">
+        <div class="lp-section-heading">
+          <p>PLANOS SIMPLES</p>
+          <h2 id="titulo-planos">Escolha o ideal para você</h2>
+        </div>
+
+        <div class="lp-plans-grid">
+          <article class="lp-plan-card">
+            <h3>Plano Básico</h3>
+            <div class="lp-plan-price">R$ 49,90<span>/mês</span></div>
+            <p class="lp-plan-trial">Após 7 dias grátis</p>
+            <ul>
+              <li>Agenda online 24h</li>
+              <li>Até 2 barbeiros</li>
+              <li>Link na bio</li>
             </ul>
-
-            <button
-              type="button"
-              class="btn-toggle-recursos"
-              id="btn-toggle-recursos-basico"
-              data-target-card="card-plano-basico"
-              aria-expanded="false"
-            >
-              Ver todos os recursos do Básico
-            </button>
-
-            <a class="btn btn-sec" id="btn-escolher-plano-basico" href="./cadastro.html?plano=basico">
-              Testar 7 dias no Básico
-            </a>
+            <a class="lp-plan-button lp-plan-button-outline" href="./cadastro.html?plano=basico">Testar Básico</a>
           </article>
 
-          <!-- Plano Premium -->
-          <article class="plano-card plano-card-destaque selecionado lp-plano-card" id="card-plano-premium" data-plano="premium">
-            <div class="plano-ribbon">Mais Escolhido</div>
-            <div class="plano-card-header">
-              <div class="lp-plano-meta-line">
-                <span class="lp-plano-eyebrow lp-plano-eyebrow-premium" id="nome-card-premium">Plano Premium</span>
-                <span aria-hidden="true">·</span>
-                <span class="lp-trial-inline">7 dias grátis</span>
-              </div>
-              <h3>Gestão completa e ilimitada</h3>
-              <div class="plano-preco-linha">
-                <strong id="preco-card-premium">R$ 89,90</strong>
-                <span>/mês após 7 dias</span>
-              </div>
-            </div>
-
-            <ul class="plano-beneficios">
-              <li><strong>Tudo do Básico</strong> + equipe ilimitada</li>
-              <li>Comissões e lucro líquido automáticos</li>
-              <li>Reativação no WhatsApp + Encaixe</li>
-              <li>Escala e pausa individual por barbeiro</li>
-              <li class="plano-beneficios-extra">Destaque no Diretório Público</li>
-              <li class="plano-beneficios-extra">Logo, Google Maps e Instagram</li>
-              <li class="plano-beneficios-extra">Exportação <code>.ics</code> e alertas</li>
+          <article class="lp-plan-card lp-plan-card-premium">
+            <div class="lp-plan-ribbon">MAIS ESCOLHIDO</div>
+            <h3>Plano Premium</h3>
+            <div class="lp-plan-price">R$ 89,90<span>/mês</span></div>
+            <p class="lp-plan-trial">Após 7 dias grátis</p>
+            <ul>
+              <li>Barbeiros ilimitados</li>
+              <li>Comissões &amp; finanças</li>
+              <li>WhatsApp automático</li>
             </ul>
-
-            <button
-              type="button"
-              class="btn-toggle-recursos"
-              id="btn-toggle-recursos-premium"
-              data-target-card="card-plano-premium"
-              aria-expanded="false"
-            >
-              Ver todos os recursos do Premium
-            </button>
-
-            <a class="btn" id="btn-escolher-plano-premium" href="./cadastro.html?plano=premium">
-              Testar 7 dias no Premium
-            </a>
+            <a class="lp-plan-button lp-plan-button-solid" href="./cadastro.html?plano=premium">Testar Premium</a>
           </article>
         </div>
       </section>
 
-      <!-- O que sua barbearia ganha (2 pares na horizontal) -->
-      <section class="lp-section" id="beneficios" aria-labelledby="titulo-beneficios">
-        <div class="lp-section-head">
-          <p class="lp-kicker">Tudo no celular, sem planilhas</p>
-          <h2 id="titulo-beneficios">O que sua barbearia ganha desde o primeiro dia</h2>
+      <section class="lp-faq-section" aria-labelledby="titulo-faq">
+        <div class="lp-section-heading">
+          <p>DÚVIDAS</p>
+          <h2 id="titulo-faq">Perguntas rápidas</h2>
         </div>
-
-        <div class="lp-benefits-grid">
-          <article class="lp-benefit-card">
-            <span class="lp-step-num">01</span>
-            <h3>Agenda online 24h com link exclusivo</h3>
-            <p>Link próprio para Instagram e WhatsApp com serviços, preços e horários livres em tempo real.</p>
-          </article>
-
-          <article class="lp-benefit-card">
-            <span class="lp-step-num">02</span>
-            <h3>Lembretes e reativação</h3>
-            <p>Confirmação imediata no WhatsApp e disparo rápido para clientes que não voltam há semanas.</p>
-          </article>
-
-          <article class="lp-benefit-card">
-            <span class="lp-step-num">03</span>
-            <h3>Cartão Fidelidade digital</h3>
-            <p>Contagem automática de atendimentos concluídos para incentivar o retorno sem papel.</p>
-          </article>
-
-          <article class="lp-benefit-card">
-            <span class="lp-step-num">04</span>
-            <h3>Comissões e lucro líquido</h3>
-            <p>Cálculo automático por barbeiro, faturamento bruto, despesas e lucro real do período.</p>
-          </article>
-        </div>
-      </section>
-
-      <!-- Formas de Pagamento e Como Funciona o Teste Grátis -->
-      <section class="lp-section" id="como-funciona" aria-labelledby="titulo-como-funciona">
-        <div class="lp-section-head">
-          <p class="lp-kicker">Transparência total</p>
-          <h2 id="titulo-como-funciona">Formas de pagamento e como funciona o teste grátis</h2>
-        </div>
-
-        <div class="lp-steps-grid">
-          <article class="lp-step-card">
-            <span class="lp-step-num">01</span>
-            <h3>Teste completo por 7 dias sem pagar nada</h3>
-            <p>Você cria sua conta em minutos e libera na hora o link da sua barbearia e o painel de gestão. Nenhuma cobrança é feita na ativação.</p>
-          </article>
-
-          <article class="lp-step-card">
-            <span class="lp-step-num">02</span>
-            <h3>Mensalidade simples via PIX após os 7 dias</h3>
-            <p>Quando decidir continuar, gere um QR Code instantâneo ou PIX Copia e Cola direto dentro do painel. O pagamento via Mercado Pago libera automaticamente em segundos.</p>
-          </article>
-
-          <article class="lp-step-card">
-            <span class="lp-step-num">03</span>
-            <h3>Sem contrato de fidelidade</h3>
-            <p>Troque entre Plano Básico e Plano Premium ou cancele quando quiser, sem multa e sem burocracia.</p>
-          </article>
-        </div>
-      </section>
-
-      <!-- Perguntas Frequentes (Acordeão compacto) -->
-      <section class="lp-section" id="faq" aria-labelledby="titulo-faq">
-        <div class="lp-section-head">
-          <p class="lp-kicker">Dúvidas frequentes</p>
-          <h2 id="titulo-faq">Perguntas rápidas antes de começar</h2>
-        </div>
-
-        <div class="lp-faq-list" id="faq-lista">
-          <article class="lp-faq-item">
-            <button type="button" class="lp-faq-trigger" aria-expanded="false">
-              <span>Preciso cadastrar cartão para testar 7 dias?</span>
-              <span class="lp-faq-icon" aria-hidden="true">+</span>
-            </button>
-            <div class="lp-faq-panel" hidden>
-              <p>Não. O teste de 7 dias é liberado logo após validar seu cadastro, sem exigir cartão de crédito e sem cobrança automática ao final do período.</p>
-            </div>
-          </article>
-
-          <article class="lp-faq-item">
-            <button type="button" class="lp-faq-trigger" aria-expanded="false">
-              <span>Funciona se eu trabalhar sozinho ou com mais barbeiros?</span>
-              <span class="lp-faq-icon" aria-hidden="true">+</span>
-            </button>
-            <div class="lp-faq-panel" hidden>
-              <p>Sim. Funciona para barbeiro sozinho e para equipes maiores. O Plano Básico permite até 2 barbeiros e o Premium oferece equipe ilimitada.</p>
-            </div>
-          </article>
-
-          <article class="lp-faq-item">
-            <button type="button" class="lp-faq-trigger" aria-expanded="false">
-              <span>Como recebo os agendamentos?</span>
-              <span class="lp-faq-icon" aria-hidden="true">+</span>
-            </button>
-            <div class="lp-faq-panel" hidden>
-              <p>Direto no painel da barbearia, com confirmação e notificações disponíveis pelo WhatsApp conforme a configuração da conta.</p>
-            </div>
-          </article>
-
-          <article class="lp-faq-item">
-            <button type="button" class="lp-faq-trigger" aria-expanded="false">
-              <span>Meu cliente precisa baixar algum aplicativo?</span>
-              <span class="lp-faq-icon" aria-hidden="true">+</span>
-            </button>
-            <div class="lp-faq-panel" hidden>
-              <p>Não. Ele abre seu link da bio do Instagram ou do WhatsApp e faz o agendamento direto no navegador, pelo celular ou computador.</p>
-            </div>
-          </article>
+        <div class="lp-faq-list">
+          <details>
+            <summary>Preciso cadastrar cartão para testar 7 dias?</summary>
+            <p>Não. O teste não exige cartão de crédito.</p>
+          </details>
+          <details>
+            <summary>Funciona sozinho ou com vários barbeiros?</summary>
+            <p>Sim. Funciona para profissional sozinho e para equipes.</p>
+          </details>
+          <details>
+            <summary>Como recebo os agendamentos?</summary>
+            <p>Direto no painel, com confirmação e WhatsApp disponível conforme sua configuração.</p>
+          </details>
         </div>
       </section>
     </main>
-
-    <!-- Rodapé limpo -->
-    <footer class="lp-footer">
-      <div class="lp-footer-brand">
-        <strong>AgendAI</strong>
-        <span>Agendamento online e gestão para barbearias</span>
-      </div>
-      <nav class="lp-footer-links" aria-label="Links do rodapé">
-        <a href="./planos.html">Planos</a>
-        <a href="./index.html">Marcação de Horários</a>
-        <a href="./cadastro.html#acesso">Cadastro / Acesso</a>
-        <a href="./privacidade.html">Política de Privacidade</a>
-      </nav>
-    </footer>
   </div>
 
   <script src="./js/app-shell.js"></script>
