@@ -643,7 +643,7 @@
 
       let ocupados;
       try {
-        ocupados = await buscarHorariosOcupados(lojaAtual.id, dataStr, barbeiroId, duracao);
+        ocupados = await buscarHorariosOcupados(lojaAtual.id, dataStr, barbeiroId, duracao, lojaAtual.slug);
       } catch (e) {
         console.warn("Falha ao consultar horários ocupados:", e);
         return mensagemNaGrade("Não foi possível verificar a disponibilidade agora. Tente novamente em instantes.");
@@ -816,7 +816,7 @@
     }
 
     try {
-      const resHist = await buscarHistoricoClientePublico(lojaAtual.id, telLimpo);
+      const resHist = await buscarHistoricoClientePublico(lojaAtual.id, telLimpo, lojaAtual.slug);
       const cli = resHist?.cliente || null;
       const historico = Array.isArray(resHist?.historico) ? resHist.historico : [];
       historicoClienteCache = historico;
@@ -1148,7 +1148,7 @@
       const barbeiroEscolhidoId = $("barbeiro-agendamento")?.value || null;
       const duracaoEscolhida = duracaoServicoSelecionado();
 
-      const ocupados = await buscarHorariosOcupados(lojaAtual.id, dataEscolhida, barbeiroEscolhidoId, duracaoEscolhida);
+      const ocupados = await buscarHorariosOcupados(lojaAtual.id, dataEscolhida, barbeiroEscolhidoId, duracaoEscolhida, lojaAtual.slug);
       if (ocupados.has(horaEscolhida)) {
         mostrarStatus("Que pena! Outro cliente acabou de reservar esse horário. Escolha outro horário livre.", "err");
         await carregarTabelaHorarios(true);

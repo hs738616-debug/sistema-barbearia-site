@@ -897,13 +897,30 @@
   function listarAgendamentos(lojaId, dataIso = null) {
     let q = db.from("agendamentos").select("*").or(`loja_id.eq.${lojaId},barbearia_id.eq.${lojaId}`);
     if (dataIso) q = q.gte("data", dataIso).lt("data", diaSeguinte(dataIso));
-    return q.order("criado_em", { ascending: false });
+    return q;
   }
 
-  async function buscarHorariosOcupados(lojaId, dataIso, barbeiroId = null, duracaoMinutos = 30) {
+  async function buscarHorariosOcupados(lojaId, dataIso, barbeiroId = null, duracaoMinutos = 30, barbeariaSlug = "") {
     if (!window.db || !lojaId || !dataIso) return new Set();
 
     try {
+      if (barbeariaSlug) {
+        const rpcPublica = await db.rpc("horarios_ocupados", {
+          p_barbearia_slug: barbeariaSlug,
+          p_data: dataIso
+        });
+        if (!rpcPublica.error && Array.isArray(rpcPublica.data)) {
+          const set = new Set();
+          rpcPublica.data.forEach((item) => {
+            if (barbeiroId && item.barbeiro_id && String(item.barbeiro_id) !== String(barbeiroId)) return;
+            if (barbeiroId && item.profissional_id && String(item.profissional_id) !== String(barbeiroId)) return;
+            const hr = String(item.hora || item.hora_inicio || "").slice(0, 5);
+            if (hr) set.add(hr);
+          });
+          return set;
+        }
+      }
+
       let rpcRes = await db.rpc("listar_horarios_ocupados_publico", {
         p_barbearia_id: lojaId,
         p_data: dataIso,
@@ -936,9 +953,22 @@
     return ocupados;
   }
 
-  async function buscarHistoricoClientePublico(lojaId, telefone) {
+  async function buscarHistoricoClientePublico(lojaId, telefone, barbeariaSlug = "") {
     if (!window.db || !lojaId) return { cliente: null, historico: [] };
     try {
+      if (barbeariaSlug) {
+        const rpcPublica = await db.rpc("historico_cliente", {
+          p_barbearia_slug: barbeariaSlug,
+          p_telefone: String(telefone || "")
+        });
+        if (!rpcPublica.error && Array.isArray(rpcPublica.data)) {
+          return {
+            cliente: null,
+            historico: rpcPublica.data
+          };
+        }
+      }
+
       const { data, error } = await db.rpc("buscar_historico_cliente_publico", {
         p_barbearia_id: lojaId,
         p_telefone: String(telefone || "")
