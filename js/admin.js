@@ -920,6 +920,198 @@
     URL.revokeObjectURL(url);
   }
 
+  function erroColunaTenantAusente(err) {
+    const texto = `${err?.message || ""} ${err?.details || ""} ${err?.hint || ""}`;
+    return err?.code === "42703" || /column .*barbearia_slug|barbearia_slug.*does not exist|PGRST204/i.test(texto);
+  }
+
+  async function buscarDadosExportacaoTenant() {
+    const slug = String(barbeariaAtual?.slug || "").trim();
+    const lojaId = String(barbeariaAtual?.id || "").trim();
+    const db = obterClienteSupabase();
+
+    let clientes = [];
+    let agendamentos = [];
+
+    if (db && slug) {
+      try {
+        let res = await db.from("clientes_barbearia").select("*").eq("barbearia_slug", slug);
+        if (res.error && erroColunaTenantAusente(res.error)) {
+          res = lojaId
+            ? await db.from("clientes_barbearia").select("*").eq("loja_id", lojaId)
+            : { data: [], error: new Error("Barbearia sem identificador.") };
+        }
+        if (res.error) throw res.error;
+        clientes = Array.isArray(res.data) ? res.data : [];
+      } catch (err) {
+        if (!erroColunaTenantAusente(err)) throw err;
+        clientes = (clientesLista || []).filter((c) => {
+          if (c.barbearia_slug) return String(c.barbearia_slug) === slug;
+          if (c.barbearia_slug === null && lojaId) return String(c.loja_id || "") === lojaId;
+          return lojaId ? String(c.loja_id || "") === lojaId : false;
+        });
+      }
+
+      try {
+        let res = await db.from("agendamentos").select("*").eq("barbearia_slug", slug);
+        if (res.error && erroColunaTenantAusente(res.error)) {
+          res = lojaId
+            ? await db.from("agendamentos").select("*").or(`loja_id.eq.${lojaId},barbearia_id.eq.${lojaId}`)
+            : { data: [], error: new Error("Barbearia sem identificador.") };
+        }
+        if (res.error) throw res.error;
+        agendamentos = Array.isArray(res.data) ? res.data : [];
+      } catch (err) {
+        if (!erroColunaTenantAusente(err)) throw err;
+        agendamentos = (agendamentosLista || []).filter((ag) => {
+          if (ag.barbearia_slug) return String(ag.barbearia_slug) === slug;
+          if (ag.loja_id != null) return String(ag.loja_id) === lojaId;
+          if (ag.barbearia_id != null) return String(ag.barbearia_id) === lojaId;
+          return false;
+        });
+      }
+    } else {
+      clientes = clientesLista || [];
+      agendamentos = agendamentosLista || [];
+    }
+
+    clientes = clientes.filter((c) => {
+      if (c.barbearia_slug != null) return String(c.barbearia_slug) === slug;
+      if (c.loja_id != null) return String(c.loja_id) === lojaId;
+      return true;
+    });
+    agendamentos = agendamentos.filter((ag) => {
+      if (ag.barbearia_slug != null) return String(ag.barbearia_slug) === slug;
+      if (ag.loja_id != null) return String(ag.loja_id) === lojaId;
+      if (ag.barbearia_id != null) return String(ag.barbearia_id) === lojaId;
+      return true;
+    });
+
+    return { clientes, agendamentos };
+  }
+
+  function csvValor(valor) {
+    return `"${String(valor ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
+  }
+
+  function baixarCsv(nomeArquivo, linhas) {
+    const blob = new Blob(["\uFEFF" + linhas.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = nomeArquivo;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  function montarResumoClientes(clientes, agendamentos) {
+    const mapa = new Map();
+
+    const adicionarCliente = (nome, telefone) => {
+      const telLimpo = limparTelefone(telefone);
+      if (!telLimpo) return null;
+      if (!mapa.has(telLimpo)) {
+        mapa.set(telLimpo, { nome: nome || "Cliente", telefone: telefone || telLimpo, total: 0, ultimo: "" });
+      } else if (mapa.get(telLimpo).nome === "Cliente" && nome) {
+        mapa.get(telLimpo).nome = nome;
+      }
+      return mapa.get(telLimpo);
+    };
+
+    (clientes || []).forEach((cliente) => {
+      const telefone = cliente.telefone_limpo || cliente.telefone || cliente.whatsapp || "";
+      adicionarCliente(cliente.nome || cliente.cliente_nome, telefone);
+    });
+
+    (agendamentos || []).forEach((ag) => {
+      const telefone = agTelefone(ag);
+      const item = adicionarCliente(agNome(ag), telefone);
+      if (!item) return;
+      item.total += 1;
+      const data = agData(ag);
+      const hora = agHora(ag);
+      const candidato = `${data}${hora ? ` ${hora}` : ""}`;
+      if (data && (!item.ultimo || `${item.ultimo}` < candidato)) item.ultimo = candidato;
+    });
+
+    return Array.from(mapa.values()).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }
+
+  async function exportarClientesCsv() {
+    const slug = String(barbeariaAtual?.slug || "").trim();
+    if (!slug) return aviso.erro("Nenhuma barbearia autenticada selecionada.");
+    const btn = $("btn-exportar-clientes-csv");
+    if (btn) btn.disabled = true;
+    try {
+      const dados = await buscarDadosExportacaoTenant();
+      const linhas = [
+        ["Nome", "Telefone/WhatsApp", "Total de Agendamentos", "Ultimo Agendamento"].map((v) => csvValor(v)).join(";")
+      ];
+      montarResumoClientes(dados.clientes, dados.agendamentos).forEach((cliente) => {
+        linhas.push([
+          cliente.nome,
+          cliente.telefone,
+          cliente.total,
+          cliente.ultimo || "-"
+        ].map(csvValor).join(";"));
+      });
+      baixarCsv(`clientes-${slug}-${obterTempoBrasilia().isoDate}.csv`, linhas);
+    } catch (err) {
+      aviso.erro(`Não foi possível exportar clientes: ${err?.message || "tente novamente."}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function exportarTudoCsv() {
+    const slug = String(barbeariaAtual?.slug || "").trim();
+    if (!slug) return aviso.erro("Nenhuma barbearia autenticada selecionada.");
+    const btn = $("btn-exportar-tudo-csv");
+    if (btn) btn.disabled = true;
+    try {
+      const dados = await buscarDadosExportacaoTenant();
+      const linhas = [
+        ["Tipo", "Nome", "Telefone/WhatsApp", "Total de Agendamentos", "Ultimo Agendamento", "Data", "Hora", "Servico", "Status"].map(csvValor).join(";")
+      ];
+
+      montarResumoClientes(dados.clientes, dados.agendamentos).forEach((cliente) => {
+        linhas.push([
+          "Cliente",
+          cliente.nome,
+          cliente.telefone,
+          cliente.total,
+          cliente.ultimo || "-",
+          "",
+          "",
+          "",
+          ""
+        ].map(csvValor).join(";"));
+      });
+
+      dados.agendamentos.forEach((ag) => {
+        linhas.push([
+          "Agendamento",
+          agNome(ag),
+          agTelefone(ag),
+          "",
+          "",
+          agData(ag),
+          agHora(ag),
+          agServico(ag),
+          normalizarStatus(ag.status)
+        ].map(csvValor).join(";"));
+      });
+
+      baixarCsv(`clientes-agendamentos-${slug}-${obterTempoBrasilia().isoDate}.csv`, linhas);
+    } catch (err) {
+      aviso.erro(`Não foi possível exportar os dados: ${err?.message || "tente novamente."}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function calcularValoresDesconto(valorServico, tipo, entrada) {
     const base = Math.max(0, Number(valorServico || 0));
     const qtd = Math.max(0, Number(entrada || 0));
@@ -2585,7 +2777,20 @@
   $("filtro-periodo-relatorio")?.addEventListener("change", atualizarRelatoriosEComissoes);
   $("filtro-barbeiro-relatorio")?.addEventListener("change", atualizarRelatoriosEComissoes);
   $("btn-exportar-relatorio")?.addEventListener("click", exportarRelatorioCsv);
+  $("btn-exportar-clientes-csv")?.addEventListener("click", exportarClientesCsv);
+  $("btn-exportar-tudo-csv")?.addEventListener("click", exportarTudoCsv);
   $("btn-imprimir-relatorio")?.addEventListener("click", () => window.print());
+
+  $("btn-compartilhar-whatsapp")?.addEventListener("click", () => {
+    const linkAgendamento = $("link-agendamento");
+    const url = barbeariaAtual?.slug
+      ? linkPagina("index.html", barbeariaAtual.slug, true)
+      : (linkAgendamento?.href || "");
+    if (!url) return aviso.erro("Link público da barbearia indisponível.");
+    const mensagem = `Olá! Agende seu horário online na ${barbeariaAtual?.nome || "nossa barbearia"} de forma rápida pelo link: ${url}`;
+    const popup = window.open(`https://wa.me/?text=${encodeURIComponent(mensagem)}`, "_blank", "noopener,noreferrer");
+    if (popup) popup.opener = null;
+  });
 
   $("form-novo-barbeiro")?.addEventListener("submit", adicionarBarbeiro);
   $("btn-fechar-barbeiro")?.addEventListener("click", fecharModalBarbeiro);

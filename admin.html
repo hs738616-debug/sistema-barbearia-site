@@ -105,6 +105,13 @@
             <button class="btn" type="button" id="btn-recarregar-admin">Recarregar Dados</button>
           </div>
         </div>
+        <div class="admin-share-card" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; padding:12px; border:1px solid var(--border); border-radius:12px; background:var(--bg-surface);">
+          <div style="min-width:0; flex:1;">
+            <strong>Divulgue sua barbearia</strong>
+            <div class="muted">Envie o link exclusivo para seus clientes agendarem online.</div>
+          </div>
+          <button class="btn btn-whats btn-sm" type="button" id="btn-compartilhar-whatsapp">Compartilhar no WhatsApp</button>
+        </div>
         <div id="aviso-assinatura" class="bloqueio-box hidden">
           <strong id="titulo-aviso-assinatura">Teste Grátis Expirado / Assinatura Pendente:</strong>
           <p class="muted" id="texto-aviso-assinatura" style="margin-top:6px;">
@@ -660,6 +667,11 @@
                   <div id="texto-clientes-sumidos" class="muted"></div>
                 </div>
                 <button type="button" class="btn btn-sec btn-sm" id="btn-ver-clientes-sumidos">Ver sumidos (+30d)</button>
+              </div>
+
+              <div class="row-acoes" style="margin-bottom:12px;">
+                <button type="button" class="btn btn-sec btn-sm" id="btn-exportar-clientes-csv">Exportar Clientes (CSV)</button>
+                <button type="button" class="btn btn-sec btn-sm" id="btn-exportar-tudo-csv">Exportar Tudo (CSV)</button>
               </div>
 
               <div class="grid-2" style="margin-bottom:12px;">
