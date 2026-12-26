@@ -7609,3 +7609,123 @@ body.page-panel { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !impo
   .page-public:not(.page-landing) #btn-submit { width: 100%; }
   .page-public:not(.page-landing) .app-bottom-nav { bottom: calc(8px + env(safe-area-inset-bottom)) !important; }
 }
+
+/* Correções mobile do Admin: header, estados da Agenda e primeira dobra */
+.page-admin .admin-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #FFFFFF !important;
+  border: 1px solid #FECACA !important;
+  color: #991B1B !important;
+  border-radius: 12px;
+}
+.page-admin .admin-error-banner.hidden { display: none !important; }
+.page-admin .admin-error-banner [data-feedback-message] { flex: 1; }
+.page-admin .admin-error-banner .btn { flex: 0 0 auto; }
+
+.page-admin .admin-premium-card-compact {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.page-admin .admin-premium-card-compact p { display: none; }
+.page-admin .admin-premium-card-compact .admin-premium-cta { min-height: 40px; padding: 0 14px; }
+
+.page-admin .agenda-loading-card,
+.page-admin .agenda-load-error {
+  min-height: 220px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #FFFFFF;
+  border: 1px solid #E5E0D5;
+  border-radius: 16px;
+  color: #14171A;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(20,23,26,.055);
+}
+.page-admin .agenda-loading-card strong { color: #14171A; }
+.page-admin .agenda-loading-spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #FED7AA;
+  border-top-color: #EA580C;
+  border-radius: 50%;
+  animation: agenda-spin .8s linear infinite;
+}
+.page-admin .agenda-loading-lines { width: min(280px, 70%); display: grid; gap: 8px; }
+.page-admin .agenda-loading-lines i { height: 8px; border-radius: 999px; background: #F1F0EC; }
+.page-admin .agenda-loading-lines i:last-child { width: 72%; justify-self: center; }
+@keyframes agenda-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 767px) {
+  .page-admin .management-app-topbar {
+    grid-template-columns: 42px minmax(0,1fr) 92px !important;
+  }
+  .page-admin .management-app-title {
+    display: block !important;
+    text-align: center;
+  }
+  .page-admin .management-app-title strong {
+    max-width: 100%;
+    font-size: .78rem;
+    line-height: 42px;
+  }
+  .page-admin .management-app-title span {
+    display: none !important;
+  }
+  .page-admin .management-app-title:has(#subtitulo-barbearia:not(:empty))::after {
+    content: "";
+  }
+  .page-admin .management-app-admin-status {
+    display: none !important;
+  }
+  .page-admin .management-app-header-actions { gap: 4px; }
+  .page-admin .management-app-header-actions .management-app-square { width: 42px; height: 42px; }
+
+  .page-admin .admin-premium-card-compact {
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+  }
+  .page-admin .admin-premium-card-compact .admin-premium-card-tags { gap: 5px; }
+  .page-admin .admin-premium-card-compact .admin-premium-badge { font-size: .68rem; padding: 4px 7px; }
+  .page-admin .admin-premium-card-compact .admin-trial-text { font-size: .68rem; }
+  .page-admin .admin-premium-card-compact .admin-premium-cta { min-height: 38px; padding: 0 10px; font-size: .72rem; }
+  .page-admin .admin-premium-card-compact p { display: none; }
+
+  .page-admin .admin-error-banner { align-items: flex-start; flex-direction: column; }
+  .page-admin .admin-error-banner .btn { width: 100%; }
+
+  body.page-panel.page-admin {
+    padding-bottom: calc(108px + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .page-admin .management-app-title {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .page-admin .management-app-title strong { line-height: 42px; }
+  .page-admin .management-app-title span.is-login-action {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+    margin: 0;
+    padding: 0 8px;
+    border: 1px solid #FED7AA;
+    border-radius: 999px;
+    background: #FFF7ED;
+    color: #EA580C !important;
+    font-size: .68rem;
+    font-weight: 800;
+  }
+}

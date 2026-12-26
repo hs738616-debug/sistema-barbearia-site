@@ -1965,6 +1965,14 @@
           return;
         }
         if (!silencioso) aviso.erro(res?.erro || "Erro ao carregar dados da barbearia.");
+        $("corpo-tabela-agendamentos").innerHTML = `
+          <tr><td colspan="6">
+            <div class="agenda-load-error">
+              <strong>Não foi possível carregar os agendamentos</strong>
+              <p class="muted">A consulta não foi concluída. Tente novamente.</p>
+              <button type="button" class="btn btn-sec btn-sm" data-acao="recarregar-agenda">Recarregar Dados</button>
+            </div>
+          </td></tr>`;
         return;
       }
 
@@ -1978,8 +1986,7 @@
       verificarNovosAgendamentosPendentes(silencioso);
 
       $("link-agendamento").href = linkPagina("index.html", barbeariaAtual.slug);
-      const planoAtual = rotuloPlano(planoDaLoja(barbeariaAtual));
-      $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome || "Henrique"} • ${planoAtual}`;
+      $("subtitulo-barbearia").textContent = barbeariaAtual.nome || "Barbearia";
       if (!silencioso) {
         carregarCamposHorarios();
         carregarCamposPerfil();
@@ -1997,6 +2004,14 @@
       if (!silencioso) {
         aviso.erro("Falha de rede ao carregar dados do painel. Clique em Recarregar Dados para tentar novamente.");
       }
+      $("corpo-tabela-agendamentos").innerHTML = `
+        <tr><td colspan="6">
+          <div class="agenda-load-error">
+            <strong>Não foi possível carregar os agendamentos</strong>
+            <p class="muted">Verifique sua conexão e tente novamente.</p>
+            <button type="button" class="btn btn-sec btn-sm" data-acao="recarregar-agenda">Recarregar Dados</button>
+          </div>
+        </td></tr>`;
     } finally {
       carregandoDadosAdmin = false;
       if (btnRecarregar && !silencioso) btnRecarregar.disabled = false;
@@ -2030,7 +2045,7 @@
     if (session?.user?.email) {
       emailRecuperacaoAuth = normalizarEmail(session.user.email);
     }
-    $("subtitulo-barbearia").textContent = "Redefinição de senha via e-mail de recuperação";
+    $("subtitulo-barbearia").textContent = "Recuperar senha";
     alternarVisibilidadeSecoes({ autenticado: false, trocarSenha: true, obrigatoria: false, recuperacao: true });
     setTimeout(() => $("nova-senha-barbeiro")?.focus(), 40);
   }
@@ -2118,7 +2133,7 @@
         await carregarDadosBarbeariaAtual();
         aviso.ok(`Bem-vindo ao painel da ${barbeariaAtual.nome}.`);
       } else {
-        $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • Alteração de senha provisória`;
+        $("subtitulo-barbearia").textContent = barbeariaAtual.nome || "Barbearia";
         aviso.ok("Login realizado. Defina sua nova senha abaixo.");
       }
       return;
@@ -2299,7 +2314,7 @@
             await sbClient.auth.signOut().catch(() => {});
           }
           if ($("login-email-barbeiro") && emailUser) $("login-email-barbeiro").value = emailUser;
-          $("subtitulo-barbearia").textContent = "Faça login com seu e-mail cadastrado e senha para administrar sua barbearia";
+          $("subtitulo-barbearia").textContent = "Entrar";
           alternarVisibilidadeSecoes({ autenticado: false, trocarSenha: false, obrigatoria: false, recuperacao: false });
           aviso.ok("Nova senha definida com sucesso! Faça login com sua nova senha.");
         }
@@ -2382,7 +2397,7 @@
     $("form-login-barbeiro").reset();
     $("form-alterar-senha-perfil")?.reset();
     $("form-alterar-senha-perfil")?.classList.add("hidden");
-    $("subtitulo-barbearia").textContent = "Faça login com seu e-mail cadastrado e senha para administrar sua barbearia";
+    $("subtitulo-barbearia").textContent = "Entrar";
     alternarVisibilidadeSecoes({ autenticado: false, trocarSenha: false, obrigatoria: false, recuperacao: false });
   }
 
@@ -2459,7 +2474,7 @@
       if (!precisaTrocar) {
         await carregarDadosBarbeariaAtual();
       } else {
-        $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • Alteração de senha provisória`;
+        $("subtitulo-barbearia").textContent = barbeariaAtual.nome || "Barbearia";
       }
     } catch (err) {
       console.warn("Falha ao restaurar sessão:", err);
@@ -2620,7 +2635,7 @@
       const sbClient = obterClienteSupabase();
       await sbClient?.auth?.signOut().catch(() => {});
       $("form-troca-senha-barbeiro")?.reset();
-      $("subtitulo-barbearia").textContent = "Faça login com seu e-mail cadastrado e senha para administrar sua barbearia";
+      $("subtitulo-barbearia").textContent = "Entrar";
       alternarVisibilidadeSecoes({ autenticado: false, trocarSenha: false, obrigatoria: false, recuperacao: false });
       return;
     }
@@ -2775,6 +2790,7 @@
   $("filtro-cliente-admin").addEventListener("input", renderizarTabelaClientes);
   $("filtro-status-historico").addEventListener("change", renderizarTabelaClientes);
   $("btn-recarregar-admin").addEventListener("click", () => carregarDadosBarbeariaAtual());
+  $("btn-recarregar-erro-admin")?.addEventListener("click", () => carregarDadosBarbeariaAtual());
 
   $("select-barbeiro-agendamento")?.addEventListener("change", atualizarResumoModal);
   $("tipo-desconto").addEventListener("change", atualizarResumoModal);
@@ -2796,7 +2812,9 @@
     const btn = e.target.closest("button[data-acao]");
     if (!btn) return;
     const { acao, id } = btn.dataset;
-    if (acao === "finalizar") abrirModalFinalizarAgendamento(id);
+    if (acao === "recarregar-agenda") {
+      carregarDadosBarbeariaAtual();
+    } else if (acao === "finalizar") abrirModalFinalizarAgendamento(id);
     else if (acao === "faltou") {
       if (window.confirm("Confirmar que este cliente faltou ao horário? O horário voltará a ficar disponível.")) {
         alterarStatusAgendamento(id, "faltou");

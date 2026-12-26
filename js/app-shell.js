@@ -63,6 +63,10 @@
         ? '<button class="management-app-square management-app-notification" type="button" aria-label="Notificações">🔔</button><button class="management-app-square management-app-avatar" type="button" aria-label="Perfil">H</button>'
         : '<a class="management-app-square" href="./cadastro.html#acesso" aria-label="Cadastro ou acesso">＋</a>';
 
+    const titleMarkup = type === "admin"
+      ? '<strong>Painel da Barbearia</strong><span id="subtitulo-barbearia" class="management-app-admin-status">Entrar</span>'
+      : '<strong>' + config.title + '</strong><span>' + config.subtitle + '</span>';
+
     const drawerLinks = type === "master"
       ? '<a href="./planos.html">Planos</a><a href="./index.html">Marcação de Horários</a><a href="./cadastro.html#acesso">Cadastro / Acesso</a><button class="management-app-drawer-action hidden" type="button" id="btn-voltar-master-topo">Voltar ao Master</button><button class="management-app-drawer-action" type="button" id="btn-sair-master" style="display:none;">Sair do Master</button>'
       : type === "admin"
@@ -72,7 +76,7 @@
     placeholder.innerHTML =
       '<header class="management-app-topbar">' +
         '<button class="management-app-square management-app-menu" type="button" aria-label="Abrir menu lateral" aria-expanded="false" aria-controls="management-app-drawer">☰</button>' +
-        '<div class="management-app-title"><strong>' + config.title + '</strong><span>' + config.subtitle + '</span></div>' +
+        '<div class="management-app-title">' + titleMarkup + '</div>' +
         '<div class="management-app-header-actions">' + rightAction + '</div>' +
       '</header>' +
       '<div class="management-app-backdrop" hidden></div>' +
@@ -128,6 +132,14 @@
     }
 
     if (type === "admin") {
+      const adminStatus = placeholder.querySelector("#subtitulo-barbearia");
+      if (adminStatus) {
+        const sincronizarStatusAdmin = function () {
+          adminStatus.classList.toggle("is-login-action", adminStatus.textContent.trim() === "Entrar");
+        };
+        sincronizarStatusAdmin();
+        new MutationObserver(sincronizarStatusAdmin).observe(adminStatus, { childList: true, characterData: true, subtree: true });
+      }
       nav.querySelectorAll("a").forEach(function (link) {
         link.addEventListener("click", function (event) {
           event.preventDefault();

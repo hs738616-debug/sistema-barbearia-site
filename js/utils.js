@@ -489,16 +489,24 @@
 
   /* ---------- Mensagens padrão de painel ---------- */
   function criarFeedback(idOk, idErro) {
+    function obterDestino(id) {
+      const container = $(id);
+      return container?.querySelector("[data-feedback-message]") || container;
+    }
     return {
       limpar() {
-        if ($(idOk)) $(idOk).textContent = "";
-        if ($(idErro)) $(idErro).textContent = "";
+        if ($(idOk)) obterDestino(idOk).textContent = "";
+        if ($(idErro)) obterDestino(idErro).textContent = "";
+        if ($(idOk)?.querySelector("[data-feedback-message]")) $(idOk).classList.add("hidden");
+        if ($(idErro)?.querySelector("[data-feedback-message]")) $(idErro).classList.add("hidden");
       },
       ok(msg) {
-        if ($(idOk)) $(idOk).textContent = msg;
+        if ($(idOk)) obterDestino(idOk).textContent = msg;
+        if ($(idOk)?.querySelector("[data-feedback-message]")) $(idOk).classList.toggle("hidden", !msg);
       },
       erro(msg) {
-        if ($(idErro)) $(idErro).textContent = msg;
+        if ($(idErro)) obterDestino(idErro).textContent = msg;
+        if ($(idErro)?.querySelector("[data-feedback-message]")) $(idErro).classList.toggle("hidden", !msg);
       }
     };
   }
