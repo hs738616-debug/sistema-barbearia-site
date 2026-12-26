@@ -653,46 +653,48 @@
     let authData = null;
     let userId = null;
     try {
-      const sessaoAtual = await sbClient.auth.getSession();
-      const usuarioAtual = sessaoAtual?.data?.session?.user;
-      const emailAtual = normalizarEmail(usuarioAtual?.email || "");
-
-      if (sessaoAtual?.data?.session && emailAtual === email) {
-        authData = sessaoAtual.data;
-      } else {
-        const resultadoSignUp = await sbClient.auth.signUp({
-          email,
-          password: senha,
-          options: {
-            data: {
-              barbearia_nome: nome,
-              responsavel: nomeResponsavel,
-              slug,
-              whatsapp: pendente.whatsapp,
-              plano,
-              lgpd_aceito: true
-            }
+      const resultadoSignUp = await sbClient.auth.signUp({
+        email,
+        password: senha,
+        options: {
+          data: {
+            barbearia_nome: nome,
+            responsavel: nomeResponsavel,
+            slug,
+            whatsapp: pendente.whatsapp,
+            plano,
+            lgpd_aceito: true
           }
-        });
-        const signUpError = resultadoSignUp.error;
-        authData = resultadoSignUp.data;
-
-        if (signUpError) {
-          const resultadoLogin = await sbClient.auth.signInWithPassword({ email, password: senha });
-          if (resultadoLogin.error || !resultadoLogin.data?.session) {
-            throw new Error("Não foi possível criar ou reutilizar a conta: " + signUpError.message);
-          }
-          authData = resultadoLogin.data;
-        } else {
-          contaCriadaNestaTentativa = true;
         }
+      });
+
+      authData = resultadoSignUp.data;
+      if (resultadoSignUp.error) {
+        const resultadoLogin = await sbClient.auth.signInWithPassword({ email, password: senha });
+        if (resultadoLogin.error) {
+          throw new Error("Não foi possível criar ou reutilizar a conta: " + resultadoSignUp.error.message);
+        }
+        authData = resultadoLogin.data;
+      } else if (!resultadoSignUp.data?.session) {
+        const resultadoLogin = await sbClient.auth.signInWithPassword({ email, password: senha });
+        if (resultadoLogin.error || !resultadoLogin.data?.session) {
+          throw new Error("A conta foi criada, mas o Supabase não iniciou uma sessão. Confirme o e-mail ou desative a confirmação obrigatória no Supabase.");
+        }
+        authData = resultadoLogin.data;
       }
 
-      userId = authData?.session?.user?.id || authData?.user?.id;
-      if (!authData?.session) {
-        return mostrarErro("A conta foi criada, mas o Supabase exige confirmação de e-mail. Desative a confirmação de e-mail no Supabase para permitir o acesso imediato.");
+      userId = authData?.user?.id || authData?.session?.user?.id || null;
+      if (!userId || !String(userId).trim()) {
+        throw new Error("O Supabase não retornou o ID do usuário criado.");
       }
-      if (!userId) return mostrarErro("A conta foi criada, mas o usuário autenticado não foi identificado.");
+      if (!authData?.session) {
+        throw new Error("A conta foi criada, mas não há sessão autenticada para finalizar o cadastro.");
+      }
+      contaCriadaNestaTentativa = Boolean(
+        !resultadoSignUp.error &&
+        resultadoSignUp.data?.user &&
+        (resultadoSignUp.data.user.identities?.length ?? 1) > 0
+      );
 
       const trialInicio = new Date();
       const trialFim = new Date(trialInicio);
@@ -735,24 +737,6 @@
 
       const criada = resultado.barbearia || null;
       const slugFinal = criada?.slug || slug;
-      if (criada?.id) {
-        const { error: erroVinculoTrial } = await sbClient
-          .from("barbearias")
-          .update({
-            owner_id: userId,
-            status: "trial",
-            status_assinatura: "trial",
-            status_mensalidade: "trial",
-            trial_inicio: trialInicio.toISOString(),
-            trial_fim: trialFim.toISOString(),
-            precisa_trocar_senha: false,
-            agendamento_ativo: true
-          })
-          .eq("id", criada.id);
-        if (erroVinculoTrial) {
-          throw new Error("Barbearia criada, mas não foi possível vincular o usuário e ativar o trial: " + erroVinculoTrial.message);
-        }
-      }
       salvarSessaoBarbearia({
         email,
         lojaId: criada?.id || null,
@@ -762,8 +746,8 @@
       });
       window.location.href = `./admin.html?b=${encodeURIComponent(slugFinal)}`;
     } catch (err) {
-      if (contaCriadaNestaTentativa) {
-        await sbClient.rpc("remover_conta_auth_orfa").catch(() => {});
+      if (contaCriadaNestaTentativa && userId) {
+        await sbClient.rpc("remover_cadastro_orfa", { p_owner_id: userId }).catch(() => {});
       }
       mostrarErro("Falha ao finalizar o cadastro: " + traduzirErroCadastro(err?.message || "tente novamente."));
     } finally {

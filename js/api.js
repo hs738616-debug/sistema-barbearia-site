@@ -596,6 +596,36 @@
 
   async function cadastrarBarbeariaPublica(payload) {
     if (!window.db) return { ok: false, erro: "Cliente Supabase não inicializado." };
+    if (payload.owner_id) {
+      const rpcRes = await db.rpc("criar_barbearia_cadastro", {
+        p_owner_id: payload.owner_id,
+        p_nome: payload.nome,
+        p_nome_responsavel: payload.nome_responsavel || payload.responsavel_nome || "",
+        p_slug: payload.slug,
+        p_cpf: payload.cpf || payload.cpf_responsavel || payload.cpf_cnpj || "",
+        p_telefone: payload.telefone || "",
+        p_whatsapp: payload.whatsapp || "",
+        p_telefone_verificado: Boolean(payload.telefone_verificado),
+        p_email: payload.email || "",
+        p_plano: payload.plano === "basico" ? "basico" : "premium",
+        p_status: payload.status || "trial",
+        p_trial_inicio: payload.trial_inicio || null,
+        p_trial_fim: payload.trial_fim || null,
+        p_lgpd_aceite: Boolean(payload.lgpd_aceite),
+        p_lgpd_aceite_em: payload.lgpd_aceite_em || null,
+        p_lgpd_versao: payload.lgpd_versao || null,
+        p_servicos: Array.isArray(payload.servicos) ? payload.servicos : []
+      });
+      if (rpcRes.error) {
+        if (/could not find the function|does not exist/i.test(rpcRes.error.message || "")) {
+          return { ok: false, erro: "RPC criar_barbearia_cadastro não instalada no Supabase. Execute o SQL fornecido no projeto." };
+        }
+        return { ok: false, erro: rpcRes.error.message };
+      }
+      if (rpcRes.data?.ok) return rpcRes.data;
+      return { ok: false, erro: rpcRes.data?.erro || "Falha ao criar a barbearia pelo RPC." };
+    }
+
     try {
       let rpcRes = await db.rpc("cadastrar_barbearia_publica", {
         p_nome: payload.nome,
