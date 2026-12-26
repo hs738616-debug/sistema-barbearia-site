@@ -135,6 +135,12 @@
           <label for="email-barbearia">E-mail do Responsável (Autenticação &amp; Acesso)</label>
           <input id="email-barbearia" type="email" inputmode="email" autocomplete="email" required placeholder="Ex.: contato@suabarbearia.com.br" />
 
+          <label for="senha-barbearia">Criar senha (mín. 6 caracteres)</label>
+          <input id="senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Crie uma senha" />
+
+          <label for="confirmar-senha-barbearia">Confirmar senha</label>
+          <input id="confirmar-senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Repita a senha" />
+
           <label class="dia-check lgpd-cadastro-check" style="margin:10px 0 14px;">
             <input id="lgpd-consentimento-cadastro" type="checkbox" required />
             <span class="lgpd-cadastro-texto">
@@ -150,7 +156,7 @@
         <div class="cadastro-wizard-actions">
           <button class="btn btn-sec hidden" type="button" id="btn-wizard-voltar">Voltar</button>
           <button class="btn" type="button" id="btn-wizard-continuar" disabled>Continuar</button>
-          <button class="btn hidden" type="submit" id="btn-cadastrar-barbearia" disabled>Enviar Link de Confirmação no E-mail</button>
+          <button class="btn hidden" type="submit" id="btn-cadastrar-barbearia" disabled>Finalizar Cadastro e Acessar Painel</button>
         </div>
       </form>
 

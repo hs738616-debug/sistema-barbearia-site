@@ -85,7 +85,7 @@
       }
     }
     if ($("btn-cadastrar-barbearia") && !cadastrando) {
-      $("btn-cadastrar-barbearia").textContent = "Enviar Link de Confirmação no E-mail";
+      $("btn-cadastrar-barbearia").textContent = "Finalizar Cadastro e Acessar Painel";
     }
 
     if (fazerScroll) {
@@ -167,6 +167,55 @@
       return await window.verificarCadastroExistente(doc, email, telefone);
     }
     return { duplicado: false };
+  }
+
+  const DDD_VALIDOS_BRASIL = new Set([
+    "11", "12", "13", "14", "15", "16", "17", "18", "19",
+    "21", "22", "24", "27", "28",
+    "31", "32", "33", "34", "35", "37", "38",
+    "41", "42", "43", "44", "45", "46", "47", "48", "49",
+    "51", "53", "54", "55",
+    "61", "62", "64", "65", "66", "67", "68", "69",
+    "71", "73", "74", "75", "77", "79",
+    "81", "82", "83", "84", "85", "86", "87", "88", "89",
+    "91", "92", "93", "94", "95", "96", "97", "98", "99"
+  ]);
+
+  function telefoneComDddValido(tel) {
+    if (!telefoneValido(tel)) return false;
+    let digitos = limparTelefone(tel);
+    if (digitos.startsWith("55") && digitos.length >= 12) digitos = digitos.slice(2);
+    return DDD_VALIDOS_BRASIL.has(digitos.slice(0, 2));
+  }
+
+  async function verificarWhatsappNaTabelaBarbearias(telefone) {
+    const sbClient = obterClienteSupabase();
+    if (!sbClient) return { duplicado: false };
+    const chave = normalizarTelefoneChaveLocal(telefone);
+    if (!chave) return { duplicado: false };
+    try {
+      const { data, error } = await sbClient
+        .from("barbearias")
+        .select("telefone, whatsapp");
+      if (error) return { duplicado: false };
+      const duplicado = (data || []).some((loja) => {
+        return [loja.telefone, loja.whatsapp].some((valor) => normalizarTelefoneChaveLocal(valor) === chave);
+      });
+      return {
+        duplicado,
+        mensagem: duplicado
+          ? "Este telefone / WhatsApp já está cadastrado na tabela de barbearias. Informe outro número."
+          : ""
+      };
+    } catch (_) {
+      return { duplicado: false };
+    }
+  }
+
+  function normalizarTelefoneChaveLocal(tel) {
+    let digitos = limparTelefone(tel);
+    if (digitos.startsWith("55") && digitos.length >= 12) digitos = digitos.slice(2);
+    return digitos;
   }
 
   function traduzirErroCadastro(mensagem) {
@@ -421,7 +470,7 @@
       telefoneVerificado = false;
       telefoneVerificadoValor = "";
       ownerIdAutenticado = null;
-      window.location.href = `./definir-senha.html?b=${encodeURIComponent(slugFinal)}`;
+      window.location.href = `./admin.html?b=${encodeURIComponent(slugFinal)}`;
     } catch (err) {
       mostrarErro("Erro ao cadastrar barbearia: " + traduzirErroCadastro(err?.message || String(err)));
     } finally {
@@ -497,14 +546,18 @@
     if (etapa === 2) {
       const telefone = $("telefone-barbearia")?.value.trim() || "";
       const doc = limparDocumento($("cpf-responsavel")?.value || "");
-      if (!telefoneValido(telefone)) return mostrarErro("Informe um telefone / WhatsApp válido com DDD."), false;
+      if (!telefoneComDddValido(telefone)) return mostrarErro("Informe um WhatsApp válido com DDD brasileiro válido."), false;
       if (doc && !cpfOuCnpjValido(doc)) return mostrarErro("Informe um CPF/CNPJ válido ou deixe o campo vazio."), false;
       return true;
     }
 
     if (etapa === 3) {
       const email = normalizarEmail($("email-barbearia")?.value || "");
+      const senha = $("senha-barbearia")?.value || "";
+      const confirmarSenha = $("confirmar-senha-barbearia")?.value || "";
       if (!email || !emailValido(email)) return mostrarErro("Informe um e-mail válido."), false;
+      if (senha.length < 6) return mostrarErro("A senha deve ter pelo menos 6 caracteres."), false;
+      if (senha !== confirmarSenha) return mostrarErro("A confirmação da senha não corresponde."), false;
       if (!$("lgpd-consentimento-cadastro")?.checked) return mostrarErro("É necessário aceitar a Política de Privacidade (LGPD)."), false;
       return true;
     }
@@ -516,19 +569,23 @@
     const botao = $("btn-wizard-continuar");
     if (!botao) return;
     botao.disabled = etapaWizardCadastro === 2
-      ? !telefoneValido($("telefone-barbearia")?.value || "")
+      ? !telefoneComDddValido($("telefone-barbearia")?.value || "")
       : etapaWizardCadastro === 3;
   }
 
   function atualizarEstadoFinalCadastro() {
     const email = normalizarEmail($("email-barbearia")?.value || "");
+    const senha = $("senha-barbearia")?.value || "";
+    const confirmarSenha = $("confirmar-senha-barbearia")?.value || "";
     const botao = $("btn-cadastrar-barbearia");
     if (botao) {
-      botao.disabled = !(email && emailValido(email) && $("lgpd-consentimento-cadastro")?.checked);
+      botao.disabled = !(email && emailValido(email) && senha.length >= 6 && senha === confirmarSenha && $("lgpd-consentimento-cadastro")?.checked);
     }
   }
 
   $("lgpd-consentimento-cadastro")?.addEventListener("change", atualizarEstadoFinalCadastro);
+  $("senha-barbearia")?.addEventListener("input", atualizarEstadoFinalCadastro);
+  $("confirmar-senha-barbearia")?.addEventListener("input", atualizarEstadoFinalCadastro);
 
   $("btn-wizard-continuar")?.addEventListener("click", () => {
     if (!validarEtapaWizard(etapaWizardCadastro)) return;
@@ -539,12 +596,14 @@
     mostrarEtapaWizard(etapaWizardCadastro - 1);
   });
 
-  async function enviarLinkConfirmacao(event) {
+  async function finalizarCadastroDireto(event) {
     event.preventDefault();
     if (etapaWizardCadastro !== 3 || !validarEtapaWizard(3)) return;
 
     limparErro();
     const email = normalizarEmail($("email-barbearia")?.value || "");
+    const senha = $("senha-barbearia")?.value || "";
+    const confirmarSenha = $("confirmar-senha-barbearia")?.value || "";
     const nome = $("nome-barbearia")?.value.trim() || "";
     const nomeResponsavel = $("nome-responsavel")?.value.trim() || "";
     const telefone = $("telefone-barbearia")?.value.trim() || "";
@@ -552,8 +611,16 @@
     const plano = ($("plano-escolhido")?.value || planoSelecionado) === "basico" ? "basico" : "premium";
     const doc = limparDocumento($("cpf-responsavel")?.value || "");
 
+    if (!telefoneComDddValido(telefone)) {
+      return mostrarErro("Informe um WhatsApp válido com DDD brasileiro válido.");
+    }
+    if (senha.length < 6) return mostrarErro("A senha deve ter pelo menos 6 caracteres.");
+    if (senha !== confirmarSenha) return mostrarErro("A confirmação da senha não corresponde.");
+
     const checagem = await verificarDuplicidadeCpfEmail(doc, email, telefone);
     if (checagem?.duplicado) return mostrarErro(checagem.mensagem);
+    const checagemWhatsapp = await verificarWhatsappNaTabelaBarbearias(telefone);
+    if (checagemWhatsapp?.duplicado) return mostrarErro(checagemWhatsapp.mensagem);
 
     const slugBase = gerarSlugBase(slugEntrada || nome);
     const slug = await gerarSlugUnico(slugBase);
@@ -572,19 +639,18 @@
     };
 
     const sbClient = obterClienteSupabase();
-    if (!sbClient?.auth?.signInWithOtp) {
+    if (!sbClient?.auth?.signUp) {
       return mostrarErro("Cliente de autenticação do Supabase indisponível.");
     }
 
     const botao = $("btn-cadastrar-barbearia");
     botao.disabled = true;
-    botao.textContent = "Enviando link...";
+    botao.textContent = "Criando conta e barbearia...";
     try {
-      localStorage.setItem("cadastro_pendente_v1", JSON.stringify(pendente));
-      const { error } = await sbClient.auth.signInWithOtp({
+      const { data: authData, error: signUpError } = await sbClient.auth.signUp({
         email,
+        password: senha,
         options: {
-          shouldCreateUser: true,
           data: {
             barbearia_nome: nome,
             responsavel: nomeResponsavel,
@@ -592,29 +658,95 @@
             whatsapp: pendente.whatsapp,
             plano,
             lgpd_aceito: true
-          },
-          emailRedirectTo: `${window.location.origin}/definir-senha.html?b=${encodeURIComponent(slug)}&nome=${encodeURIComponent(nome)}&resp=${encodeURIComponent(nomeResponsavel)}&tel=${encodeURIComponent(pendente.whatsapp)}&plano=${encodeURIComponent(plano)}`
+          }
         }
       });
-      if (error) {
-        localStorage.removeItem("cadastro_pendente_v1");
-        return mostrarErro("Não foi possível enviar o link: " + error.message);
+      if (signUpError) {
+        return mostrarErro("Não foi possível criar a conta: " + signUpError.message);
       }
-      const aviso = $("aviso-link-confirmacao");
-      if (aviso) {
-        aviso.textContent = "Enviamos um link para o seu e-mail. Abra a mensagem e clique em 'Sign in' para definir a sua senha.";
-        aviso.classList.remove("hidden");
+
+      const userId = authData?.session?.user?.id || authData?.user?.id;
+      if (!authData?.session) {
+        return mostrarErro("A conta foi criada, mas o Supabase exige confirmação de e-mail. Desative a confirmação de e-mail no Supabase para permitir o acesso imediato.");
       }
+      if (!userId) return mostrarErro("A conta foi criada, mas o usuário autenticado não foi identificado.");
+
+      const trialInicio = new Date();
+      const trialFim = new Date(trialInicio);
+      trialFim.setDate(trialFim.getDate() + 7);
+      const payloadBarbearia = {
+        nome,
+        nome_responsavel: nomeResponsavel,
+        responsavel_nome: nomeResponsavel,
+        slug,
+        cpf: doc,
+        cpf_responsavel: doc,
+        cpf_cnpj: doc,
+        telefone: pendente.telefone,
+        whatsapp: pendente.whatsapp,
+        telefone_verificado: true,
+        email,
+        email_responsavel: email,
+        dono_email: email,
+        email_autenticado: true,
+        owner_id: userId,
+        plano,
+        aprovado_master: true,
+        precisa_trocar_senha: false,
+        status: "trial",
+        status_assinatura: "trial",
+        status_mensalidade: "trial",
+        trial_inicio: trialInicio.toISOString(),
+        trial_fim: trialFim.toISOString(),
+        agendamento_ativo: true,
+        lgpd_aceite: true,
+        lgpd_aceite_em: pendente.lgpdAceiteEm,
+        lgpd_versao: pendente.lgpdVersao,
+        servicos: Array.isArray(window.SERVICOS_INICIAIS) ? window.SERVICOS_INICIAIS : []
+      };
+
+      const resultado = await cadastrarBarbeariaPublica(payloadBarbearia);
+      if (!resultado?.ok) {
+        throw new Error(traduzirErroCadastro(resultado?.erro || "Falha ao criar o registro da barbearia."));
+      }
+
+      const criada = resultado.barbearia || null;
+      const slugFinal = criada?.slug || slug;
+      if (criada?.id) {
+        const { error: erroVinculoTrial } = await sbClient
+          .from("barbearias")
+          .update({
+            owner_id: userId,
+            status: "trial",
+            status_assinatura: "trial",
+            status_mensalidade: "trial",
+            trial_inicio: trialInicio.toISOString(),
+            trial_fim: trialFim.toISOString(),
+            precisa_trocar_senha: false,
+            agendamento_ativo: true
+          })
+          .eq("id", criada.id);
+        if (erroVinculoTrial) {
+          throw new Error("Barbearia criada, mas não foi possível vincular o usuário e ativar o trial: " + erroVinculoTrial.message);
+        }
+      }
+      salvarSessaoBarbearia({
+        email,
+        lojaId: criada?.id || null,
+        slug: slugFinal,
+        token: authData.session.access_token,
+        authSupabase: true
+      });
+      window.location.href = `./admin.html?b=${encodeURIComponent(slugFinal)}`;
     } catch (err) {
-      localStorage.removeItem("cadastro_pendente_v1");
-      mostrarErro("Falha de rede ao enviar o link: " + (err?.message || "tente novamente."));
+      mostrarErro("Falha ao finalizar o cadastro: " + traduzirErroCadastro(err?.message || "tente novamente."));
     } finally {
       botao.disabled = false;
-      botao.textContent = "Enviar Link de Confirmação no E-mail";
+      botao.textContent = "Finalizar Cadastro e Acessar Painel";
     }
   }
 
-  $("form-filiacao")?.addEventListener("submit", enviarLinkConfirmacao);
+  $("form-filiacao")?.addEventListener("submit", finalizarCadastroDireto);
 
   mostrarEtapaWizard(1);
 
