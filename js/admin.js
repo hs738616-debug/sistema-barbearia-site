@@ -1948,6 +1948,25 @@
 
   async function carregarDadosBarbeariaAtual({ silencioso = false } = {}) {
     if (!barbeariaAtual?.id || carregandoDadosAdmin) return;
+    const sbClient = obterClienteSupabase();
+    if (!sessaoToken && sbClient?.auth?.getSession) {
+      const { data: sessionData, error: sessionError } = await sbClient.auth.getSession().catch((err) => ({
+        data: null,
+        error: err
+      }));
+      if (sessionError || !sessionData?.session?.user) {
+        console.warn("[admin] Query protegida cancelada: sessão Supabase/Auth ausente", {
+          code: sessionError?.code ?? null,
+          status: sessionError?.status ?? null,
+          message: sessionError?.message ?? "Nenhuma sessão ativa"
+        });
+        $("subtitulo-barbearia").textContent = "Entrar";
+        if (!silencioso) {
+          alternarVisibilidadeSecoes({ autenticado: false, trocarSenha: false, obrigatoria: false, recuperacao: false });
+        }
+        return;
+      }
+    }
     carregandoDadosAdmin = true;
     const btnRecarregar = $("btn-recarregar-admin");
     if (btnRecarregar && !silencioso) btnRecarregar.disabled = true;
@@ -1959,6 +1978,12 @@
         window.AdminCaixa ? window.AdminCaixa.carregarDespesas(barbeariaAtual.id, sessaoToken) : Promise.resolve([])
       ]);
       if (!res?.ok) {
+        console.warn("[admin] Falha ao carregar dados da barbearia", {
+          barbeariaId: barbeariaAtual.id,
+          status: res?.status ?? null,
+          code: res?.code ?? null,
+          message: res?.erro || "Resposta RPC sem sucesso"
+        });
         if (/expirada|não autorizada/i.test(res?.erro || "")) {
           await sairDoPainel();
           aviso.erro("Sua sessão expirou. Faça login novamente.");
@@ -2001,6 +2026,11 @@
       }
     } catch (err) {
       console.error("Erro ao carregar painel admin:", err);
+      console.warn("[admin] Exceção no fetch protegido", {
+        status: err?.status ?? null,
+        code: err?.code ?? null,
+        message: err?.message || String(err)
+      });
       if (!silencioso) {
         aviso.erro("Falha de rede ao carregar dados do painel. Clique em Recarregar Dados para tentar novamente.");
       }

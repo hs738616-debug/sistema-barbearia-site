@@ -792,7 +792,20 @@
       p_barbearia_id: barbeariaId,
       p_token: token || null
     });
-    if (error) return { ok: false, erro: error.message };
+    if (error) {
+      console.warn("[admin] admin_carregar_dados falhou", {
+        barbeariaId,
+        status: error.status ?? null,
+        code: error.code ?? null,
+        message: error.message
+      });
+      return {
+        ok: false,
+        erro: error.message,
+        status: error.status ?? null,
+        code: error.code ?? null
+      };
+    }
     return data || { ok: false, erro: "Falha ao carregar dados da barbearia." };
   }
 

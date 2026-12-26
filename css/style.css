@@ -7611,6 +7611,14 @@ body.page-panel { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !impo
 }
 
 /* Correções mobile do Admin: header, estados da Agenda e primeira dobra */
+.page-admin #feedback-admin {
+  background: #ECFDF5 !important;
+  border: 1px solid #059669 !important;
+  color: #065F46 !important;
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(5,150,105,.10);
+}
+.page-admin #feedback-admin.hidden { display: none !important; }
 .page-admin .admin-error-banner {
   display: flex;
   align-items: center;
@@ -7623,7 +7631,13 @@ body.page-panel { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !impo
 }
 .page-admin .admin-error-banner.hidden { display: none !important; }
 .page-admin .admin-error-banner [data-feedback-message] { flex: 1; }
-.page-admin .admin-error-banner .btn { flex: 0 0 auto; }
+.page-admin .admin-error-banner .btn {
+  flex: 0 0 auto;
+  background: #F7F5F0 !important;
+  border: 1px solid #EA580C !important;
+  color: #14171A !important;
+  font-weight: 800;
+}
 
 .page-admin .admin-premium-card-compact {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -7702,7 +7716,37 @@ body.page-panel { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !impo
   .page-admin .admin-error-banner .btn { width: 100%; }
 
   body.page-panel.page-admin {
-    padding-bottom: calc(108px + env(safe-area-inset-bottom)) !important;
+    padding: 72px 10px calc(108px + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+body.page-panel.page-admin {
+  padding-top: 72px;
+}
+body.page-panel.page-admin .container {
+  padding-top: 8px !important;
+}
+
+@media (min-width: 768px) {
+  body.page-panel.page-admin {
+    padding-top: 72px;
+  }
+  body.page-panel.page-admin .container {
+    padding-top: 8px !important;
+  }
+}
+
+@media (max-width: 767px) {
+  body.page-panel.page-admin {
+    padding-bottom: calc(118px + env(safe-area-inset-bottom)) !important;
+  }
+  body.page-panel.page-admin .container {
+    padding-top: 4px !important;
+  }
+  #conteudo-autenticado-admin,
+  #secao-login-admin,
+  #secao-troca-senha-admin {
+    margin-top: 0;
   }
 }
 
