@@ -787,26 +787,68 @@
   }
 
   async function adminCarregarDadosRpc(barbeariaId, token) {
-    if (!window.db || !barbeariaId) return { ok: false, erro: "Barbearia não selecionada." };
-    const { data, error } = await db.rpc("admin_carregar_dados", {
-      p_barbearia_id: barbeariaId,
-      p_token: token || null
-    });
-    if (error) {
-      console.warn("[admin] admin_carregar_dados falhou", {
+    if (!window.db || !barbeariaId) return { ok: false, erro: "Barbearia não selecionada.", code: "NO_BARBERSHOP", status: null };
+
+    const executarRpc = async (tokenRpc) => {
+      try {
+        return await db.rpc("admin_carregar_dados", {
+          p_barbearia_id: barbeariaId,
+          p_token: tokenRpc || null
+        });
+      } catch (err) {
+        return { data: null, error: err };
+      }
+    };
+
+    try {
+      let resultado = await executarRpc(token);
+      let data = resultado.data;
+      let error = resultado.error;
+
+      if (error && !token) {
+        const sbClient = window.db;
+        const authSession = typeof sbClient?.auth?.getSession === "function"
+          ? await sbClient.auth.getSession().catch(() => ({ data: null, error: null }))
+          : { data: null };
+        const accessToken = authSession?.data?.session?.access_token || null;
+        if (accessToken) {
+          resultado = await executarRpc(accessToken);
+          data = resultado.data;
+          error = resultado.error;
+        }
+      }
+
+      if (error) {
+        console.warn("[admin] admin_carregar_dados falhou", {
+          barbeariaId,
+          status: error.status ?? null,
+          code: error.code ?? null,
+          message: error.message || String(error)
+        });
+        return {
+          ok: false,
+          erro: error.message || "Falha ao carregar dados da barbearia.",
+          status: error.status ?? null,
+          code: error.code ?? null,
+          message: error.message || "Falha ao carregar dados da barbearia."
+        };
+      }
+      return data || { ok: false, erro: "Falha ao carregar dados da barbearia.", code: "EMPTY_RPC_RESPONSE", status: null };
+    } catch (err) {
+      console.warn("[admin] admin_carregar_dados lançou exceção", {
         barbeariaId,
-        status: error.status ?? null,
-        code: error.code ?? null,
-        message: error.message
+        status: err?.status ?? null,
+        code: err?.code ?? null,
+        message: err?.message || String(err)
       });
       return {
         ok: false,
-        erro: error.message,
-        status: error.status ?? null,
-        code: error.code ?? null
+        erro: err?.message || "Falha ao carregar dados da barbearia.",
+        status: err?.status ?? null,
+        code: err?.code ?? null,
+        message: err?.message || "Falha ao carregar dados da barbearia."
       };
     }
-    return data || { ok: false, erro: "Falha ao carregar dados da barbearia." };
   }
 
   async function adminSalvarHorariosRpc(barbeariaId, horarios, token) {

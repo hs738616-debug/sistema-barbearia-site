@@ -1950,7 +1950,11 @@
     if (!barbeariaAtual?.id || carregandoDadosAdmin) return;
     carregandoDadosAdmin = true;
     const btnRecarregar = $("btn-recarregar-admin");
-    if (btnRecarregar && !silencioso) btnRecarregar.disabled = true;
+    const btnErroRecarregar = $("btn-recarregar-erro-admin");
+    if (!silencioso) {
+      if (btnRecarregar) btnRecarregar.disabled = true;
+      if (btnErroRecarregar) btnErroRecarregar.disabled = true;
+    }
 
     try {
       const sbClient = obterClienteSupabase();
@@ -1984,12 +1988,13 @@
           code: res?.code ?? null,
           message: res?.erro || "Resposta RPC sem sucesso"
         });
+        const erroTecnico = `code: ${res?.code || "SEM_CODE"} | status: ${res?.status ?? "N/A"} | message: ${res?.erro || res?.message || "Erro desconhecido"}`;
         if (/expirada|não autorizada/i.test(res?.erro || "")) {
           await sairDoPainel();
           aviso.erro("Sua sessão expirou. Faça login novamente.");
           return;
         }
-        if (!silencioso) aviso.erro(res?.erro || "Erro ao carregar dados da barbearia.");
+        if (!silencioso) aviso.erro(erroTecnico);
         $("corpo-tabela-agendamentos").innerHTML = `
           <tr><td colspan="6">
             <div class="agenda-load-error">
@@ -2032,7 +2037,7 @@
         message: err?.message || String(err)
       });
       if (!silencioso) {
-        aviso.erro("Falha de rede ao carregar dados do painel. Clique em Recarregar Dados para tentar novamente.");
+        aviso.erro(`code: ${err?.code || "SEM_CODE"} | status: ${err?.status ?? "N/A"} | message: ${err?.message || "Falha de rede ao carregar dados do painel."}`);
       }
       $("corpo-tabela-agendamentos").innerHTML = `
         <tr><td colspan="6">
@@ -2044,7 +2049,10 @@
         </td></tr>`;
     } finally {
       carregandoDadosAdmin = false;
-      if (btnRecarregar && !silencioso) btnRecarregar.disabled = false;
+      if (!silencioso) {
+        if (btnRecarregar) btnRecarregar.disabled = false;
+        if (btnErroRecarregar) btnErroRecarregar.disabled = false;
+      }
     }
   }
 
@@ -2159,6 +2167,7 @@
       preencherSeletorApenasVinculada(barbeariaAtual);
       const precisaTrocar = Boolean(barbeariaAtual.precisa_trocar_senha);
       alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: precisaTrocar, obrigatoria: precisaTrocar });
+      $("subtitulo-barbearia").textContent = barbeariaAtual.nome || "Barbearia";
       if (!precisaTrocar) {
         await carregarDadosBarbeariaAtual();
         aviso.ok(`Bem-vindo ao painel da ${barbeariaAtual.nome}.`);
@@ -2500,6 +2509,7 @@
       preencherSeletorApenasVinculada(barbeariaAtual);
       const precisaTrocar = Boolean(lojaProp.precisa_trocar_senha);
       alternarVisibilidadeSecoes({ autenticado: true, trocarSenha: precisaTrocar, obrigatoria: precisaTrocar });
+      $("subtitulo-barbearia").textContent = barbeariaAtual.nome || "Barbearia";
 
       if (!precisaTrocar) {
         await carregarDadosBarbeariaAtual();
@@ -2819,8 +2829,12 @@
   $("form-novo-servico").addEventListener("submit", adicionarServico);
   $("filtro-cliente-admin").addEventListener("input", renderizarTabelaClientes);
   $("filtro-status-historico").addEventListener("change", renderizarTabelaClientes);
-  $("btn-recarregar-admin").addEventListener("click", () => carregarDadosBarbeariaAtual());
-  $("btn-recarregar-erro-admin")?.addEventListener("click", () => carregarDadosBarbeariaAtual());
+  $("btn-recarregar-admin").addEventListener("click", async () => {
+    await carregarDadosBarbeariaAtual();
+  });
+  $("btn-recarregar-erro-admin")?.addEventListener("click", async () => {
+    await carregarDadosBarbeariaAtual();
+  });
 
   $("select-barbeiro-agendamento")?.addEventListener("change", atualizarResumoModal);
   $("tipo-desconto").addEventListener("change", atualizarResumoModal);
