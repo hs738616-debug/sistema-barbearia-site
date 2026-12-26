@@ -2015,7 +2015,10 @@
 
       verificarNovosAgendamentosPendentes(silencioso);
 
-      $("link-agendamento").href = linkPagina("index.html", barbeariaAtual.slug);
+      const linkAgendamento = $("link-agendamento");
+      if (linkAgendamento && barbeariaAtual?.slug) {
+        linkAgendamento.href = linkPagina("index.html", barbeariaAtual.slug);
+      }
       $("subtitulo-barbearia").textContent = barbeariaAtual.nome || "Barbearia";
       if (!silencioso) {
         carregarCamposHorarios();
