@@ -585,7 +585,15 @@
         email,
         options: {
           shouldCreateUser: true,
-          emailRedirectTo: `${window.location.origin}/definir-senha.html?b=${encodeURIComponent(slug)}`
+          data: {
+            barbearia_nome: nome,
+            responsavel: nomeResponsavel,
+            slug,
+            whatsapp: pendente.whatsapp,
+            plano,
+            lgpd_aceito: true
+          },
+          emailRedirectTo: `${window.location.origin}/definir-senha.html?b=${encodeURIComponent(slug)}&nome=${encodeURIComponent(nome)}&resp=${encodeURIComponent(nomeResponsavel)}&tel=${encodeURIComponent(pendente.whatsapp)}&plano=${encodeURIComponent(plano)}`
         }
       });
       if (error) {

@@ -628,6 +628,67 @@
     return { consultada: true, existe: Boolean(data), barbearia: data || null };
   }
 
+  async function garantirBarbeariaCadastroDefinirSenha(dados, userId) {
+    if (!window.db || !dados?.slug || !userId) {
+      return { ok: false, erro: "Dados de cadastro ou usuário autenticado inválidos." };
+    }
+
+    const consulta = await consultarBarbeariaPorSlugDefinirSenha(dados.slug);
+    if (consulta.existe) {
+      const ownerAtual = String(consulta.barbearia?.owner_id || "");
+      if (!ownerAtual) {
+        const { error } = await db
+          .from("barbearias")
+          .update({ owner_id: userId })
+          .eq("slug", dados.slug);
+        if (error) return { ok: false, erro: error.message };
+      } else if (ownerAtual !== String(userId)) {
+        return { ok: false, erro: "Este slug já está vinculado a outro utilizador." };
+      }
+      return { ok: true, barbearia: consulta.barbearia };
+    }
+
+    const payload = {
+      nome: dados.nome || dados.nomeBarbearia,
+      nome_responsavel: dados.responsavel || dados.nomeResponsavel,
+      responsavel_nome: dados.responsavel || dados.nomeResponsavel,
+      slug: dados.slug,
+      cpf: dados.cpf || "",
+      cpf_responsavel: dados.cpf || "",
+      telefone: dados.telefone || dados.whatsapp || "",
+      whatsapp: dados.whatsapp || dados.telefone || "",
+      telefone_verificado: false,
+      email: dados.email || "",
+      email_responsavel: dados.email || "",
+      dono_email: dados.email || "",
+      email_autenticado: true,
+      owner_id: userId,
+      plano: dados.plano === "basico" ? "basico" : "premium",
+      aprovado_master: true,
+      precisa_trocar_senha: true,
+      lgpd_aceite: dados.lgpdAceito !== false,
+      lgpd_aceite_em: dados.lgpdAceiteEm || new Date().toISOString(),
+      lgpd_versao: dados.lgpdVersao || "2026-12",
+      servicos: Array.isArray(window.SERVICOS_INICIAIS) ? window.SERVICOS_INICIAIS : [],
+      status: "trial",
+      status_assinatura: "trial",
+      status_mensalidade: "trial",
+      agendamento_ativo: true
+    };
+    const resultado = await cadastrarBarbeariaPublica(payload);
+    if (!resultado?.ok) return { ok: false, erro: resultado?.erro || "Não foi possível criar a barbearia." };
+
+    const criada = resultado.barbearia || null;
+    if (criada?.id && !String(criada.owner_id || "")) {
+      const { error } = await db
+        .from("barbearias")
+        .update({ owner_id: userId })
+        .eq("id", criada.id);
+      if (error) return { ok: false, erro: error.message };
+    }
+    return { ok: true, barbearia: criada };
+  }
+
   const criarBarbearia = (dados) => db.from("barbearias").insert([dados]).select().single();
 
   async function autenticarBarbeariaRpc(slug, email, senha) {
@@ -1457,6 +1518,7 @@
     verificarCadastroExistente,
     cadastrarBarbeariaPublica,
     consultarBarbeariaPorSlugDefinirSenha,
+    garantirBarbeariaCadastroDefinirSenha,
     criarBarbearia,
     autenticarBarbeariaRpc,
     validarSessaoBarbeariaRpc,
