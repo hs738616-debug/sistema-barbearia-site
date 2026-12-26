@@ -1,6 +1,6 @@
 /* ==========================================================================
    cadastro.js — filiação / cadastro de nova barbearia com CPF/CNPJ,
-   validação de telefone e e-mail, OTP, bloqueio de duplo envio e
+   validação de telefone e e-mail, link de confirmação e
    encaminhamento para etapa de pagamento/aprovação
    ========================================================================== */
 (function () {
@@ -85,7 +85,7 @@
       }
     }
     if ($("btn-cadastrar-barbearia") && !cadastrando) {
-      $("btn-cadastrar-barbearia").textContent = "Concluir Cadastro e Definir Senha";
+      $("btn-cadastrar-barbearia").textContent = "Enviar Link de Confirmação no E-mail";
     }
 
     if (fazerScroll) {
@@ -130,7 +130,6 @@
     if (emailAutenticado && emailAtual !== emailAutenticadoValor) {
       emailAutenticado = false;
       emailAutenticadoValor = "";
-      $("status-otp-email").textContent = "E-mail alterado; autentique novamente";
     }
 
     const telAtual = limparTelefone($("telefone-barbearia").value);
@@ -159,9 +158,6 @@
         emailAutenticado = true;
         emailAutenticadoValor = emailSessao;
         ownerIdAutenticado = user.id || ownerIdAutenticado;
-        if ($("status-otp-email")) {
-          $("status-otp-email").textContent = `E-mail ${emailSessao} autenticado com sucesso!`;
-        }
       }
     } catch (_) {}
   }
@@ -192,77 +188,6 @@
       return "Já existe um cadastro com estes dados. Exclua a barbearia anterior para liberar um novo registro.";
     }
     return texto;
-  }
-
-  async function enviarOtpEmail() {
-    limparErro();
-    const email = normalizarEmail($("email-barbearia").value);
-    if (!email || !emailValido(email)) {
-      return mostrarErro("Informe um e-mail válido antes de enviar o código OTP.");
-    }
-
-    const checagemEmail = await verificarDuplicidadeCpfEmail("", email, "");
-    if (checagemEmail?.duplicado) {
-      return mostrarErro(checagemEmail.mensagem);
-    }
-
-    const sbClient = obterClienteSupabase();
-    if (!sbClient?.auth || typeof sbClient.auth.signInWithOtp !== "function") {
-      return mostrarErro("Cliente de autenticação do Supabase indisponível.");
-    }
-
-    const btn = $("btn-enviar-otp-email");
-    btn.disabled = true;
-    try {
-      const { error } = await sbClient.auth.signInWithOtp({
-        email,
-        options: { shouldCreateUser: true }
-      });
-
-      if (error) {
-        return mostrarErro("Não foi possível enviar o código para o e-mail: " + error.message);
-      }
-
-      $("status-otp-email").textContent = `Código enviado para ${email}. Digite o código de 6 dígitos abaixo.`;
-    } catch (err) {
-      mostrarErro("Falha de rede ao enviar OTP por e-mail: " + (err?.message || "tente novamente."));
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
-  async function confirmarOtpEmail() {
-    limparErro();
-    const email = normalizarEmail($("email-barbearia").value);
-    const token = String($("codigo-otp-email").value || "").trim();
-
-    if (!email || !emailValido(email)) return mostrarErro("Informe um e-mail válido.");
-    if (!/^\d{6}$/.test(token)) return mostrarErro("Digite o código OTP de 6 dígitos recebido no seu e-mail.");
-
-    const sbClient = obterClienteSupabase();
-    if (!sbClient?.auth || typeof sbClient.auth.verifyOtp !== "function") {
-      return mostrarErro("Verificação OTP indisponível no momento.");
-    }
-
-    const btn = $("btn-confirmar-otp-email");
-    btn.disabled = true;
-    try {
-      const res = await sbClient.auth.verifyOtp({ email, token, type: "email" });
-
-      if (res.error) {
-        return mostrarErro("Código OTP do e-mail inválido ou expirado: " + res.error.message);
-      }
-
-      emailAutenticado = true;
-      emailAutenticadoValor = email;
-      ownerIdAutenticado = res.data?.user?.id || ownerIdAutenticado;
-      $("status-otp-email").textContent = `E-mail ${email} confirmado pelo código!`;
-      atualizarEstadoFinalCadastro();
-    } catch (err) {
-      mostrarErro("Falha de rede ao confirmar código do e-mail: " + (err?.message || "tente novamente."));
-    } finally {
-      btn.disabled = false;
-    }
   }
 
   async function carregarPixAutomaticoPosCadastro(registro, emailPadrao) {
@@ -420,7 +345,6 @@
     const doc = limparDocumento($("cpf-responsavel").value);
     const telefone = $("telefone-barbearia").value.trim();
     const email = normalizarEmail($("email-barbearia").value);
-    const codigoEmail = String($("codigo-otp-email").value || "").trim();
     const planoFinal = ($("plano-escolhido")?.value || planoSelecionado) === "basico" ? "basico" : "premium";
 
     if (!nome || nome.length < 2) return mostrarErro("Informe o nome completo da barbearia.");
@@ -429,11 +353,8 @@
     if (!telefoneValido(telefone)) return mostrarErro("Informe um telefone / WhatsApp válido com DDD (10 ou 11 dígitos).");
     if (!email || !emailValido(email)) return mostrarErro("Informe um e-mail válido para autenticação e acesso ao painel.");
     if (!$("lgpd-consentimento-cadastro")?.checked) return mostrarErro("É necessário aceitar a Política de Privacidade (LGPD) para concluir o cadastro.");
-    if (codigoEmail && !emailAutenticado) {
-      return mostrarErro("Clique em 'Confirmar E-mail' para validar o código OTP digitado antes de enviar.");
-    }
     if (!emailAutenticado || emailAutenticadoValor !== email) {
-      return mostrarErro("Confirme seu e-mail antes de concluir: clique em 'Enviar Código OTP do E-mail' e valide o código ou link enviado para sua caixa de entrada.");
+      return mostrarErro("Confirme seu e-mail pelo link enviado antes de concluir o cadastro.");
     }
     const btn = $("btn-cadastrar-barbearia");
     const textoOriginalBtn = btn.textContent || "Começar 7 dias grátis";
@@ -500,8 +421,6 @@
       telefoneVerificado = false;
       telefoneVerificadoValor = "";
       ownerIdAutenticado = null;
-      $("status-otp-email").textContent = "E-mail ainda não autenticado por código";
-
       window.location.href = `./definir-senha.html?b=${encodeURIComponent(slugFinal)}`;
     } catch (err) {
       mostrarErro("Erro ao cadastrar barbearia: " + traduzirErroCadastro(err?.message || String(err)));
@@ -542,8 +461,6 @@
     sincronizarEstadoVerificacao();
     atualizarEstadoFinalCadastro();
   });
-  $("btn-enviar-otp-email")?.addEventListener("click", enviarOtpEmail);
-  $("btn-confirmar-otp-email").addEventListener("click", confirmarOtpEmail);
   $("nome-barbearia").addEventListener("input", atualizarPrevia);
   $("slug-barbearia").addEventListener("input", atualizarPrevia);
 
@@ -588,7 +505,6 @@
     if (etapa === 3) {
       const email = normalizarEmail($("email-barbearia")?.value || "");
       if (!email || !emailValido(email)) return mostrarErro("Informe um e-mail válido."), false;
-      if (!emailAutenticado || emailAutenticadoValor !== email) return mostrarErro("Confirme o e-mail pelo código OTP."), false;
       if (!$("lgpd-consentimento-cadastro")?.checked) return mostrarErro("É necessário aceitar a Política de Privacidade (LGPD)."), false;
       return true;
     }
@@ -608,7 +524,7 @@
     const email = normalizarEmail($("email-barbearia")?.value || "");
     const botao = $("btn-cadastrar-barbearia");
     if (botao) {
-      botao.disabled = !(emailAutenticado && emailAutenticadoValor === email && $("lgpd-consentimento-cadastro")?.checked);
+      botao.disabled = !(email && emailValido(email) && $("lgpd-consentimento-cadastro")?.checked);
     }
   }
 
@@ -623,11 +539,74 @@
     mostrarEtapaWizard(etapaWizardCadastro - 1);
   });
 
-  $("form-filiacao")?.addEventListener("submit", (event) => {
+  async function enviarLinkConfirmacao(event) {
     event.preventDefault();
     if (etapaWizardCadastro !== 3 || !validarEtapaWizard(3)) return;
-    cadastrarBarbearia(event);
-  });
+
+    limparErro();
+    const email = normalizarEmail($("email-barbearia")?.value || "");
+    const nome = $("nome-barbearia")?.value.trim() || "";
+    const nomeResponsavel = $("nome-responsavel")?.value.trim() || "";
+    const telefone = $("telefone-barbearia")?.value.trim() || "";
+    const slugEntrada = $("slug-barbearia")?.value.trim() || "";
+    const plano = ($("plano-escolhido")?.value || planoSelecionado) === "basico" ? "basico" : "premium";
+    const doc = limparDocumento($("cpf-responsavel")?.value || "");
+
+    const checagem = await verificarDuplicidadeCpfEmail(doc, email, telefone);
+    if (checagem?.duplicado) return mostrarErro(checagem.mensagem);
+
+    const slugBase = gerarSlugBase(slugEntrada || nome);
+    const slug = await gerarSlugUnico(slugBase);
+    const pendente = {
+      nomeBarbearia: nome,
+      nomeResponsavel,
+      slug,
+      whatsapp: normalizarTelefoneBr(telefone),
+      telefone: limparTelefone(telefone),
+      plano,
+      email,
+      cpf: doc,
+      lgpdAceite: true,
+      lgpdAceiteEm: new Date().toISOString(),
+      lgpdVersao: "2026-12"
+    };
+
+    const sbClient = obterClienteSupabase();
+    if (!sbClient?.auth?.signInWithOtp) {
+      return mostrarErro("Cliente de autenticação do Supabase indisponível.");
+    }
+
+    const botao = $("btn-cadastrar-barbearia");
+    botao.disabled = true;
+    botao.textContent = "Enviando link...";
+    try {
+      localStorage.setItem("cadastro_pendente_v1", JSON.stringify(pendente));
+      const { error } = await sbClient.auth.signInWithOtp({
+        email,
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: `${window.location.origin}/definir-senha.html?b=${encodeURIComponent(slug)}`
+        }
+      });
+      if (error) {
+        localStorage.removeItem("cadastro_pendente_v1");
+        return mostrarErro("Não foi possível enviar o link: " + error.message);
+      }
+      const aviso = $("aviso-link-confirmacao");
+      if (aviso) {
+        aviso.textContent = "Enviamos um link para o seu e-mail. Abra a mensagem e clique em 'Sign in' para definir a sua senha.";
+        aviso.classList.remove("hidden");
+      }
+    } catch (err) {
+      localStorage.removeItem("cadastro_pendente_v1");
+      mostrarErro("Falha de rede ao enviar o link: " + (err?.message || "tente novamente."));
+    } finally {
+      botao.disabled = false;
+      botao.textContent = "Enviar Link de Confirmação no E-mail";
+    }
+  }
+
+  $("form-filiacao")?.addEventListener("submit", enviarLinkConfirmacao);
 
   mostrarEtapaWizard(1);
 

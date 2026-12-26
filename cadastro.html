@@ -135,17 +135,6 @@
           <label for="email-barbearia">E-mail do Responsável (Autenticação &amp; Acesso)</label>
           <input id="email-barbearia" type="email" inputmode="email" autocomplete="email" required placeholder="Ex.: contato@suabarbearia.com.br" />
 
-          <div class="row-acoes cadastro-otp-actions">
-            <button class="btn btn-sec btn-sm" type="button" id="btn-enviar-otp-email">Enviar Código OTP do E-mail</button>
-            <span class="muted" id="status-otp-email">E-mail ainda não autenticado por código</span>
-          </div>
-
-          <label for="codigo-otp-email">Código OTP do E-mail</label>
-          <div class="otp-inline-row">
-            <input id="codigo-otp-email" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="Ex.: 123456" />
-            <button class="btn btn-sm" type="button" id="btn-confirmar-otp-email">Confirmar E-mail</button>
-          </div>
-
           <label class="dia-check lgpd-cadastro-check" style="margin:10px 0 14px;">
             <input id="lgpd-consentimento-cadastro" type="checkbox" required />
             <span class="lgpd-cadastro-texto">
@@ -161,11 +150,12 @@
         <div class="cadastro-wizard-actions">
           <button class="btn btn-sec hidden" type="button" id="btn-wizard-voltar">Voltar</button>
           <button class="btn" type="button" id="btn-wizard-continuar" disabled>Continuar</button>
-          <button class="btn hidden" type="submit" id="btn-cadastrar-barbearia" disabled>Concluir Cadastro e Definir Senha</button>
+          <button class="btn hidden" type="submit" id="btn-cadastrar-barbearia" disabled>Enviar Link de Confirmação no E-mail</button>
         </div>
       </form>
 
       <div id="box-erro-filiacao" class="box-erro hidden" role="alert"></div>
+      <div id="aviso-link-confirmacao" class="box-resultado hidden" role="status"></div>
 
       <div id="box-resultado-filiacao" class="box-resultado hidden" role="status">
         <strong style="color:var(--ok); font-size:1rem;">Barbearia ativada em Teste Grátis de 7 dias!</strong>

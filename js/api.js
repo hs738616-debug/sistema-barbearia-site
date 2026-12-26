@@ -617,6 +617,17 @@
     return { ok: true, barbearia: criada };
   }
 
+  async function consultarBarbeariaPorSlugDefinirSenha(slug) {
+    if (!window.db || !slug) return { consultada: false, existe: false };
+    const { data, error } = await db
+      .from("barbearias")
+      .select("id, slug, owner_id")
+      .eq("slug", slug)
+      .maybeSingle();
+    if (error) return { consultada: false, existe: false };
+    return { consultada: true, existe: Boolean(data), barbearia: data || null };
+  }
+
   const criarBarbearia = (dados) => db.from("barbearias").insert([dados]).select().single();
 
   async function autenticarBarbeariaRpc(slug, email, senha) {
@@ -1445,6 +1456,7 @@
     gerarSlugUnico,
     verificarCadastroExistente,
     cadastrarBarbeariaPublica,
+    consultarBarbeariaPorSlugDefinirSenha,
     criarBarbearia,
     autenticarBarbeariaRpc,
     validarSessaoBarbeariaRpc,
