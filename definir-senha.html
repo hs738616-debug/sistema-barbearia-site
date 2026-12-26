@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0C0F" />
+  <title>Definir senha — AgendAI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="page-public page-definir-senha">
+  <main class="container">
+    <section class="card definir-senha-card">
+      <div class="motto-strip">Última etapa</div>
+      <h1>Definir senha</h1>
+      <p class="muted">Crie a senha de acesso ao painel da sua barbearia.</p>
+
+      <div id="definir-senha-status" class="muted" role="status">Verificando sessão ativa...</div>
+
+      <form id="form-definir-senha" novalidate>
+        <label for="nova-senha">Nova senha (mín. 6 caracteres)</label>
+        <input id="nova-senha" type="password" autocomplete="new-password" minlength="6" required />
+
+        <label for="confirmar-nova-senha">Confirmar senha</label>
+        <input id="confirmar-nova-senha" type="password" autocomplete="new-password" minlength="6" required />
+
+        <button class="btn" type="submit" id="btn-definir-senha" disabled>Salvar senha e abrir painel</button>
+      </form>
+      <div id="definir-senha-erro" class="box-erro hidden" role="alert"></div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/definir-senha.js"></script>
+</body>
+</html>

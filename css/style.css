@@ -639,10 +639,32 @@ tbody tr:hover {
   margin-bottom: 14px;
 }
 
-body.page-cadastro {
+body.page-cadastro,
+body.page-definir-senha {
   background: #0B0C0F;
   color: #f4f4f5;
   font-family: "Inter", sans-serif;
+}
+
+.page-definir-senha .container {
+  max-width: 520px;
+  min-height: 100vh;
+  display: grid;
+  align-items: center;
+  padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+}
+
+.page-definir-senha .definir-senha-card {
+  background: #14171D;
+  border-color: #30343d;
+}
+
+.page-definir-senha h1 {
+  color: #f4f4f5;
+}
+
+.page-definir-senha #form-definir-senha {
+  margin-top: 18px;
 }
 
 .page-cadastro .container {

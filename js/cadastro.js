@@ -85,7 +85,7 @@
       }
     }
     if ($("btn-cadastrar-barbearia") && !cadastrando) {
-      $("btn-cadastrar-barbearia").textContent = "Ativar 7 dias grátis";
+      $("btn-cadastrar-barbearia").textContent = "Concluir Cadastro e Definir Senha";
     }
 
     if (fazerScroll) {
@@ -137,7 +137,6 @@
     if (telefoneVerificado && telAtual !== telefoneVerificadoValor) {
       telefoneVerificado = false;
       telefoneVerificadoValor = "";
-      $("status-otp-telefone").textContent = "Telefone alterado; confirme novamente";
     }
   }
 
@@ -215,23 +214,16 @@
     const btn = $("btn-enviar-otp-email");
     btn.disabled = true;
     try {
-      const nome = $("nome-barbearia").value.trim();
-      const slug = gerarSlugBase($("slug-barbearia").value || nome);
-      const linkAdmin = linkPagina("admin.html", slug, true);
-
       const { error } = await sbClient.auth.signInWithOtp({
         email,
-        options: {
-          shouldCreateUser: true,
-          emailRedirectTo: linkAdmin
-        }
+        options: { shouldCreateUser: true }
       });
 
       if (error) {
         return mostrarErro("Não foi possível enviar o código para o e-mail: " + error.message);
       }
 
-      $("status-otp-email").textContent = `Código/link enviado para ${email}. Digite o código abaixo ou confirme pelo e-mail.`;
+      $("status-otp-email").textContent = `Código enviado para ${email}. Digite o código de 6 dígitos abaixo.`;
     } catch (err) {
       mostrarErro("Falha de rede ao enviar OTP por e-mail: " + (err?.message || "tente novamente."));
     } finally {
@@ -245,7 +237,7 @@
     const token = String($("codigo-otp-email").value || "").trim();
 
     if (!email || !emailValido(email)) return mostrarErro("Informe um e-mail válido.");
-    if (!token) return mostrarErro("Digite o código OTP recebido no seu e-mail.");
+    if (!/^\d{6}$/.test(token)) return mostrarErro("Digite o código OTP de 6 dígitos recebido no seu e-mail.");
 
     const sbClient = obterClienteSupabase();
     if (!sbClient?.auth || typeof sbClient.auth.verifyOtp !== "function") {
@@ -255,10 +247,7 @@
     const btn = $("btn-confirmar-otp-email");
     btn.disabled = true;
     try {
-      let res = await sbClient.auth.verifyOtp({ email, token, type: "email" });
-      if (res.error) {
-        res = await sbClient.auth.verifyOtp({ email, token, type: "signup" });
-      }
+      const res = await sbClient.auth.verifyOtp({ email, token, type: "email" });
 
       if (res.error) {
         return mostrarErro("Código OTP do e-mail inválido ou expirado: " + res.error.message);
@@ -267,82 +256,10 @@
       emailAutenticado = true;
       emailAutenticadoValor = email;
       ownerIdAutenticado = res.data?.user?.id || ownerIdAutenticado;
-      $("status-otp-email").textContent = `E-mail ${email} autenticado com sucesso!`;
+      $("status-otp-email").textContent = `E-mail ${email} confirmado pelo código!`;
+      atualizarEstadoFinalCadastro();
     } catch (err) {
       mostrarErro("Falha de rede ao confirmar código do e-mail: " + (err?.message || "tente novamente."));
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
-  async function enviarOtpTelefone() {
-    limparErro();
-    const telefone = $("telefone-barbearia").value.trim();
-    if (!telefoneValido(telefone)) {
-      return mostrarErro("Informe um telefone / WhatsApp válido com DDD antes de enviar o código OTP.");
-    }
-
-    const checagemTel = await verificarDuplicidadeCpfEmail("", "", telefone);
-    if (checagemTel?.duplicado) {
-      return mostrarErro(checagemTel.mensagem);
-    }
-
-    const sbClient = obterClienteSupabase();
-    const phoneE164 = telefoneE164(telefone);
-    const btn = $("btn-enviar-otp-telefone");
-    btn.disabled = true;
-
-    try {
-      if (sbClient?.auth && typeof sbClient.auth.signInWithOtp === "function") {
-        const { error } = await sbClient.auth.signInWithOtp({ phone: phoneE164 });
-        if (!error) {
-          $("status-otp-telefone").textContent = `Código OTP enviado para ${telefone}. Digite abaixo para confirmar.`;
-          return;
-        }
-      }
-
-      telefoneVerificado = false;
-      $("status-otp-telefone").textContent = `Telefone ${telefone} validado no formato DDD (SMS OTP não ativo no projeto).`;
-    } catch (err) {
-      mostrarErro("Falha de rede ao validar telefone: " + (err?.message || "tente novamente."));
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
-  async function confirmarOtpTelefone() {
-    limparErro();
-    const telefone = $("telefone-barbearia").value.trim();
-    const token = String($("codigo-otp-telefone").value || "").trim();
-
-    if (!telefoneValido(telefone)) return mostrarErro("Informe um telefone / WhatsApp válido com DDD.");
-    if (!token) return mostrarErro("Digite o código OTP recebido via SMS no telefone informado.");
-
-    const sbClient = obterClienteSupabase();
-    const phoneE164 = telefoneE164(telefone);
-    const btn = $("btn-confirmar-otp-telefone");
-    btn.disabled = true;
-
-    try {
-      if (!sbClient?.auth || typeof sbClient.auth.verifyOtp !== "function") {
-        return mostrarErro("Verificação SMS OTP indisponível no momento.");
-      }
-
-      const { data, error } = await sbClient.auth.verifyOtp({
-        phone: phoneE164,
-        token,
-        type: "sms"
-      });
-      if (error) {
-        return mostrarErro("Código OTP do telefone inválido ou expirado: " + error.message);
-      }
-
-      ownerIdAutenticado = data?.user?.id || ownerIdAutenticado;
-      telefoneVerificado = true;
-      telefoneVerificadoValor = limparTelefone(telefone);
-      $("status-otp-telefone").textContent = `Telefone ${telefone} autenticado com sucesso!`;
-    } catch (err) {
-      mostrarErro("Falha de rede ao confirmar telefone: " + (err?.message || "tente novamente."));
     } finally {
       btn.disabled = false;
     }
@@ -504,8 +421,6 @@
     const telefone = $("telefone-barbearia").value.trim();
     const email = normalizarEmail($("email-barbearia").value);
     const codigoEmail = String($("codigo-otp-email").value || "").trim();
-    const senha = String($("senha-barbearia")?.value || "");
-    const confirmarSenha = String($("confirmar-senha-barbearia")?.value || "");
     const planoFinal = ($("plano-escolhido")?.value || planoSelecionado) === "basico" ? "basico" : "premium";
 
     if (!nome || nome.length < 2) return mostrarErro("Informe o nome completo da barbearia.");
@@ -520,13 +435,6 @@
     if (!emailAutenticado || emailAutenticadoValor !== email) {
       return mostrarErro("Confirme seu e-mail antes de concluir: clique em 'Enviar Código OTP do E-mail' e valide o código ou link enviado para sua caixa de entrada.");
     }
-    if (senha.length < 6) {
-      return mostrarErro("Crie uma senha de pelo menos 6 caracteres para acessar o Painel do Barbeiro.");
-    }
-    if (senha !== confirmarSenha) {
-      return mostrarErro("A confirmação da senha não confere.");
-    }
-
     const btn = $("btn-cadastrar-barbearia");
     const textoOriginalBtn = btn.textContent || "Começar 7 dias grátis";
     cadastrando = true;
@@ -537,13 +445,6 @@
       const checagem = await verificarDuplicidadeCpfEmail(doc, email, telefone);
       if (checagem?.duplicado) {
         return mostrarErro(checagem.mensagem);
-      }
-
-      const sbClient = obterClienteSupabase();
-      if (sbClient?.auth && typeof sbClient.auth.updateUser === "function") {
-        try {
-          await sbClient.auth.updateUser({ password: senha });
-        } catch (_) {}
       }
 
       const slugBase = gerarSlugBase(slugEntrada || nome);
@@ -573,9 +474,8 @@
         lgpd_versao: "2026-12",
         ...(ownerIdAutenticado ? { owner_id: ownerIdAutenticado } : {}),
         plano: planoFinal,
-        senha,
         aprovado_master: true,
-        precisa_trocar_senha: false,
+        precisa_trocar_senha: true,
         servicos: servicosIniciais,
         ...estadoInicial
       };
@@ -601,14 +501,8 @@
       telefoneVerificadoValor = "";
       ownerIdAutenticado = null;
       $("status-otp-email").textContent = "E-mail ainda não autenticado por código";
-      $("status-otp-telefone").textContent = "Telefone ainda não verificado por código";
 
-      boxOk.classList.remove("hidden");
-      e.target.reset();
-      planoSelecionado = planoFinal;
-      atualizarUiSelecaoPlano(false);
-      atualizarPrevia();
-      boxOk.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      window.location.href = `./definir-senha.html?b=${encodeURIComponent(slugFinal)}`;
     } catch (err) {
       mostrarErro("Erro ao cadastrar barbearia: " + traduzirErroCadastro(err?.message || String(err)));
     } finally {
@@ -639,14 +533,16 @@
   $("cpf-responsavel").addEventListener("input", (e) => {
     e.target.value = formatarCpfOuCnpj(e.target.value);
   });
-  $("telefone-barbearia").addEventListener("input", (e) => {
+  $("telefone-barbearia")?.addEventListener("input", (e) => {
     e.target.value = formatarTelefoneBr(e.target.value);
     sincronizarEstadoVerificacao();
+    atualizarContinuarContato();
   });
-  $("email-barbearia").addEventListener("input", sincronizarEstadoVerificacao);
-  $("btn-enviar-otp-telefone").addEventListener("click", enviarOtpTelefone);
-  $("btn-confirmar-otp-telefone").addEventListener("click", confirmarOtpTelefone);
-  $("btn-enviar-otp-email").addEventListener("click", enviarOtpEmail);
+  $("email-barbearia")?.addEventListener("input", () => {
+    sincronizarEstadoVerificacao();
+    atualizarEstadoFinalCadastro();
+  });
+  $("btn-enviar-otp-email")?.addEventListener("click", enviarOtpEmail);
   $("btn-confirmar-otp-email").addEventListener("click", confirmarOtpEmail);
   $("nome-barbearia").addEventListener("input", atualizarPrevia);
   $("slug-barbearia").addEventListener("input", atualizarPrevia);
@@ -667,6 +563,8 @@
     $("btn-wizard-voltar")?.classList.toggle("hidden", etapaWizardCadastro === 1);
     $("btn-wizard-continuar")?.classList.toggle("hidden", etapaWizardCadastro === 3);
     $("btn-cadastrar-barbearia")?.classList.toggle("hidden", etapaWizardCadastro !== 3);
+    atualizarContinuarContato();
+    atualizarEstadoFinalCadastro();
     ($("card-formulario-cadastro") || $("form-filiacao"))?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -689,17 +587,32 @@
 
     if (etapa === 3) {
       const email = normalizarEmail($("email-barbearia")?.value || "");
-      const senha = String($("senha-barbearia")?.value || "");
-      const confirmarSenha = String($("confirmar-senha-barbearia")?.value || "");
       if (!email || !emailValido(email)) return mostrarErro("Informe um e-mail válido."), false;
-      if (senha.length < 6) return mostrarErro("A senha deve ter pelo menos 6 caracteres."), false;
-      if (senha !== confirmarSenha) return mostrarErro("A confirmação da senha não confere."), false;
+      if (!emailAutenticado || emailAutenticadoValor !== email) return mostrarErro("Confirme o e-mail pelo código OTP."), false;
       if (!$("lgpd-consentimento-cadastro")?.checked) return mostrarErro("É necessário aceitar a Política de Privacidade (LGPD)."), false;
       return true;
     }
 
     return true;
   }
+
+  function atualizarContinuarContato() {
+    const botao = $("btn-wizard-continuar");
+    if (!botao) return;
+    botao.disabled = etapaWizardCadastro === 2
+      ? !telefoneValido($("telefone-barbearia")?.value || "")
+      : etapaWizardCadastro === 3;
+  }
+
+  function atualizarEstadoFinalCadastro() {
+    const email = normalizarEmail($("email-barbearia")?.value || "");
+    const botao = $("btn-cadastrar-barbearia");
+    if (botao) {
+      botao.disabled = !(emailAutenticado && emailAutenticadoValor === email && $("lgpd-consentimento-cadastro")?.checked);
+    }
+  }
+
+  $("lgpd-consentimento-cadastro")?.addEventListener("change", atualizarEstadoFinalCadastro);
 
   $("btn-wizard-continuar")?.addEventListener("click", () => {
     if (!validarEtapaWizard(etapaWizardCadastro)) return;

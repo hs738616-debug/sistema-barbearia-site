@@ -124,17 +124,6 @@
           <label for="telefone-barbearia">WhatsApp da Barbearia</label>
           <input id="telefone-barbearia" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ex.: (86) 9 9999-9999" />
 
-          <div class="row-acoes cadastro-otp-actions">
-            <button class="btn btn-sec btn-sm" type="button" id="btn-enviar-otp-telefone">Enviar Código OTP</button>
-            <span class="muted" id="status-otp-telefone">Telefone ainda não verificado por código</span>
-          </div>
-
-          <label for="codigo-otp-telefone">Código OTP do WhatsApp</label>
-          <div class="otp-inline-row">
-            <input id="codigo-otp-telefone" type="text" inputmode="numeric" maxlength="8" placeholder="Ex.: 123456" />
-            <button class="btn btn-sm" type="button" id="btn-confirmar-otp-telefone">Confirmar Telefone</button>
-          </div>
-
           <details class="cadastro-cpf-opcional">
             <summary>CPF/CNPJ (opcional no trial)</summary>
             <label for="cpf-responsavel">CPF ou CNPJ do Responsável / Barbearia</label>
@@ -151,17 +140,11 @@
             <span class="muted" id="status-otp-email">E-mail ainda não autenticado por código</span>
           </div>
 
-          <label for="codigo-otp-email">Código OTP do E-mail (se enviado)</label>
+          <label for="codigo-otp-email">Código OTP do E-mail</label>
           <div class="otp-inline-row">
-            <input id="codigo-otp-email" type="text" inputmode="numeric" maxlength="8" placeholder="Ex.: 123456" />
+            <input id="codigo-otp-email" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="Ex.: 123456" />
             <button class="btn btn-sm" type="button" id="btn-confirmar-otp-email">Confirmar E-mail</button>
           </div>
-
-          <label for="senha-barbearia">Crie sua senha do Painel (mín. 6 caracteres)</label>
-          <input id="senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Mínimo 6 caracteres" />
-
-          <label for="confirmar-senha-barbearia">Confirme a senha</label>
-          <input id="confirmar-senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Repita a senha" />
 
           <label class="dia-check lgpd-cadastro-check" style="margin:10px 0 14px;">
             <input id="lgpd-consentimento-cadastro" type="checkbox" required />
@@ -177,8 +160,8 @@
 
         <div class="cadastro-wizard-actions">
           <button class="btn btn-sec hidden" type="button" id="btn-wizard-voltar">Voltar</button>
-          <button class="btn" type="button" id="btn-wizard-continuar">Continuar</button>
-          <button class="btn hidden" type="submit" id="btn-cadastrar-barbearia">Ativar 7 dias grátis</button>
+          <button class="btn" type="button" id="btn-wizard-continuar" disabled>Continuar</button>
+          <button class="btn hidden" type="submit" id="btn-cadastrar-barbearia" disabled>Concluir Cadastro e Definir Senha</button>
         </div>
       </form>
 
