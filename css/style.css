@@ -7118,3 +7118,91 @@ body.page-panel h3 {
     bottom: 0;
   }
 }
+
+/* Mobile-first charcoal/gold shell for the barbershop admin */
+@media (max-width: 767px) {
+  .page-admin {
+    background: #0E1116;
+    color: #F1F3F7;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  .page-admin .container { background: #0E1116; }
+  .page-admin .management-app-topbar {
+    background: rgba(14,17,22,.98);
+    border-bottom-color: #2A2F3A;
+  }
+  .page-admin .management-app-square {
+    background: #171A22;
+    border-color: #2A2F3A;
+  }
+  .page-admin .management-app-bottom-nav {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    background: rgba(14,17,22,.98) !important;
+    border-color: #2A2F3A;
+  }
+  .page-admin .management-app-bottom-nav a.active {
+    background: rgba(212,168,67,.14) !important;
+    color: #D4A843 !important;
+  }
+  .page-admin .management-app-bottom-nav b { font-size: .52rem; }
+
+  .page-admin .card,
+  .page-admin #conteudo-autenticado-admin > .card,
+  .page-admin .panel-main > .card {
+    background: #171A22;
+    border-color: #2A2F3A;
+  }
+  .page-admin .card h1,
+  .page-admin .card h2,
+  .page-admin .card h3,
+  .page-admin .card-header-soft h2 { color: #F1F3F7; }
+  .page-admin .muted { color: #AAB0BD; }
+  .page-admin input,
+  .page-admin select,
+  .page-admin textarea {
+    background: #11141A;
+    border-color: #2A2F3A;
+    color: #F1F3F7;
+  }
+  .page-admin .btn-ok,
+  .page-admin .btn-whats { background: #D4A843; border-color: #D4A843; color: #0E1116; }
+  .page-admin .btn-sec,
+  .page-admin .btn { border-color: #2A2F3A; }
+
+  #sec-admin-conta-vinculada .unit-header-grid { grid-template-columns: 1fr; }
+  #sec-admin-conta-vinculada .unit-header-actions { display: grid; grid-template-columns: 1fr; }
+  #sec-admin-conta-vinculada .unit-header-actions .btn { width: 100%; }
+  #sec-admin-conta-vinculada #info-vencimento-admin {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 7px 9px;
+    border: 1px solid rgba(212,168,67,.45);
+    border-radius: 999px;
+    background: rgba(212,168,67,.12);
+  }
+  #sec-admin-divulgacao .btn { width: 100%; }
+  #sec-admin-perfil input[type="file"] { max-width: 100%; text-overflow: ellipsis; }
+  #perfil-logo-arquivo { min-width: 0; }
+
+  .page-admin.admin-tab-agenda .panel-main > .card,
+  .page-admin.admin-tab-dashboard .panel-main > .card,
+  .page-admin.admin-tab-caixa .panel-main > .card,
+  .page-admin.admin-tab-clientes .panel-main > .card,
+  .page-admin.admin-tab-servicos .panel-main > .card,
+  .page-admin.admin-tab-conta .panel-main > .card { display: none; }
+  .page-admin.admin-tab-agenda #sec-admin-agenda,
+  .page-admin.admin-tab-dashboard #sec-admin-faturamento,
+  .page-admin.admin-tab-caixa #sec-admin-faturamento,
+  .page-admin.admin-tab-clientes #sec-admin-clientes,
+  .page-admin.admin-tab-servicos #sec-admin-servicos,
+  .page-admin.admin-tab-conta #sec-admin-perfil { display: block; }
+
+  .page-admin:not(.admin-tab-conta) #sec-admin-conta-vinculada,
+  .page-admin:not(.admin-tab-conta) #sec-admin-divulgacao { display: none; }
+  .page-admin.admin-tab-conta #sec-admin-conta-vinculada,
+  .page-admin.admin-tab-conta #sec-admin-divulgacao { display: block; }
+
+  .page-admin.admin-tab-dashboard #bloco-despesas-caixa { display: none; }
+  .page-admin.admin-tab-caixa #sec-admin-faturamento > :not(#bloco-despesas-caixa) { display: none; }
+  .page-admin.admin-tab-caixa #bloco-despesas-caixa { display: block; }
+}

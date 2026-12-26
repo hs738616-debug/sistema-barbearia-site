@@ -90,7 +90,7 @@
         </div>
       </div>
 
-      <section class="card">
+      <section class="card" id="sec-admin-conta-vinculada">
         <h2>Barbearia Vinculada</h2>
         <div class="unit-header-grid">
           <div>
@@ -105,13 +105,6 @@
             <button class="btn" type="button" id="btn-recarregar-admin">Recarregar Dados</button>
           </div>
         </div>
-        <div class="admin-share-card" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; padding:12px; border:1px solid var(--border); border-radius:12px; background:var(--bg-surface);">
-          <div style="min-width:0; flex:1;">
-            <strong>Divulgue sua barbearia</strong>
-            <div class="muted">Envie o link exclusivo para seus clientes agendarem online.</div>
-          </div>
-          <button class="btn btn-whats btn-sm" type="button" id="btn-compartilhar-whatsapp">Compartilhar no WhatsApp</button>
-        </div>
         <div id="aviso-assinatura" class="bloqueio-box hidden">
           <strong id="titulo-aviso-assinatura">Teste Grátis Expirado / Assinatura Pendente:</strong>
           <p class="muted" id="texto-aviso-assinatura" style="margin-top:6px;">
@@ -121,6 +114,11 @@
             <button class="btn btn-ok" type="button" id="btn-renovar-pix-bloqueio">Ativar Assinatura via PIX Agora</button>
           </div>
         </div>
+      </section>
+      <section class="card admin-share-card" id="sec-admin-divulgacao">
+        <h2>Divulgue sua barbearia</h2>
+        <p class="muted">Envie o link exclusivo para seus clientes agendarem online.</p>
+        <button class="btn btn-whats" type="button" id="btn-compartilhar-whatsapp">Compartilhar no WhatsApp</button>
       </section>
 
       <div id="area-operacional-admin">

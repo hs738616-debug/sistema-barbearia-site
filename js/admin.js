@@ -1979,10 +1979,7 @@
 
       $("link-agendamento").href = linkPagina("index.html", barbeariaAtual.slug);
       const planoAtual = rotuloPlano(planoDaLoja(barbeariaAtual));
-      const statusTexto = lojaEmTrial(barbeariaAtual)
-        ? (trialExpirado(barbeariaAtual) ? "Teste Grátis Expirado" : `Teste Grátis (${diasRestantesTrial(barbeariaAtual)}d)`)
-        : (barbeariaAtual.status_mensalidade || barbeariaAtual.status || "ativo");
-      $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome} • ${planoAtual} (${statusTexto})`;
+      $("subtitulo-barbearia").textContent = `Barbearia: ${barbeariaAtual.nome || "Henrique"} • ${planoAtual}`;
       if (!silencioso) {
         carregarCamposHorarios();
         carregarCamposPerfil();

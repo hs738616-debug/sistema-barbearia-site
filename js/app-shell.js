@@ -20,6 +20,7 @@
       defaultActive: "Agenda",
       nav: [
         ["Agenda", "▦", "#sec-admin-agenda"],
+        ["Dashboard", "⌁", "#sec-admin-faturamento"],
         ["Caixa", "R$", "#bloco-despesas-caixa"],
         ["Clientes", "◯", "#sec-admin-clientes"],
         ["Serviços", "✂", "#sec-admin-servicos"],
@@ -59,7 +60,7 @@
     const rightAction = type === "master"
       ? '<button class="management-app-square" type="button" id="btn-sino-notificacoes" aria-label="Abrir Central de Notificações">♢<span class="management-app-badge" id="badge-contador-notificacoes">0</span></button>'
       : type === "admin"
-        ? '<a class="management-app-square" id="link-agendamento" href="./index.html" aria-label="Abrir marcação de horários">↗</a>'
+        ? '<a class="management-app-square" id="link-agendamento" href="./index.html" aria-label="Abrir marcação de horários">⛶</a>'
         : '<a class="management-app-square" href="./cadastro.html#acesso" aria-label="Cadastro ou acesso">＋</a>';
 
     const drawerLinks = type === "master"
@@ -106,9 +107,36 @@
     const nav = placeholder.querySelector(".management-app-bottom-nav");
     nav.querySelectorAll("a").forEach(function (link) {
       link.addEventListener("click", function () {
-        if (link.getAttribute("href").indexOf("#") === 0) setActive(link.dataset.appLabel);
+        if (type !== "admin" && link.getAttribute("href").indexOf("#") === 0) {
+          setActive(link.dataset.appLabel);
+        }
       });
     });
+
+    function ativarAbaAdmin(label) {
+      const classes = ["admin-tab-agenda", "admin-tab-dashboard", "admin-tab-caixa", "admin-tab-clientes", "admin-tab-servicos", "admin-tab-conta"];
+      document.body.classList.remove.apply(document.body.classList, classes);
+      const classe = {
+        Agenda: "admin-tab-agenda",
+        Dashboard: "admin-tab-dashboard",
+        Caixa: "admin-tab-caixa",
+        Clientes: "admin-tab-clientes",
+        Serviços: "admin-tab-servicos",
+        Conta: "admin-tab-conta"
+      }[label];
+      if (classe) document.body.classList.add(classe);
+    }
+
+    if (type === "admin") {
+      nav.querySelectorAll("a").forEach(function (link) {
+        link.addEventListener("click", function (event) {
+          event.preventDefault();
+          ativarAbaAdmin(link.dataset.appLabel);
+          setActive(link.dataset.appLabel);
+        });
+      });
+      ativarAbaAdmin(config.defaultActive);
+    }
 
     function setActive(label) {
       nav.querySelectorAll("a").forEach(function (link) {
