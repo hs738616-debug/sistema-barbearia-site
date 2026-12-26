@@ -44,7 +44,6 @@
       <div class="nav-links">
         <a href="./planos.html">← Planos e 7 Dias Grátis</a>
         <a href="./index.html">Marcação de Horários</a>
-        <a href="#secao-barbearias-cadastradas" id="btn-ir-barbearias-cadastro" class="btn-filiacao">Barbearias Cadastradas / Links</a>
       </div>
     </div>
 
@@ -89,84 +88,98 @@
       <div id="painel-cadastro-barbearia">
       <h2>Dados da Barbearia e Autenticação</h2>
       <div id="aviso-plano-url" class="plano-url-aviso hidden" role="status"></div>
+
+      <ol class="cadastro-wizard-progress" aria-label="Etapas do cadastro">
+        <li class="ativo" data-wizard-progress="1"><span>1.</span> Barbearia</li>
+        <li data-wizard-progress="2"><span>2.</span> Contato</li>
+        <li data-wizard-progress="3"><span>3.</span> Acesso</li>
+      </ol>
+
       <form id="form-filiacao" novalidate>
-        <div class="plano-selecionado-banner" id="resumo-plano-escolhido-form">
-          <div>
-            <span class="muted">Plano selecionado para os 7 dias grátis:</span>
-            <strong id="texto-plano-selecionado-form">Plano Premium — R$ 89,90/mês após o teste</strong>
-          </div>
-          <div class="plano-switch-inline">
-            <button type="button" class="btn btn-sec btn-sm" id="btn-form-trocar-basico">Básico</button>
-            <button type="button" class="btn btn-sm" id="btn-form-trocar-premium">Premium</button>
-            <a href="./planos.html" class="site-sticky-link">Comparar planos</a>
-          </div>
-        </div>
         <input type="hidden" id="plano-escolhido" value="premium" />
 
-        <label for="nome-barbearia">Nome da Barbearia</label>
-        <input id="nome-barbearia" type="text" required placeholder="Ex.: Barbearia Estilo Clássico" />
+        <section class="cadastro-wizard-step" data-wizard-step="1">
+          <label for="nome-barbearia">Nome da Barbearia</label>
+          <input id="nome-barbearia" type="text" required placeholder="Ex.: Barbearia Estilo Clássico" />
 
-        <label for="nome-responsavel">Nome completo do Barbeiro / Responsável (obrigatório)</label>
-        <input id="nome-responsavel" type="text" autocomplete="name" required placeholder="Ex.: João da Silva" />
+          <label for="nome-responsavel">Nome completo do Barbeiro / Responsável</label>
+          <input id="nome-responsavel" type="text" autocomplete="name" required placeholder="Ex.: João da Silva" />
 
-        <label for="slug-barbearia">Identificador do Link (Slug)</label>
-        <input id="slug-barbearia" type="text" placeholder="Gerado automaticamente se deixar em branco" />
-        <p class="muted" style="margin-top:-8px; margin-bottom:14px;">
-          Prévia do endereço: <strong id="previa-slug" style="word-break:break-all;">barbearia</strong>
-        </p>
+          <label for="slug-barbearia">Identificador do Link (Slug)</label>
+          <input id="slug-barbearia" type="text" placeholder="Gerado automaticamente se deixar em branco" />
+          <p class="muted cadastro-slug-preview">
+            Prévia do endereço: <strong id="previa-slug">barbearia</strong>
+          </p>
 
-        <label for="cpf-responsavel">CPF ou CNPJ do Responsável / Barbearia</label>
-        <input id="cpf-responsavel" type="text" inputmode="numeric" autocomplete="off" maxlength="18" required placeholder="Ex.: 000.000.000-00 ou 00.000.000/0001-00" />
-
-        <label for="telefone-barbearia">Telefone / WhatsApp da Barbearia</label>
-        <input id="telefone-barbearia" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ex.: (86) 9 9999-9999" />
-
-        <div class="row-acoes" style="margin-bottom:10px;">
-          <button class="btn btn-sec btn-sm" type="button" id="btn-enviar-otp-telefone">Enviar Código OTP do Telefone</button>
-          <span class="muted" id="status-otp-telefone">Telefone ainda não verificado por código</span>
-        </div>
-
-        <label for="codigo-otp-telefone">Código OTP do Telefone (se enviado)</label>
-        <div class="otp-inline-row">
-          <input id="codigo-otp-telefone" type="text" inputmode="numeric" maxlength="8" placeholder="Ex.: 123456" />
-          <button class="btn btn-sm" type="button" id="btn-confirmar-otp-telefone">Confirmar Telefone</button>
-        </div>
-
-        <label for="email-barbearia">E-mail do Responsável (Autenticação &amp; Acesso)</label>
-        <input id="email-barbearia" type="email" inputmode="email" autocomplete="email" required placeholder="Ex.: contato@suabarbearia.com.br" />
-
-        <div class="row-acoes" style="margin-bottom:10px;">
-          <button class="btn btn-sec btn-sm" type="button" id="btn-enviar-otp-email">Enviar Código OTP do E-mail</button>
-          <span class="muted" id="status-otp-email">E-mail ainda não autenticado por código</span>
-        </div>
-
-        <label for="codigo-otp-email">Código OTP do E-mail (se enviado)</label>
-        <div class="otp-inline-row">
-          <input id="codigo-otp-email" type="text" inputmode="numeric" maxlength="8" placeholder="Ex.: 123456" />
-          <button class="btn btn-sm" type="button" id="btn-confirmar-otp-email">Confirmar E-mail</button>
-        </div>
-
-        <div class="grid-2">
-          <div>
-            <label for="senha-barbearia">Crie sua senha do Painel (mín. 6 caracteres)</label>
-            <input id="senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Mínimo 6 caracteres" />
+          <div class="plano-selecionado-banner cadastro-plano-resumo" id="resumo-plano-escolhido-form">
+            <div>
+              <span class="muted">Plano selecionado para o trial:</span>
+              <strong id="texto-plano-selecionado-form">Plano Premium — R$ 89,90/mês após o teste</strong>
+            </div>
+            <a href="./planos.html" class="cadastro-trocar-plano">Trocar plano</a>
           </div>
-          <div>
-            <label for="confirmar-senha-barbearia">Confirme a senha</label>
-            <input id="confirmar-senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Repita a senha" />
+        </section>
+
+        <section class="cadastro-wizard-step hidden" data-wizard-step="2">
+          <label for="telefone-barbearia">WhatsApp da Barbearia</label>
+          <input id="telefone-barbearia" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ex.: (86) 9 9999-9999" />
+
+          <div class="row-acoes cadastro-otp-actions">
+            <button class="btn btn-sec btn-sm" type="button" id="btn-enviar-otp-telefone">Enviar Código OTP</button>
+            <span class="muted" id="status-otp-telefone">Telefone ainda não verificado por código</span>
           </div>
+
+          <label for="codigo-otp-telefone">Código OTP do WhatsApp</label>
+          <div class="otp-inline-row">
+            <input id="codigo-otp-telefone" type="text" inputmode="numeric" maxlength="8" placeholder="Ex.: 123456" />
+            <button class="btn btn-sm" type="button" id="btn-confirmar-otp-telefone">Confirmar Telefone</button>
+          </div>
+
+          <details class="cadastro-cpf-opcional">
+            <summary>CPF/CNPJ (opcional no trial)</summary>
+            <label for="cpf-responsavel">CPF ou CNPJ do Responsável / Barbearia</label>
+            <input id="cpf-responsavel" type="text" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="Ex.: 000.000.000-00 ou 00.000.000/0001-00" />
+          </details>
+        </section>
+
+        <section class="cadastro-wizard-step hidden" data-wizard-step="3">
+          <label for="email-barbearia">E-mail do Responsável (Autenticação &amp; Acesso)</label>
+          <input id="email-barbearia" type="email" inputmode="email" autocomplete="email" required placeholder="Ex.: contato@suabarbearia.com.br" />
+
+          <div class="row-acoes cadastro-otp-actions">
+            <button class="btn btn-sec btn-sm" type="button" id="btn-enviar-otp-email">Enviar Código OTP do E-mail</button>
+            <span class="muted" id="status-otp-email">E-mail ainda não autenticado por código</span>
+          </div>
+
+          <label for="codigo-otp-email">Código OTP do E-mail (se enviado)</label>
+          <div class="otp-inline-row">
+            <input id="codigo-otp-email" type="text" inputmode="numeric" maxlength="8" placeholder="Ex.: 123456" />
+            <button class="btn btn-sm" type="button" id="btn-confirmar-otp-email">Confirmar E-mail</button>
+          </div>
+
+          <label for="senha-barbearia">Crie sua senha do Painel (mín. 6 caracteres)</label>
+          <input id="senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Mínimo 6 caracteres" />
+
+          <label for="confirmar-senha-barbearia">Confirme a senha</label>
+          <input id="confirmar-senha-barbearia" type="password" autocomplete="new-password" minlength="6" required placeholder="Repita a senha" />
+
+          <label class="dia-check lgpd-cadastro-check" style="margin:10px 0 14px;">
+            <input id="lgpd-consentimento-cadastro" type="checkbox" required />
+            <span class="lgpd-cadastro-texto">
+              Li e concordo com a
+              <a href="./privacidade.html" target="_blank" rel="noopener">Política de Privacidade (LGPD)</a>
+              <span>
+                Declaro que a barbearia utilizará os dados dos clientes exclusivamente para agendamentos e atendimentos, em conformidade com a LGPD.
+              </span>
+            </span>
+          </label>
+        </section>
+
+        <div class="cadastro-wizard-actions">
+          <button class="btn btn-sec hidden" type="button" id="btn-wizard-voltar">Voltar</button>
+          <button class="btn" type="button" id="btn-wizard-continuar">Continuar</button>
+          <button class="btn hidden" type="submit" id="btn-cadastrar-barbearia">Ativar 7 dias grátis</button>
         </div>
-
-        <label class="dia-check" style="margin:10px 0 14px;">
-          <input id="lgpd-consentimento-cadastro" type="checkbox" required />
-          Li e concordo com a
-          <a href="./privacidade.html" target="_blank" rel="noopener">Política de Privacidade (LGPD)</a>
-          <span style="display:block; margin-top:6px;">
-            Declaro que a barbearia utilizará os dados dos clientes exclusivamente para agendamentos e atendimentos, em conformidade com a LGPD.
-          </span>
-        </label>
-
-        <button class="btn" type="submit" id="btn-cadastrar-barbearia">Começar 7 dias grátis no Plano Premium</button>
       </form>
 
       <div id="box-erro-filiacao" class="box-erro hidden" role="alert"></div>
@@ -216,24 +229,6 @@
       </div>
     </div>
 
-    <section class="card" id="secao-barbearias-cadastradas">
-      <div class="card-header-actions" style="margin-bottom:10px;">
-        <div>
-          <h2 style="margin-bottom:4px;">Barbearias Cadastradas / Acessar Links</h2>
-          <p class="muted">Consulte todas as barbearias ativas, copie o link individual ou acesse o agendamento e painel.</p>
-        </div>
-        <button type="button" class="btn btn-sec btn-sm" id="btn-atualizar-barbearias-cadastro">Atualizar lista</button>
-      </div>
-
-      <label for="busca-barbearias-cadastro">Buscar por nome ou cidade / endereço</label>
-      <input id="busca-barbearias-cadastro" type="search" placeholder="Ex.: Barbearia Central, Centro, Teresina..." />
-
-      <div id="contador-barbearias-cadastro" class="muted" style="margin-bottom:10px; font-weight:500;"></div>
-
-      <div id="lista-barbearias-cadastro" class="diretorio-grid">
-        <p class="muted">Carregando barbearias ativas...</p>
-      </div>
-    </section>
   </div>
 
   <footer style="margin:24px 0;text-align:center;">

@@ -15,7 +15,6 @@
   let timerMonitoramentoPix = null;
   let cadastroEmMonitoramento = null;
   let tentativasMonitoramentoPix = 0;
-  let barbeariasCadastradasLista = [];
   let autenticandoAcesso = false;
   const CHAVE_SESSAO_BARBEIRO = "barbearia_admin_sessao_v1";
   const urlParamsAtual = new URLSearchParams(window.location.search);
@@ -86,7 +85,7 @@
       }
     }
     if ($("btn-cadastrar-barbearia") && !cadastrando) {
-      $("btn-cadastrar-barbearia").textContent = `Começar 7 dias grátis no ${cfg.nome}`;
+      $("btn-cadastrar-barbearia").textContent = "Ativar 7 dias grátis";
     }
 
     if (fazerScroll) {
@@ -511,7 +510,7 @@
 
     if (!nome || nome.length < 2) return mostrarErro("Informe o nome completo da barbearia.");
     if (!nomeResponsavel || nomeResponsavel.length < 2) return mostrarErro("Informe o nome completo do barbeiro / responsável.");
-    if (!cpfOuCnpjValido(doc)) return mostrarErro("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.");
+    if (doc && !cpfOuCnpjValido(doc)) return mostrarErro("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido ou deixe o campo vazio no trial.");
     if (!telefoneValido(telefone)) return mostrarErro("Informe um telefone / WhatsApp válido com DDD (10 ou 11 dígitos).");
     if (!email || !emailValido(email)) return mostrarErro("Informe um e-mail válido para autenticação e acesso ao painel.");
     if (!$("lgpd-consentimento-cadastro")?.checked) return mostrarErro("É necessário aceitar a Política de Privacidade (LGPD) para concluir o cadastro.");
@@ -609,7 +608,6 @@
       planoSelecionado = planoFinal;
       atualizarUiSelecaoPlano(false);
       atualizarPrevia();
-      carregarBarbeariasCadastradas();
       boxOk.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (err) {
       mostrarErro("Erro ao cadastrar barbearia: " + traduzirErroCadastro(err?.message || String(err)));
@@ -652,7 +650,73 @@
   $("btn-confirmar-otp-email").addEventListener("click", confirmarOtpEmail);
   $("nome-barbearia").addEventListener("input", atualizarPrevia);
   $("slug-barbearia").addEventListener("input", atualizarPrevia);
-  $("form-filiacao").addEventListener("submit", cadastrarBarbearia);
+
+  let etapaWizardCadastro = 1;
+
+  function mostrarEtapaWizard(etapa) {
+    etapaWizardCadastro = Math.max(1, Math.min(3, etapa));
+    document.querySelectorAll("[data-wizard-step]").forEach((secao) => {
+      secao.classList.toggle("hidden", Number(secao.dataset.wizardStep) !== etapaWizardCadastro);
+    });
+    document.querySelectorAll("[data-wizard-progress]").forEach((item) => {
+      const itemEtapa = Number(item.dataset.wizardProgress);
+      item.classList.toggle("ativo", itemEtapa === etapaWizardCadastro);
+      item.classList.toggle("concluido", itemEtapa < etapaWizardCadastro);
+    });
+
+    $("btn-wizard-voltar")?.classList.toggle("hidden", etapaWizardCadastro === 1);
+    $("btn-wizard-continuar")?.classList.toggle("hidden", etapaWizardCadastro === 3);
+    $("btn-cadastrar-barbearia")?.classList.toggle("hidden", etapaWizardCadastro !== 3);
+    ($("card-formulario-cadastro") || $("form-filiacao"))?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function validarEtapaWizard(etapa) {
+    if (etapa === 1) {
+      const nome = $("nome-barbearia")?.value.trim() || "";
+      const responsavel = $("nome-responsavel")?.value.trim() || "";
+      if (nome.length < 2) return mostrarErro("Informe o nome da barbearia."), false;
+      if (responsavel.length < 2) return mostrarErro("Informe o nome do responsável."), false;
+      return true;
+    }
+
+    if (etapa === 2) {
+      const telefone = $("telefone-barbearia")?.value.trim() || "";
+      const doc = limparDocumento($("cpf-responsavel")?.value || "");
+      if (!telefoneValido(telefone)) return mostrarErro("Informe um telefone / WhatsApp válido com DDD."), false;
+      if (doc && !cpfOuCnpjValido(doc)) return mostrarErro("Informe um CPF/CNPJ válido ou deixe o campo vazio."), false;
+      return true;
+    }
+
+    if (etapa === 3) {
+      const email = normalizarEmail($("email-barbearia")?.value || "");
+      const senha = String($("senha-barbearia")?.value || "");
+      const confirmarSenha = String($("confirmar-senha-barbearia")?.value || "");
+      if (!email || !emailValido(email)) return mostrarErro("Informe um e-mail válido."), false;
+      if (senha.length < 6) return mostrarErro("A senha deve ter pelo menos 6 caracteres."), false;
+      if (senha !== confirmarSenha) return mostrarErro("A confirmação da senha não confere."), false;
+      if (!$("lgpd-consentimento-cadastro")?.checked) return mostrarErro("É necessário aceitar a Política de Privacidade (LGPD)."), false;
+      return true;
+    }
+
+    return true;
+  }
+
+  $("btn-wizard-continuar")?.addEventListener("click", () => {
+    if (!validarEtapaWizard(etapaWizardCadastro)) return;
+    mostrarEtapaWizard(etapaWizardCadastro + 1);
+  });
+
+  $("btn-wizard-voltar")?.addEventListener("click", () => {
+    mostrarEtapaWizard(etapaWizardCadastro - 1);
+  });
+
+  $("form-filiacao")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (etapaWizardCadastro !== 3 || !validarEtapaWizard(3)) return;
+    cadastrarBarbearia(event);
+  });
+
+  mostrarEtapaWizard(1);
 
   $("btn-copiar-pix-cadastro")?.addEventListener("click", async () => {
     const chave = PLANO?.pixChave || $("cadastro-pix-chave")?.textContent || "";
@@ -696,128 +760,6 @@
     }
   });
 
-  function renderizarBarbeariasCadastradas() {
-    const container = $("lista-barbearias-cadastro");
-    const contador = $("contador-barbearias-cadastro");
-    if (!container) return;
-
-    const termo = String($("busca-barbearias-cadastro")?.value || "").trim().toLowerCase();
-    const filtradas = (barbeariasCadastradasLista || []).filter((loja) => {
-      if (!termo) return true;
-      const alvo = `${loja.nome || ""} ${loja.endereco || ""} ${loja.slug || ""}`.toLowerCase();
-      return alvo.includes(termo);
-    });
-
-    if (contador) {
-      contador.textContent = barbeariasCadastradasLista.length
-        ? `${filtradas.length} de ${barbeariasCadastradasLista.length} barbearia(s) ativa(s)`
-        : "0 barbearias ativas no momento";
-    }
-
-    if (!filtradas.length) {
-      container.innerHTML = `<p class="muted" style="grid-column:1 / -1;">${
-        barbeariasCadastradasLista.length
-          ? "Nenhuma barbearia encontrada para a busca digitada."
-          : "Nenhuma barbearia ativa encontrada no momento."
-      }</p>`;
-      return;
-    }
-
-    container.innerHTML = filtradas.map((loja) => {
-      const slug = String(loja.slug || "");
-      const linkAgendamentoRel = linkPagina("index.html", slug);
-      const linkAgendamentoAbs = linkPagina("index.html", slug, true);
-      const linkAdminRel = linkPagina("admin.html", slug);
-
-      const logoUrl = typeof sanitizarUrlHttps === "function"
-        ? sanitizarUrlHttps(loja.logo_url, { permitirDataImagem: true })
-        : "";
-      const logoValida = Boolean(logoUrl);
-      const inicial = escaparHtml((loja.nome || "B").trim().charAt(0).toUpperCase());
-      const avatarHtml = logoValida
-        ? `<img class="diretorio-avatar" src="${escaparAttr(logoUrl)}" alt="${escaparAttr(loja.nome)}" />`
-        : `<div class="diretorio-avatar diretorio-avatar-fallback" aria-hidden="true">${inicial}</div>`;
-
-      const enderecoHtml = loja.endereco
-        ? `<div class="muted diretorio-end">${escaparHtml(loja.endereco)}</div>`
-        : `<div class="muted diretorio-end">Endereço / cidade não informado</div>`;
-
-      const badgeAtiva = loja.agendamento_ativo
-        ? `<span class="pill-livre">Ativa</span>`
-        : `<span class="badge-status badge-pendente">Inativa</span>`;
-
-      return `
-        <article class="diretorio-card cadastro-loja-card">
-          <div class="diretorio-card-top">
-            ${avatarHtml}
-            <div style="min-width:0; flex:1;">
-              <h3>${escaparHtml(loja.nome)}</h3>
-              ${enderecoHtml}
-            </div>
-          </div>
-
-          <div class="diretorio-card-meta">
-            ${badgeAtiva}
-            <span class="pill">?loja=${escaparHtml(slug)}</span>
-          </div>
-
-          <div class="cadastro-loja-link-box">
-            <span class="muted link-label">Link de agendamento</span>
-            <span class="link-url">${escaparHtml(linkAgendamentoAbs)}</span>
-          </div>
-
-          <div class="cadastro-loja-acoes">
-            <button type="button" class="btn btn-sec btn-sm" data-acao="copiar-link-loja" data-url="${escaparAttr(linkAgendamentoAbs)}">Copiar Link</button>
-            <a class="btn btn-sm" href="${escaparAttr(linkAgendamentoRel)}">Abrir Agendamento</a>
-            <a class="btn btn-sec btn-sm" href="${escaparAttr(linkAdminRel)}">Acessar Painel</a>
-          </div>
-        </article>`;
-    }).join("");
-  }
-
-  async function carregarBarbeariasCadastradas() {
-    const container = $("lista-barbearias-cadastro");
-    const btnAtualizar = $("btn-atualizar-barbearias-cadastro");
-    if (!container || typeof window.listarBarbeariasPublicas !== "function") return;
-
-    if (btnAtualizar) btnAtualizar.disabled = true;
-    container.innerHTML = typeof skeletonCardsHtml === "function"
-      ? skeletonCardsHtml(3)
-      : `<p class="muted" style="grid-column:1 / -1;">Carregando barbearias ativas...</p>`;
-
-    try {
-      const lista = await window.listarBarbeariasPublicas();
-      barbeariasCadastradasLista = Array.isArray(lista)
-        ? lista.filter((l) => l && l.agendamento_ativo !== false)
-        : [];
-      renderizarBarbeariasCadastradas();
-    } catch (_) {
-      container.innerHTML = `<p class="muted" style="grid-column:1 / -1;">Não foi possível carregar as barbearias agora.</p>`;
-    } finally {
-      if (btnAtualizar) btnAtualizar.disabled = false;
-    }
-  }
-
-  $("busca-barbearias-cadastro")?.addEventListener("input", renderizarBarbeariasCadastradas);
-  $("btn-atualizar-barbearias-cadastro")?.addEventListener("click", carregarBarbeariasCadastradas);
-  $("btn-ir-barbearias-cadastro")?.addEventListener("click", () => {
-    setTimeout(() => $("busca-barbearias-cadastro")?.focus(), 250);
-  });
-
-  $("lista-barbearias-cadastro")?.addEventListener("click", async (e) => {
-    const btn = e.target.closest('button[data-acao="copiar-link-loja"]');
-    if (!btn) return;
-    const url = btn.getAttribute("data-url") || "";
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      const original = btn.textContent;
-      btn.textContent = "Link Copiado!";
-      setTimeout(() => { btn.textContent = original || "Copiar Link"; }, 2200);
-    } catch (_) {
-      window.prompt("Copie o link de agendamento:", url);
-    }
-  });
 
   function alternarModoCadastroAcesso(modo) {
     const ehAcesso = modo === "acesso";
@@ -1001,7 +943,6 @@
   carregarPrecosPlanosCadastro();
   sincronizarSessaoAuthEmail();
   atualizarPrevia();
-  carregarBarbeariasCadastradas();
   sincronizarModoPelaUrl();
 
   if (temParametroPlanoUrl) {
