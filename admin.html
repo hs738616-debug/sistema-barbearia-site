@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#f5f3ee" />
+  <meta name="theme-color" content="#F7F5F0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -294,14 +294,31 @@
 
             <!-- Agendamentos -->
             <section class="card" id="sec-admin-agenda">
+              <div class="admin-premium-card">
+                <div class="admin-premium-card-main">
+                  <div class="admin-premium-card-tags">
+                    <span class="admin-premium-badge">Plano Premium</span>
+                    <span class="admin-trial-text">Teste Grátis: restam 7 dias</span>
+                  </div>
+                  <p>Você está avaliando o Plano Premium até 02/01/2027.</p>
+                </div>
+                <button class="btn admin-premium-cta" type="button" id="btn-premium-pix-agenda">⚡ Assinar Agora via PIX</button>
+              </div>
+
               <div class="card-header-soft card-header-actions">
                 <div>
                   <h2>Agendamentos e Atribuição de Barbeiro</h2>
                   <p class="muted">Gerencie os horários marcados, crie encaixes manuais, finalize informando o pagamento ou marque falta.</p>
                 </div>
-                <div class="row-acoes">
-                  <button class="btn btn-sec btn-sm" type="button" id="btn-toggle-som-admin">Som de Alerta: Ligado</button>
-                  <button class="btn btn-sm" type="button" id="btn-abrir-novo-agendamento">+ Novo Agendamento / Encaixe</button>
+                <div class="agenda-quick-actions">
+                  <button class="btn admin-new-appointment" type="button" id="btn-abrir-novo-agendamento">+ Novo Agendamento / Encaixe</button>
+                  <div class="admin-sound-card">
+                    <span class="admin-sound-icon" aria-hidden="true">◖))</span>
+                    <button class="admin-sound-copy" type="button" id="btn-toggle-som-admin">
+                      <span>Som de Alerta: Ligado</span>
+                      <span class="admin-toggle is-active" aria-hidden="true"><i></i></span>
+                    </button>
+                  </div>
                 </div>
               </div>
 

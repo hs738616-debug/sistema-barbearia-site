@@ -1941,7 +1941,7 @@
               colspan: 6,
               icone: "calendar",
               titulo: "Nenhum agendamento encontrado",
-              descricao: "Ajuste os filtros acima ou crie um novo encaixe manual para hoje."
+              descricao: "Ajuste os filtros acima ou crie um novo encaixe manual."
             })
           : `<tr><td colspan="6" class="muted">Nenhum agendamento encontrado para os filtros selecionados.</td></tr>`);
   }
@@ -2638,6 +2638,7 @@
   });
 
   $("btn-abrir-renovacao-pix")?.addEventListener("click", () => abrirModalPixRenovacao(null));
+  $("btn-premium-pix-agenda")?.addEventListener("click", () => abrirModalPixRenovacao(null));
   $("btn-renovar-pix-bloqueio")?.addEventListener("click", () => abrirModalPixRenovacao(null));
   $("btn-banner-assinar-upgrade")?.addEventListener("click", () => {
     window.location.href = "./planos.html";

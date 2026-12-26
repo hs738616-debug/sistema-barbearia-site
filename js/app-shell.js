@@ -60,7 +60,7 @@
     const rightAction = type === "master"
       ? '<button class="management-app-square" type="button" id="btn-sino-notificacoes" aria-label="Abrir Central de Notificações">♢<span class="management-app-badge" id="badge-contador-notificacoes">0</span></button>'
       : type === "admin"
-        ? '<a class="management-app-square" id="link-agendamento" href="./index.html" aria-label="Abrir marcação de horários">⛶</a>'
+        ? '<button class="management-app-square management-app-notification" type="button" aria-label="Notificações">🔔</button><button class="management-app-square management-app-avatar" type="button" aria-label="Perfil">H</button>'
         : '<a class="management-app-square" href="./cadastro.html#acesso" aria-label="Cadastro ou acesso">＋</a>';
 
     const drawerLinks = type === "master"
