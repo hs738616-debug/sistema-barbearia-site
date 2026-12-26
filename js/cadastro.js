@@ -614,6 +614,9 @@
     if (!telefoneComDddValido(telefone)) {
       return mostrarErro("Informe um WhatsApp válido com DDD brasileiro válido.");
     }
+    if (doc && !cpfOuCnpjValido(doc)) {
+      return mostrarErro("Informe um CPF/CNPJ válido ou deixe o campo vazio.");
+    }
     if (senha.length < 6) return mostrarErro("A senha deve ter pelo menos 6 caracteres.");
     if (senha !== confirmarSenha) return mostrarErro("A confirmação da senha não corresponde.");
 
@@ -646,26 +649,46 @@
     const botao = $("btn-cadastrar-barbearia");
     botao.disabled = true;
     botao.textContent = "Criando conta e barbearia...";
+    let contaCriadaNestaTentativa = false;
+    let authData = null;
+    let userId = null;
     try {
-      const { data: authData, error: signUpError } = await sbClient.auth.signUp({
-        email,
-        password: senha,
-        options: {
-          data: {
-            barbearia_nome: nome,
-            responsavel: nomeResponsavel,
-            slug,
-            whatsapp: pendente.whatsapp,
-            plano,
-            lgpd_aceito: true
+      const sessaoAtual = await sbClient.auth.getSession();
+      const usuarioAtual = sessaoAtual?.data?.session?.user;
+      const emailAtual = normalizarEmail(usuarioAtual?.email || "");
+
+      if (sessaoAtual?.data?.session && emailAtual === email) {
+        authData = sessaoAtual.data;
+      } else {
+        const resultadoSignUp = await sbClient.auth.signUp({
+          email,
+          password: senha,
+          options: {
+            data: {
+              barbearia_nome: nome,
+              responsavel: nomeResponsavel,
+              slug,
+              whatsapp: pendente.whatsapp,
+              plano,
+              lgpd_aceito: true
+            }
           }
+        });
+        const signUpError = resultadoSignUp.error;
+        authData = resultadoSignUp.data;
+
+        if (signUpError) {
+          const resultadoLogin = await sbClient.auth.signInWithPassword({ email, password: senha });
+          if (resultadoLogin.error || !resultadoLogin.data?.session) {
+            throw new Error("Não foi possível criar ou reutilizar a conta: " + signUpError.message);
+          }
+          authData = resultadoLogin.data;
+        } else {
+          contaCriadaNestaTentativa = true;
         }
-      });
-      if (signUpError) {
-        return mostrarErro("Não foi possível criar a conta: " + signUpError.message);
       }
 
-      const userId = authData?.session?.user?.id || authData?.user?.id;
+      userId = authData?.session?.user?.id || authData?.user?.id;
       if (!authData?.session) {
         return mostrarErro("A conta foi criada, mas o Supabase exige confirmação de e-mail. Desative a confirmação de e-mail no Supabase para permitir o acesso imediato.");
       }
@@ -739,6 +762,9 @@
       });
       window.location.href = `./admin.html?b=${encodeURIComponent(slugFinal)}`;
     } catch (err) {
+      if (contaCriadaNestaTentativa) {
+        await sbClient.rpc("remover_conta_auth_orfa").catch(() => {});
+      }
       mostrarErro("Falha ao finalizar o cadastro: " + traduzirErroCadastro(err?.message || "tente novamente."));
     } finally {
       botao.disabled = false;

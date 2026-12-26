@@ -327,10 +327,34 @@
   }
 
   /* ---------- Central de Notificações ---------- */
+  function chaveEventoCentralNotificacao(payload = {}) {
+    const informada = String(payload.chave_evento || "").trim();
+    if (informada) return informada;
+
+    const barbeariaId = String(payload.barbearia_id || "").trim();
+    const categoria = String(payload.categoria || "geral").trim().toLowerCase();
+    const identificador = String(payload.titulo || payload.tipo || payload.descricao || payload.mensagem || "evento")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 80);
+
+    const escopo = barbeariaId || "global";
+    return `${categoria}_${escopo}_${identificador}`;
+  }
+
   async function inserirCentralNotificacao(payload) {
     if (!window.db || !payload) return { data: null, error: new Error("Cliente Supabase não inicializado.") };
     try {
-      return await db.from("central_notificacoes").insert([payload]);
+      const normalizado = {
+        ...payload,
+        chave_evento: chaveEventoCentralNotificacao(payload)
+      };
+      return await db
+        .from("central_notificacoes")
+        .upsert([normalizado], { onConflict: "chave_evento" });
     } catch (err) {
       return { data: null, error: err };
     }
@@ -1256,6 +1280,48 @@
     } catch (err) {
       if (err?.message && !/could not find the function|does not exist/i.test(err.message)) {
         return { ok: false, erro: err.message };
+      }
+    }
+
+    const { data: loja, error: lojaErro } = await db
+      .from("barbearias")
+      .select("id, slug, owner_id")
+      .eq("id", barbeariaId)
+      .maybeSingle();
+    if (lojaErro) return { ok: false, erro: lojaErro.message };
+    if (!loja) return { ok: true };
+
+    const tabelasVinculadas = [
+      "agendamentos",
+      "barbeiros",
+      "servicos",
+      "servicos_barbearia",
+      "horarios_funcionamento",
+      "clientes_barbearia",
+      "pagamentos_assinaturas",
+      "assinatura_auditoria",
+      "historico_atividades",
+      "auditoria_acessos_master",
+      "central_notificacoes"
+    ];
+    const colunasTenant = ["barbearia_id", "loja_id"];
+    const colunasSlug = ["barbearia_slug", "loja_slug"];
+
+    for (const tabela of tabelasVinculadas) {
+      for (const coluna of colunasTenant) {
+        const { error } = await db.from(tabela).delete().eq(coluna, barbeariaId);
+        if (error && !/not find|does not exist|column|PGRST205|PGRST204/i.test(error.message || "")) {
+          return { ok: false, erro: `Falha ao excluir dados vinculados de ${tabela}: ${error.message}` };
+        }
+      }
+      if (loja.slug) {
+        for (const coluna of colunasSlug) {
+          const { error } = await db.from(tabela).delete().eq(coluna, loja.slug);
+          if (!error) continue;
+          if (!/not find|does not exist|column|PGRST205|PGRST204/i.test(error.message || "")) {
+            return { ok: false, erro: `Falha ao excluir dados vinculados de ${tabela}: ${error.message}` };
+          }
+        }
       }
     }
 

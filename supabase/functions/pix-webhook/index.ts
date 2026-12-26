@@ -239,6 +239,7 @@ Deno.serve(async (req: Request) => {
     await admin.from("barbearias").update(patchLoja).eq("id", loja.id);
 
     await admin.from("central_notificacoes").insert({
+      chave_evento: `pix_confirmado_${loja.id}_${txid}`,
       categoria: "pagamentos",
       barbearia_nome: loja.nome,
       titulo: "PIX automático confirmado",
