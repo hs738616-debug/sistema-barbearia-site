@@ -7773,3 +7773,26 @@ body.page-panel.page-admin .container {
     font-weight: 800;
   }
 }
+
+/* Header admin: status Entrar como botão compacto e aviso amigável de login */
+.page-admin .management-app-admin-status {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.page-admin .admin-login-helper {
+  margin: -4px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid #E5E0D5;
+  border-radius: 12px;
+  background: #F7F5F0;
+  color: #64748B;
+  font-size: .82rem;
+}
+@media (max-width: 767px) {
+  .page-admin .management-app-title span.is-login-action,
+  .page-admin .management-app-title button.is-login-action {
+    display: inline-flex !important;
+  }
+}

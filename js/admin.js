@@ -1948,30 +1948,30 @@
 
   async function carregarDadosBarbeariaAtual({ silencioso = false } = {}) {
     if (!barbeariaAtual?.id || carregandoDadosAdmin) return;
-    const sbClient = obterClienteSupabase();
-    if (!sessaoToken && sbClient?.auth?.getSession) {
-      const { data: sessionData, error: sessionError } = await sbClient.auth.getSession().catch((err) => ({
-        data: null,
-        error: err
-      }));
-      if (sessionError || !sessionData?.session?.user) {
-        console.warn("[admin] Query protegida cancelada: sessão Supabase/Auth ausente", {
-          code: sessionError?.code ?? null,
-          status: sessionError?.status ?? null,
-          message: sessionError?.message ?? "Nenhuma sessão ativa"
-        });
-        $("subtitulo-barbearia").textContent = "Entrar";
-        if (!silencioso) {
-          alternarVisibilidadeSecoes({ autenticado: false, trocarSenha: false, obrigatoria: false, recuperacao: false });
-        }
-        return;
-      }
-    }
     carregandoDadosAdmin = true;
     const btnRecarregar = $("btn-recarregar-admin");
     if (btnRecarregar && !silencioso) btnRecarregar.disabled = true;
 
     try {
+      const sbClient = obterClienteSupabase();
+      if (!sessaoToken && sbClient?.auth?.getSession) {
+        const { data: sessionData, error: sessionError } = await sbClient.auth.getSession().catch((err) => ({
+          data: null,
+          error: err
+        }));
+        if (sessionError || !sessionData?.session?.user) {
+          console.warn("[admin] Query protegida cancelada: sessão Supabase/Auth ausente", {
+            code: sessionError?.code ?? null,
+            status: sessionError?.status ?? null,
+            message: sessionError?.message ?? "Nenhuma sessão ativa"
+          });
+          $("subtitulo-barbearia").textContent = "Entrar";
+          if (!silencioso) {
+            alternarVisibilidadeSecoes({ autenticado: false, trocarSenha: false, obrigatoria: false, recuperacao: false });
+          }
+          return;
+        }
+      }
       const [res] = await Promise.all([
         adminCarregarDadosRpc(barbeariaAtual.id, sessaoToken),
         carregarPlanosConfigAdmin(),

@@ -64,7 +64,7 @@
         : '<a class="management-app-square" href="./cadastro.html#acesso" aria-label="Cadastro ou acesso">＋</a>';
 
     const titleMarkup = type === "admin"
-      ? '<strong>Painel da Barbearia</strong><span id="subtitulo-barbearia" class="management-app-admin-status">Entrar</span>'
+      ? '<strong>Painel da Barbearia</strong><button type="button" id="subtitulo-barbearia" class="management-app-admin-status">Entrar</button>'
       : '<strong>' + config.title + '</strong><span>' + config.subtitle + '</span>';
 
     const drawerLinks = type === "master"
@@ -139,6 +139,11 @@
         };
         sincronizarStatusAdmin();
         new MutationObserver(sincronizarStatusAdmin).observe(adminStatus, { childList: true, characterData: true, subtree: true });
+        adminStatus.addEventListener("click", function () {
+          if (adminStatus.textContent.trim() !== "Entrar") return;
+          document.getElementById("login-email-barbeiro")?.focus();
+          document.getElementById("secao-login-admin")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
       }
       nav.querySelectorAll("a").forEach(function (link) {
         link.addEventListener("click", function (event) {
