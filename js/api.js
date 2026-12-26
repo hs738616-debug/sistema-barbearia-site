@@ -1304,60 +1304,16 @@
         p_barbearia_id: barbeariaId
       });
       if (!error && data) return data;
-      if (error && !/could not find the function|does not exist/i.test(error.message || "")) {
+      if (error) {
+        if (/could not find the function|does not exist/i.test(error.message || "")) {
+          return { ok: false, erro: "RPC master_excluir_barbearia não encontrada no Supabase. Execute o SQL atualizado." };
+        }
         return { ok: false, erro: error.message };
       }
     } catch (err) {
-      if (err?.message && !/could not find the function|does not exist/i.test(err.message)) {
-        return { ok: false, erro: err.message };
-      }
+      return { ok: false, erro: err?.message || "Falha ao chamar a RPC de exclusão." };
     }
-
-    const { data: loja, error: lojaErro } = await db
-      .from("barbearias")
-      .select("id, slug, owner_id")
-      .eq("id", barbeariaId)
-      .maybeSingle();
-    if (lojaErro) return { ok: false, erro: lojaErro.message };
-    if (!loja) return { ok: true };
-
-    const tabelasVinculadas = [
-      "agendamentos",
-      "barbeiros",
-      "servicos",
-      "servicos_barbearia",
-      "horarios_funcionamento",
-      "clientes_barbearia",
-      "pagamentos_assinaturas",
-      "assinatura_auditoria",
-      "historico_atividades",
-      "auditoria_acessos_master",
-      "central_notificacoes"
-    ];
-    const colunasTenant = ["barbearia_id", "loja_id"];
-    const colunasSlug = ["barbearia_slug", "loja_slug"];
-
-    for (const tabela of tabelasVinculadas) {
-      for (const coluna of colunasTenant) {
-        const { error } = await db.from(tabela).delete().eq(coluna, barbeariaId);
-        if (error && !/not find|does not exist|column|PGRST205|PGRST204/i.test(error.message || "")) {
-          return { ok: false, erro: `Falha ao excluir dados vinculados de ${tabela}: ${error.message}` };
-        }
-      }
-      if (loja.slug) {
-        for (const coluna of colunasSlug) {
-          const { error } = await db.from(tabela).delete().eq(coluna, loja.slug);
-          if (!error) continue;
-          if (!/not find|does not exist|column|PGRST205|PGRST204/i.test(error.message || "")) {
-            return { ok: false, erro: `Falha ao excluir dados vinculados de ${tabela}: ${error.message}` };
-          }
-        }
-      }
-    }
-
-    const { error: errDel } = await db.from("barbearias").delete().eq("id", barbeariaId);
-    if (errDel) return { ok: false, erro: errDel.message };
-    return { ok: true };
+    return { ok: false, erro: "A RPC de exclusão não retornou resultado." };
   }
 
   async function masterSincronizarVencimentosRpc() {

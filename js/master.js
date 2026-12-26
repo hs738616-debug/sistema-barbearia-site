@@ -1103,7 +1103,12 @@
     aviso.limpar();
 
     const loja = lojaPorId(id);
-    if (!loja) return;
+    if (!loja) {
+      const mensagem = "Erro ao excluir barbearia: barbearia não encontrada.";
+      aviso.erro(mensagem);
+      window.alert(mensagem);
+      return;
+    }
 
     if (btn && btn.dataset.confirmando !== "1") {
       btn.dataset.confirmando = "1";
@@ -1130,13 +1135,18 @@
         : { ok: false, erro: "Função de exclusão indisponível." };
 
       if (!res?.ok) {
-        return aviso.erro("Erro ao excluir barbearia: " + (res?.erro || "tente novamente."));
+        const mensagem = "Erro ao excluir barbearia: " + (res?.erro || "tente novamente.");
+        aviso.erro(mensagem);
+        window.alert(mensagem);
+        return;
       }
 
       aviso.ok(`Barbearia "${loja.nome}" excluída com sucesso.`);
       await carregarDadosMaster();
     } catch (err) {
-      aviso.erro("Falha de rede ao excluir barbearia: " + (err?.message || "tente novamente."));
+      const mensagem = "Falha de rede ao excluir barbearia: " + (err?.message || "tente novamente.");
+      aviso.erro(mensagem);
+      window.alert(mensagem);
     } finally {
       if (btn) {
         btn.disabled = false;
