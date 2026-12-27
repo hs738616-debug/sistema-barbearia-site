@@ -1,0 +1,444 @@
+/* AgendAI visual theme. Loaded after style.css; no JavaScript behavior changes. */
+:root {
+  --ag-bg: #F7F5F0;
+  --ag-surface: #FFFFFF;
+  --ag-border: #E5E0D8;
+  --ag-text: #14171F;
+  --ag-muted: #4B5563;
+  --ag-accent: #EA580C;
+  --ag-accent-hover: #C2410C;
+  --ag-dark: #12161F;
+  --ag-success-bg: #DCFCE7;
+  --ag-success-text: #166534;
+  --ag-shadow: 0 10px 30px rgba(20, 23, 31, .07);
+}
+
+html,
+body {
+  background: var(--ag-bg) !important;
+  color: var(--ag-text) !important;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.card,
+.lp-plan-card,
+.master-kpi-card,
+.master-loja-card,
+.management-app-topbar,
+.management-app-bottom-nav,
+.app-bottom-nav {
+  background: var(--ag-surface) !important;
+  border-color: var(--ag-border) !important;
+  color: var(--ag-text) !important;
+  box-shadow: var(--ag-shadow) !important;
+}
+
+.muted,
+.subtitle,
+.app-topbar-title span {
+  color: var(--ag-muted) !important;
+}
+
+.btn,
+.lp-primary-cta,
+.lp-plan-button-solid,
+.hero-action {
+  background: var(--ag-accent) !important;
+  border-color: var(--ag-accent) !important;
+  color: #fff !important;
+}
+
+.btn:hover,
+.lp-primary-cta:hover,
+.lp-plan-button-solid:hover,
+.hero-action:hover {
+  background: var(--ag-accent-hover) !important;
+  border-color: var(--ag-accent-hover) !important;
+}
+
+.btn-sec,
+.lp-plan-button-outline,
+.row-acoes .btn-sec {
+  background: #fff !important;
+  border: 1px solid var(--ag-accent) !important;
+  color: var(--ag-accent) !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  background: #fff !important;
+  border: 1px solid var(--ag-border) !important;
+  color: var(--ag-text) !important;
+  box-shadow: none !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #7A8291 !important;
+  opacity: 1;
+}
+
+.status-trial,
+.trial-badge,
+[class*="badge"][class*="trial"],
+.lp-hero-seals span {
+  background: var(--ag-success-bg) !important;
+  color: var(--ag-success-text) !important;
+  border-color: transparent !important;
+}
+
+/* Shared management header and safe-area navigation */
+.management-app-topbar {
+  min-height: 58px;
+  border-width: 0 0 1px 0 !important;
+  box-shadow: 0 4px 18px rgba(20, 23, 31, .05) !important;
+}
+
+.management-app-topbar strong,
+.management-app-title strong {
+  color: var(--ag-text) !important;
+}
+
+.management-app-topbar span,
+.management-app-title span {
+  color: var(--ag-muted) !important;
+}
+
+.management-app-bottom-nav,
+.app-bottom-nav {
+  border: 1px solid var(--ag-border) !important;
+  box-shadow: 0 -8px 24px rgba(20, 23, 31, .08) !important;
+}
+
+.management-app-bottom-nav a,
+.management-app-bottom-nav b,
+.app-bottom-nav a,
+.app-bottom-nav b {
+  color: var(--ag-muted) !important;
+}
+
+.management-app-bottom-nav a.active,
+.app-bottom-nav a.active {
+  color: var(--ag-accent) !important;
+  background: #FFF7ED !important;
+}
+
+.management-app-square,
+.app-icon-button {
+  border: 1px solid var(--ag-border) !important;
+  background: #fff !important;
+  color: var(--ag-text) !important;
+}
+
+.management-app-badge,
+.app-badge {
+  background: var(--ag-accent) !important;
+  color: #fff !important;
+  border: 2px solid #fff;
+}
+
+@media (max-width: 768px) {
+  body {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .page-landing {
+    padding-bottom: 0 !important;
+  }
+
+  .page-landing .management-app-bottom-nav {
+    display: none !important;
+  }
+
+  .management-app-bottom-nav,
+  .app-bottom-nav {
+    padding-bottom: env(safe-area-inset-bottom) !important;
+  }
+}
+
+/* Plans / landing page */
+.page-landing .lp-shell {
+  max-width: none;
+  background: var(--ag-bg);
+}
+
+.page-landing .management-app-bottom-nav {
+  display: none !important;
+}
+
+.page-landing .lp-hero {
+  position: relative;
+  min-height: 520px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #191919;
+  box-shadow: none;
+}
+
+.page-landing .lp-hero-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .72;
+}
+
+.page-landing .lp-hero-content {
+  position: relative;
+  z-index: 1;
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 48px 8%;
+  color: #fff;
+  background: linear-gradient(180deg, transparent 18%, rgba(18,22,31,.88) 100%);
+}
+
+.page-landing .lp-hero-content h1 {
+  color: #fff;
+  max-width: 620px;
+  font-size: clamp(2.25rem, 7vw, 4.7rem);
+  line-height: .95;
+  letter-spacing: -.045em;
+}
+
+.page-landing .lp-hero-content p,
+.page-landing .lp-secondary-cta {
+  color: #fff !important;
+}
+
+.page-landing .lp-primary-cta,
+.page-landing .lp-plan-button-solid {
+  border-radius: 12px;
+  min-height: 48px;
+}
+
+.page-landing .lp-plan-card {
+  border: 1px solid var(--ag-border) !important;
+  border-radius: 18px;
+  box-shadow: 0 12px 28px rgba(20,23,31,.06) !important;
+}
+
+.page-landing .lp-plan-card-premium {
+  border: 2px solid rgba(234,88,12,.58) !important;
+}
+
+.page-landing .lp-plan-ribbon {
+  background: var(--ag-accent) !important;
+  color: #fff !important;
+  border-radius: 999px;
+  font-size: .68rem;
+  letter-spacing: .08em;
+}
+
+.page-landing .lp-plan-price,
+.page-landing .lp-plan-card h3,
+.page-landing .lp-plan-card li {
+  color: var(--ag-text) !important;
+}
+
+.page-landing .lp-plans-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.page-landing .lp-faq-section {
+  background: var(--ag-dark) !important;
+  color: #fff;
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+}
+
+.page-landing .lp-faq-section .lp-section-heading h2,
+.page-landing .lp-faq-section .lp-section-heading p {
+  color: #fff !important;
+}
+
+.page-landing .lp-faq-list details {
+  background: #fff !important;
+  border: 1px solid #F0ECE5 !important;
+  color: var(--ag-text) !important;
+  border-radius: 14px;
+}
+
+.page-landing .lp-faq-list summary {
+  color: var(--ag-text) !important;
+}
+
+.page-landing .lp-faq-list details::after {
+  color: var(--ag-accent);
+}
+
+@media (max-width: 560px) {
+  .page-landing .lp-hero,
+  .page-landing .lp-hero-content {
+    min-height: 430px;
+  }
+
+  .page-landing .lp-hero-content {
+    padding: 32px 20px;
+  }
+
+  .page-landing .lp-plans-grid {
+    gap: 8px;
+  }
+
+  .page-landing .lp-plan-card {
+    padding: 18px 12px;
+  }
+
+  .page-landing .lp-plan-price {
+    font-size: 1.28rem;
+  }
+
+  .page-landing .lp-plan-card li,
+  .page-landing .lp-plan-button {
+    font-size: .78rem;
+  }
+}
+
+/* Public booking / directory */
+.page-public:not(.page-landing) .app-topbar {
+  background: #fff !important;
+  border-bottom: 1px solid var(--ag-border);
+}
+
+.page-public:not(.page-landing) .app-topbar-title {
+  text-align: center;
+  line-height: 1.05;
+}
+
+.page-public:not(.page-landing) .app-topbar-title span {
+  display: block;
+  font-size: 0;
+}
+
+.page-public:not(.page-landing) .app-topbar-title span::before {
+  content: "Escolha sua Barbearia";
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--ag-text);
+}
+
+.page-public:not(.page-landing) .app-topbar-title strong {
+  font-size: 0;
+}
+
+.page-public:not(.page-landing) .app-topbar-title strong::after {
+  content: "Agendamento de Cortes";
+  font-size: .92rem;
+  color: var(--ag-muted);
+}
+
+.page-public:not(.page-landing) .site-sticky-header {
+  display: none;
+}
+
+.page-public:not(.page-landing) .app-search-row {
+  background: #fff;
+  border: 1px solid var(--ag-border);
+  border-radius: 14px;
+}
+
+.page-public:not(.page-landing) .app-category.active,
+.page-public:not(.page-landing) .app-category:first-child {
+  background: var(--ag-accent) !important;
+  color: #fff !important;
+  border-color: var(--ag-accent) !important;
+}
+
+.page-public:not(.page-landing) .hero-banner {
+  background: var(--ag-dark) !important;
+  color: #fff !important;
+  border: 0 !important;
+  overflow: hidden;
+}
+
+.page-public:not(.page-landing) .hero-banner * {
+  color: inherit !important;
+}
+
+.page-public:not(.page-landing) .hero-action {
+  background: var(--ag-accent) !important;
+  color: #fff !important;
+  border-radius: 999px;
+}
+
+.page-public:not(.page-landing) .card {
+  border: 1px solid var(--ag-border) !important;
+  background: #fff !important;
+  color: var(--ag-text) !important;
+  box-shadow: var(--ag-shadow) !important;
+}
+
+.page-public:not(.page-landing) .app-bottom-nav {
+  background: #fff !important;
+  border-top: 1px solid var(--ag-border) !important;
+  padding-bottom: env(safe-area-inset-bottom) !important;
+}
+
+/* Master KPIs and shop card */
+.page-master .master-kpi-card {
+  border: 1px solid var(--ag-border) !important;
+  background: #fff !important;
+  box-shadow: 0 8px 24px rgba(20,23,31,.055) !important;
+}
+
+.page-master .master-kpi-card strong,
+.page-master .master-kpi-card b,
+.page-master .master-kpi-card h3 {
+  color: var(--ag-text) !important;
+}
+
+.page-master .master-kpi-card[class*="receita"] ,
+.page-master #kpi-previsao,
+.page-master [id*="previsao"] {
+  border-top: 3px solid var(--ag-accent) !important;
+}
+
+.page-master .management-app-bottom-nav {
+  border-top: 1px solid var(--ag-border) !important;
+  padding-bottom: env(safe-area-inset-bottom) !important;
+}
+
+/* Forms and empty states */
+.page-cadastro .card,
+.page-definir-senha .card,
+.page-admin #secao-login-admin,
+.page-admin .card {
+  background: #fff !important;
+  border: 1px solid var(--ag-border) !important;
+  box-shadow: var(--ag-shadow) !important;
+  color: var(--ag-text) !important;
+}
+
+.page-admin [class*="empty"],
+.page-admin [id*="nenhum"],
+.page-admin [class*="vazio"] {
+  background: #fff !important;
+  border: 1px solid var(--ag-border) !important;
+  color: var(--ag-muted) !important;
+  box-shadow: none !important;
+}
+
+.page-admin .management-app-bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom) !important;
+}
+
+@media (min-width: 769px) {
+  .page-landing .lp-shell,
+  .page-landing .lp-shell > main {
+    max-width: 1180px;
+    margin-inline: auto;
+  }
+
+  .page-landing .lp-hero {
+    border-radius: 24px;
+    margin: 24px;
+  }
+}
